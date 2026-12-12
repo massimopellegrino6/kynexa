@@ -3,6 +3,9 @@ import {addDaysToIsoDate, getCurrentIsoDate} from '../utils/dateUtils';
 import {CURRENT_SCHEMA_VERSION} from '../utils/storageMigration';
 
 export const IMAGES = {
+  heroSunsetBond: '/src/assets/images/hero_sunset_bond_1797102311222.jpg',
+  trailRunMountain: '/src/assets/images/trail_run_mountain_1797102313436.jpg',
+  lagottoPuppyArms: '/src/assets/images/lagotto_puppy_arms_1797102314334.jpg',
   heroMantrailing: '/src/assets/images/hero_mantrailing_field_1797086311943.jpg',
   lagottoBreeder: '/src/assets/images/lagotto_breeder_meadow_1797086312916.jpg',
   trainerWorkshop: '/src/assets/images/trainer_field_workshop_1797086312493.jpg',

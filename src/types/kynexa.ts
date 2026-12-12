@@ -401,6 +401,8 @@ export interface SearchFilters {
   language: string;
   query: string;
   tab?: ExploreTab;
+  targetTrainerId?: string;
+  requestMode?: 'group' | 'individual';
 }
 
 export interface KynexaState {

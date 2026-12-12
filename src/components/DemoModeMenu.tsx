@@ -14,11 +14,13 @@ import {Role} from '../types/kynexa';
 
 interface DemoModeMenuProps {
   compact?: boolean;
+  darkSurface?: boolean;
   onAfterAction?: () => void;
 }
 
 export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
   compact = false,
+  darkSurface = false,
   onAfterAction,
 }) => {
   const {
@@ -56,24 +58,33 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
         onClick={() => setOpen(true)}
         className={
           compact
-            ? 'w-full inline-flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg border border-[#DCE1D9] bg-[#F8F9F6] text-xs font-semibold text-[#101D35] hover:bg-[#EBF8F4] cursor-pointer min-h-[44px]'
-            : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#DCE1D9] bg-[#F8F9F6] hover:bg-[#EBF8F4] text-xs font-semibold text-[#101D35] transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[36px]'
+            ? 'w-full inline-flex items-center justify-between gap-2 px-4 py-2.5 rounded-full border border-[#DFD3C3] bg-[#EFE5D6]/60 text-xs font-semibold text-[#21160F] hover:bg-[#EFE5D6] cursor-pointer min-h-[44px]'
+            : darkSurface
+            ? 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[#FFD49A]/30 bg-[#21160F]/55 hover:bg-[#34291E] text-xs font-medium text-[#FCF7EF] transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[38px]'
+            : 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[#DFD3C3] bg-[#FFF9EF] hover:bg-[#EFE5D6] text-xs font-semibold text-[#21160F] transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[38px]'
         }
         aria-haspopup="dialog"
         aria-expanded={open}
       >
         <span className="inline-flex items-center gap-1.5">
-          <SlidersHorizontal className="w-3.5 h-3.5 text-[#087F75]" aria-hidden="true" />
+          <SlidersHorizontal
+            className={`w-3.5 h-3.5 ${darkSurface ? 'text-[#FFB563]' : 'text-[#A74717]'}`}
+            aria-hidden="true"
+          />
           <span>{t.demoMenu.button}</span>
         </span>
-        <span className="text-[11px] font-medium text-[#087F75] hidden xl:inline">
+        <span
+          className={`text-[11px] font-medium hidden xl:inline ${
+            darkSurface ? 'text-[#FFD49A]' : 'text-[#705F50]'
+          }`}
+        >
           · {activeAccount.name.split(' ')[0]}
         </span>
       </button>
 
       {open && (
         <div
-          className="fixed inset-0 z-50 bg-[#101D35]/50 flex items-end sm:items-center justify-center sm:p-4"
+          className="fixed inset-0 z-50 bg-[#160E09]/70 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="demo-mode-menu-title"
@@ -81,24 +92,24 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
             if (e.target === e.currentTarget) setOpen(false);
           }}
         >
-          <div className="bg-white border border-[#DCE1D9] rounded-t-2xl sm:rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-xl">
-            <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#DCE1D9]">
+          <div className="bg-[#FCF7EF] border border-[#DFD3C3] rounded-t-2xl sm:rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-7 shadow-2xl text-[#21160F]">
+            <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#DFD3C3]">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#087F75]">
+                <p className="kynexa-eyebrow text-[#A74717]">
                   {t.demoMenu.badge}
                 </p>
                 <h2
                   id="demo-mode-menu-title"
-                  className="text-lg font-bold text-[#101D35] mt-0.5"
+                  className="text-xl font-extrabold text-[#21160F] mt-1"
                 >
                   {t.demoMenu.button} — {activeAccount.name}
                 </h2>
-                <p className="text-xs text-[#4A576D] mt-1">{t.demoMenu.notice}</p>
+                <p className="text-xs text-[#705F50] mt-1">{t.demoMenu.notice}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="p-2 text-[#4A576D] hover:text-[#101D35] cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center"
+                className="p-2 text-[#705F50] hover:text-[#21160F] cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full hover:bg-[#EFE5D6]"
                 aria-label={t.common.close}
               >
                 <X className="w-5 h-5" />
@@ -108,8 +119,8 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
             <div className="mt-5 space-y-6">
               {/* 1. Switch demo account */}
               <section>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[#344259] mb-2.5 flex items-center gap-1.5">
-                  <UserCheck className="w-4 h-4 text-[#087F75]" aria-hidden="true" />
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#34291E] mb-2.5 flex items-center gap-1.5">
+                  <UserCheck className="w-4 h-4 text-[#A74717]" aria-hidden="true" />
                   <span>{t.demoMenu.accountSection}</span>
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -124,24 +135,24 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
                           setOpen(false);
                           onAfterAction?.();
                         }}
-                        className={`text-left p-3 rounded-xl border transition-colors cursor-pointer min-h-[44px] flex items-center justify-between gap-2 ${
+                        className={`text-left p-3.5 rounded-xl border transition-colors cursor-pointer min-h-[44px] flex items-center justify-between gap-2 ${
                           isCurrent
-                            ? 'bg-[#101D35] border-[#101D35] text-white'
-                            : 'bg-[#F8F9F6] border-[#DCE1D9] text-[#101D35] hover:border-[#087F75]'
+                            ? 'bg-[#21160F] border-[#21160F] text-[#FCF7EF]'
+                            : 'bg-white border-[#DFD3C3] text-[#21160F] hover:border-[#A74717]'
                         }`}
                       >
                         <div className="min-w-0">
                           <p className="text-sm font-semibold truncate">{acc.name}</p>
                           <p
                             className={`text-xs truncate ${
-                              isCurrent ? 'text-[#B9EFE0]' : 'text-[#4A576D]'
+                              isCurrent ? 'text-[#FFD49A]' : 'text-[#705F50]'
                             }`}
                           >
                             {acc.city} · {acc.roles.map((r) => t.demoMenu.roles[r]).join(' + ')}
                           </p>
                         </div>
                         {isCurrent && (
-                          <Check className="w-4 h-4 text-[#B9EFE0] shrink-0" aria-hidden="true" />
+                          <Check className="w-4 h-4 text-[#FFB563] shrink-0" aria-hidden="true" />
                         )}
                       </button>
                     );
@@ -151,10 +162,10 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
 
               {/* 2. Switch active role on the SAME account */}
               <section>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[#344259] mb-1">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#34291E] mb-1">
                   {t.demoMenu.roleSection}
                 </h3>
-                <p className="text-xs text-[#4A576D] mb-2.5">
+                <p className="text-xs text-[#705F50] mb-2.5">
                   {isIt
                     ? `Cambia la vista operativa restando sull'account ${activeAccount.name}.`
                     : `Switch operational view while staying logged in as ${activeAccount.name}.`}
@@ -172,10 +183,10 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
                           onAfterAction?.();
                           navigate('dashboard');
                         }}
-                        className={`px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer min-h-[44px] whitespace-nowrap transition-colors ${
+                        className={`px-4 py-2 rounded-full text-xs font-semibold cursor-pointer min-h-[42px] whitespace-nowrap transition-colors ${
                           active
-                            ? 'bg-[#087F75] text-white'
-                            : 'bg-[#F8F9F6] border border-[#DCE1D9] text-[#101D35] hover:border-[#087F75]'
+                            ? 'bg-[#FFB563] text-[#21160F]'
+                            : 'bg-white border border-[#DFD3C3] text-[#21160F] hover:border-[#A74717]'
                         }`}
                       >
                         {t.demoMenu.roles[role]}
@@ -187,8 +198,8 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
 
               {/* 3. Cumulative roles on same account */}
               <section>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[#344259] mb-2.5 flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-[#087F75]" aria-hidden="true" />
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#34291E] mb-2.5 flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-[#A74717]" aria-hidden="true" />
                   <span>{t.demoMenu.cumulativeSection}</span>
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -197,18 +208,18 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
                     return (
                       <div
                         key={role}
-                        className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-[#DCE1D9] bg-[#F8F9F6]"
+                        className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-[#DFD3C3] bg-white"
                       >
-                        <span className="text-xs font-semibold text-[#101D35]">
+                        <span className="text-xs font-semibold text-[#21160F]">
                           {t.demoMenu.roles[role]}
                         </span>
                         <button
                           type="button"
                           onClick={() => toggleCumulativeRole(role)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer min-h-[36px] whitespace-nowrap ${
+                          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer min-h-[36px] whitespace-nowrap ${
                             enabled
-                              ? 'bg-[#101D35] text-white'
-                              : 'bg-white border border-[#DCE1D9] text-[#101D35] hover:bg-[#EBF8F4]'
+                              ? 'bg-[#21160F] text-[#FCF7EF]'
+                              : 'bg-[#FCF7EF] border border-[#DFD3C3] text-[#21160F] hover:bg-[#EFE5D6]'
                           }`}
                         >
                           {enabled
@@ -226,11 +237,11 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
               </section>
 
               {/* Actions: Demo Scenario & Reset */}
-              <section className="pt-4 border-t border-[#DCE1D9] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+              <section className="pt-4 border-t border-[#DFD3C3] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
                 <button
                   type="button"
                   onClick={handleLoadBolognaScenario}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#087F75] hover:bg-[#066860] text-white text-xs font-semibold cursor-pointer min-h-[44px]"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#FFB563] hover:bg-[#FFD49A] text-[#21160F] text-xs font-bold cursor-pointer min-h-[44px]"
                 >
                   <Sparkles className="w-4 h-4" aria-hidden="true" />
                   <span>{t.demoMenu.scenarioBtn}</span>
@@ -243,9 +254,9 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
                     setOpen(false);
                     onAfterAction?.();
                   }}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-[#DCE1D9] hover:bg-[#F8F9F6] text-[#101D35] text-xs font-semibold cursor-pointer min-h-[44px]"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full border border-[#DFD3C3] bg-white hover:bg-[#EFE5D6] text-[#21160F] text-xs font-semibold cursor-pointer min-h-[44px]"
                 >
-                  <RotateCcw className="w-4 h-4 text-[#087F75]" aria-hidden="true" />
+                  <RotateCcw className="w-4 h-4 text-[#A74717]" aria-hidden="true" />
                   <span>{t.demoMenu.reset}</span>
                 </button>
               </section>

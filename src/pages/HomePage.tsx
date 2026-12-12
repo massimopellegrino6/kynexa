@@ -1,18 +1,24 @@
-import React, {useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {
   ArrowRight,
+  ArrowUpRight,
   Compass,
-  HeartHandshake,
-  Search,
-  SlidersHorizontal,
+  MapPin,
+  ShieldCheck,
   Sparkles,
-  Users,
 } from 'lucide-react';
 import {
   CollectiveDemandCard,
   DemandClusterCardData,
 } from '../components/CollectiveDemandCard';
+import {
+  DarkContourBackdropSvg,
+  HeroGoldenTrailSvg,
+  HowItWorksTopoSvg,
+  TerritorialNetworkSvg,
+} from '../components/GoldenTrailSvg';
 import {ImageWithFallback} from '../components/ImageWithFallback';
+import {LiveOpportunityBar} from '../components/LiveOpportunityBar';
 import {useKynexa} from '../context/KynexaContext';
 import {IMAGES} from '../data/seedData';
 import {copy} from '../i18n/translations';
@@ -20,58 +26,91 @@ import {formatLocalDate} from '../utils/dateUtils';
 import {computeProposalCapacity} from '../utils/matchingUtils';
 
 export const HomePage: React.FC = () => {
-  const {state, navigate, switchDemoAccount, switchActiveRole} = useKynexa();
+  const {state, activeAccount, navigate, switchDemoAccount, switchActiveRole} =
+    useKynexa();
   const t = copy[state.language];
   const isIt = state.language === 'it';
 
-  // Neutral search state by default (no Bologna / Mantrailing / 2027-05-15 prefill)
-  const [query, setQuery] = useState('');
-  const [city, setCity] = useState('');
-  const [showAdvanced, setShowAdvanced] = useState(false);
-  const [discipline, setDiscipline] = useState('Tutte');
-  const [date, setDate] = useState('');
-  const [language, setLanguage] = useState('Tutte');
+  const [activeStep, setActiveStep] = useState<1 | 2 | 3>(1);
+  const stepRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    navigate('explore', undefined, {
-      query: query.trim(),
-      city: city.trim() || 'Tutte',
-      discipline,
-      date,
-      language,
-      tab: 'all',
+  // Subtle intersection highlight on scroll for "Come funziona" steps
+  useEffect(() => {
+    if (
+      typeof window === 'undefined' ||
+      !('IntersectionObserver' in window) ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            const idx = Number(entry.target.getAttribute('data-step'));
+            if (idx === 1 || idx === 2 || idx === 3) {
+              setActiveStep(idx);
+            }
+          }
+        });
+      },
+      {rootMargin: '-38% 0px -38% 0px', threshold: 0.4}
+    );
+
+    stepRefs.current.forEach((el) => {
+      if (el) observer.observe(el);
     });
+
+    return () => observer.disconnect();
+  }, []);
+
+  const scrollToHowItWorks = () => {
+    const el = document.getElementById('come-funziona');
+    if (el) {
+      el.scrollIntoView({behavior: 'smooth'});
+    }
   };
 
-  const handleLoadDemoScenario = () => {
-    switchDemoAccount('acc_owner');
-    navigate('requests', undefined, {
-      discipline: 'Mantrailing',
-      city: 'Bologna',
-      date: '2027-05-15',
-      language: 'IT',
-      query: '',
-    });
-  };
-
-  const handleProClick = () => {
+  // Explicit role action only when triggered from Pro CTA
+  const handleProDashboardAccess = () => {
+    if (activeAccount.activeRole === 'trainer') {
+      navigate('dashboard');
+      return;
+    }
+    if (activeAccount.roles.includes('trainer')) {
+      switchActiveRole('trainer');
+      navigate('dashboard');
+      return;
+    }
     switchDemoAccount('acc_trainer');
-    switchActiveRole('trainer');
     navigate('dashboard');
   };
 
-  // Forming & Open proposals
-  const formingProposals = state.stageProposals.filter(
+  const handleAsProPathClick = () => {
+    if (activeAccount.activeRole === 'trainer' || activeAccount.activeRole === 'breeder') {
+      navigate('dashboard');
+    } else {
+      const el = document.getElementById('opportunita-professionisti');
+      if (el) {
+        el.scrollIntoView({behavior: 'smooth'});
+      }
+    }
+  };
+
+  // Real proposals & demand clusters from Context state
+  const openProposals = state.stageProposals.filter(
     (p) => p.status === 'proposed' || p.status === 'in_formation'
   );
-
-  // Confirmed upcoming proposals
   const confirmedProposals = state.stageProposals.filter(
     (p) => p.status === 'confirmed'
   );
+  const featuredCity =
+    openProposals.find((p) => p.city === 'Bologna')?.city ||
+    openProposals[0]?.city ||
+    confirmedProposals[0]?.city ||
+    'Bologna';
 
-  // Active Bologna Mantrailing proposal if trainer already published one
   const bolognaProposal = state.stageProposals.find(
     (p) =>
       p.city.toLowerCase() === 'bologna' &&
@@ -120,549 +159,423 @@ export const HomePage: React.FC = () => {
     },
   ];
 
-  const quickPaths = [
-    {
-      id: 'pro',
-      title: t.home.quickAccess.findPro.title,
-      desc: t.home.quickAccess.findPro.desc,
-      onClick: () => navigate('explore', undefined, {tab: 'trainers'}),
-    },
-    {
-      id: 'breeder',
-      title: t.home.quickAccess.findBreeder.title,
-      desc: t.home.quickAccess.findBreeder.desc,
-      onClick: () => navigate('breeders'),
-    },
-    {
-      id: 'wantDog',
-      title: t.home.quickAccess.wantDog.title,
-      desc: t.home.quickAccess.wantDog.desc,
-      onClick: () => navigate('orientation'),
-    },
-    {
-      id: 'experience',
-      title: t.home.quickAccess.findExperience.title,
-      desc: t.home.quickAccess.findExperience.desc,
-      onClick: () => navigate('events'),
-    },
-    {
-      id: 'organize',
-      title: t.home.quickAccess.organizeActivity.title,
-      desc: t.home.quickAccess.organizeActivity.desc,
-      onClick: () => navigate('requests'),
-    },
-  ];
+  // Strictly authorized public dog profile for Digital Identity showcase (never exposes private cards)
+  const publicDog =
+    state.dogs.find((d) => d.publicVisible && !d.archived) || null;
+
+  const leadArticle = state.articles[0];
+  const secondaryArticles = state.articles.slice(1, 3);
+
+  const hasFormingEvents = openProposals.length > 0 || confirmedProposals.length > 0;
 
   return (
-    <div className="space-y-12 md:space-y-16">
-      {/* 1. Hero e ricerca */}
-      <section className="bg-white border-b border-[#DCE1D9]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-10 lg:py-12">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
-            <div className="lg:col-span-7 space-y-5">
-              <div>
-                <p className="text-xs font-semibold tracking-wider uppercase text-[#087F75]">
-                  {t.home.heroEyebrow}
-                </p>
-                <h1 className="mt-2 text-[28px] sm:text-4xl lg:text-5xl font-extrabold text-[#101D35] tracking-tight leading-[1.12]">
-                  {t.home.heroTitle}
-                </h1>
-                <p className="mt-3 text-sm sm:text-base text-[#344259] max-w-2xl leading-relaxed">
-                  {t.home.heroSubtitle}
-                </p>
-              </div>
+    <div className="bg-[#FCF7EF] text-[#21160F] overflow-x-clip">
+      {/* 1. HERO CINEMATOGRAFICA + LIVE OPPORTUNITY BAR */}
+      <section className="relative min-h-[88svh] md:min-h-[94svh] flex flex-col justify-between bg-[#160E09] text-[#FCF7EF] overflow-hidden">
+        {/* Background full-bleed photograph */}
+        <div className="absolute inset-0">
+          <ImageWithFallback
+            src={IMAGES.heroSunsetBond}
+            alt={
+              isIt
+                ? 'Donna e Lagotto Romagnolo al tramonto sulle colline italiane'
+                : 'Woman sharing a quiet moment with a Lagotto Romagnolo at sunset in the Italian hills'
+            }
+            loading="eager"
+            fetchPriority="high"
+            className="w-full h-full object-cover object-[76%_35%] md:object-right animate-hero-photo"
+          />
+          {/* Natural espresso vignette scrims for WCAG AA legibility on the left while preserving golden sunset subject */}
+          <div
+            className="absolute inset-0 bg-gradient-to-r from-[#160E09]/92 via-[#160E09]/58 to-[#160E09]/10"
+            aria-hidden="true"
+          />
+          <div
+            className="absolute inset-0 bg-gradient-to-t from-[#160E09] via-[#160E09]/20 to-[#160E09]/55"
+            aria-hidden="true"
+          />
+        </div>
 
-              {/* Above-the-fold CTAs */}
-              <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => navigate('explore', undefined, {tab: 'all'})}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-[#087F75] hover:bg-[#066860] text-white text-sm font-semibold min-h-[44px] cursor-pointer transition-colors whitespace-nowrap"
-                >
-                  <Compass className="w-4 h-4" aria-hidden="true" />
-                  <span>{t.home.ctaPrimary}</span>
-                </button>
+        {/* Hero Foreground Content */}
+        <div className="relative z-10 max-w-[1440px] w-full mx-auto px-4 sm:px-8 pt-24 sm:pt-32 md:pt-36 pb-10 flex-1 flex flex-col justify-center">
+          <div className="max-w-2xl space-y-6">
+            <p className="kynexa-eyebrow text-[#FFB563] animate-hero-title flex flex-wrap items-center gap-2">
+              <span>{t.home.heroEyebrow}</span>
+              <span className="text-[#FFD49A]/60" aria-hidden="true">
+                ·
+              </span>
+              <span className="text-[#FFD49A]">{featuredCity}</span>
+            </p>
 
-                <button
-                  type="button"
-                  onClick={() => navigate('requests')}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-[#101D35] hover:bg-[#1B2D4E] text-white text-sm font-semibold min-h-[44px] cursor-pointer transition-colors whitespace-nowrap"
-                >
-                  <Users className="w-4 h-4" aria-hidden="true" />
-                  <span>{t.home.ctaSecondary}</span>
-                </button>
-              </div>
+            <h1 className="kynexa-hero-h1 animate-hero-title">
+              <span className="block text-[#FCF7EF]">{t.home.heroTitleLine1}</span>
+              <span className="block text-[#FFB563]">{t.home.heroTitleLine2}</span>
+            </h1>
 
-              <div>
-                <button
-                  type="button"
-                  onClick={handleProClick}
-                  className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#087F75] hover:underline cursor-pointer py-1"
-                >
-                  <span>{t.home.proLink}</span>
-                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-              </div>
+            <p className="text-base sm:text-xl text-[#EFE5D6] max-w-xl leading-relaxed animate-hero-sub">
+              {t.home.heroSubtitle}
+            </p>
 
-              {/* Simplified Search Form (neutral by default) */}
-              <form
-                onSubmit={handleSearch}
-                className="bg-[#F8F9F6] border border-[#DCE1D9] rounded-2xl p-4 space-y-3"
+            <div className="flex flex-wrap items-center gap-3.5 pt-2 animate-hero-sub">
+              <button
+                type="button"
+                onClick={() => navigate('explore', undefined, {tab: 'all'})}
+                className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-[#FFB563] hover:bg-[#FFD49A] text-[#21160F] text-sm sm:text-[15px] font-bold cursor-pointer min-h-[48px] transition-colors whitespace-nowrap shadow-lg"
               >
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                  <div className="sm:col-span-5">
-                    <label
-                      htmlFor="home-what"
-                      className="block text-xs font-semibold text-[#344259] mb-1"
-                    >
-                      {t.home.searchWhat}
-                    </label>
-                    <input
-                      id="home-what"
-                      type="text"
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                      placeholder={t.home.searchWhatPlaceholder}
-                      className="w-full h-11 px-3 rounded-lg bg-white border border-[#CBD3C7] text-sm text-[#101D35]"
-                    />
-                  </div>
+                <span>{t.home.ctaPrimary}</span>
+                <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+              </button>
 
-                  <div className="sm:col-span-4">
-                    <label
-                      htmlFor="home-where"
-                      className="block text-xs font-semibold text-[#344259] mb-1"
-                    >
-                      {t.home.searchWhere}
-                    </label>
-                    <input
-                      id="home-where"
-                      type="text"
-                      value={city}
-                      onChange={(e) => setCity(e.target.value)}
-                      placeholder={t.home.searchWherePlaceholder}
-                      className="w-full h-11 px-3 rounded-lg bg-white border border-[#CBD3C7] text-sm text-[#101D35]"
-                    />
-                  </div>
-
-                  <div className="sm:col-span-3 flex items-end">
-                    <button
-                      type="submit"
-                      className="w-full h-11 inline-flex items-center justify-center gap-1.5 px-4 rounded-lg bg-[#087F75] hover:bg-[#066860] text-white text-sm font-semibold cursor-pointer transition-colors whitespace-nowrap"
-                    >
-                      <Search className="w-4 h-4" aria-hidden="true" />
-                      <span>{t.home.actionFind}</span>
-                    </button>
-                  </div>
-                </div>
-
-                {showAdvanced && (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-[#DCE1D9]">
-                    <div>
-                      <label
-                        htmlFor="home-discipline"
-                        className="block text-xs font-semibold text-[#344259] mb-1"
-                      >
-                        {t.home.searchDiscipline}
-                      </label>
-                      <select
-                        id="home-discipline"
-                        value={discipline}
-                        onChange={(e) => setDiscipline(e.target.value)}
-                        className="w-full h-11 px-3 rounded-lg bg-white border border-[#CBD3C7] text-sm text-[#101D35]"
-                      >
-                        <option value="Tutte">{t.home.allDisciplines}</option>
-                        <option value="Mantrailing">Mantrailing</option>
-                        <option value="Nosework">Nosework</option>
-                        <option value="Urban Dog">Urban Dog</option>
-                        <option value="Obedience">Obedience</option>
-                        <option value="Puppy Class">Puppy Class</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="home-date"
-                        className="block text-xs font-semibold text-[#344259] mb-1"
-                      >
-                        {t.home.searchDate}
-                      </label>
-                      <input
-                        id="home-date"
-                        type="date"
-                        value={date}
-                        onChange={(e) => setDate(e.target.value)}
-                        className="w-full h-11 px-3 rounded-lg bg-white border border-[#CBD3C7] text-sm text-[#101D35] tabular-nums"
-                      />
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="home-language"
-                        className="block text-xs font-semibold text-[#344259] mb-1"
-                      >
-                        {t.home.searchLanguage}
-                      </label>
-                      <select
-                        id="home-language"
-                        value={language}
-                        onChange={(e) => setLanguage(e.target.value)}
-                        className="w-full h-11 px-3 rounded-lg bg-white border border-[#CBD3C7] text-sm text-[#101D35]"
-                      >
-                        <option value="Tutte">{t.home.allLanguages}</option>
-                        <option value="IT">Italiano (IT)</option>
-                        <option value="EN">English (EN)</option>
-                        <option value="FR">Français (FR)</option>
-                      </select>
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setShowAdvanced((prev) => !prev)}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#344259] hover:text-[#101D35] cursor-pointer py-1"
-                  >
-                    <SlidersHorizontal className="w-3.5 h-3.5 text-[#087F75]" aria-hidden="true" />
-                    <span>{t.home.advancedFilters}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleLoadDemoScenario}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#087F75] hover:underline cursor-pointer py-1"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{t.home.demoScenarioCta}</span>
-                  </button>
-                </div>
-              </form>
+              <button
+                type="button"
+                onClick={scrollToHowItWorks}
+                className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-full border border-[#FCF7EF]/35 bg-[#160E09]/40 hover:bg-[#21160F]/80 text-[#FCF7EF] hover:text-[#FFB563] text-sm sm:text-[15px] font-semibold cursor-pointer min-h-[48px] transition-colors whitespace-nowrap backdrop-blur-xs"
+              >
+                <span>{t.home.ctaSecondary}</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </button>
             </div>
+          </div>
+        </div>
 
-            <div className="lg:col-span-5">
-              <div className="rounded-2xl overflow-hidden border border-[#DCE1D9] aspect-[4/3] lg:aspect-[5/4]">
-                <ImageWithFallback
-                  src={IMAGES.heroMantrailing}
-                  alt={
-                    isIt
-                      ? 'Conduttore e cane su traccia di mantrailing nelle colline bolognesi'
-                      : 'Handler and dog on a mantrailing track in the Bologna hills'
-                  }
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <p className="text-xs text-[#4A576D] mt-2">
-                {isIt
-                  ? 'Colline di Bologna · Lavoro collaborativo su traccia con attrezzatura morbida.'
-                  : 'Bologna Hills · Collaborative scent-work field training.'}
+        {/* Animated Topographic Golden Trail layer */}
+        <div className="relative z-10 w-full h-36 sm:h-48 md:h-56 -mb-4 pointer-events-none">
+          <HeroGoldenTrailSvg cityLabel={featuredCity} />
+        </div>
+
+        {/* Docked Live Opportunity Bar */}
+        <div className="relative z-20">
+          <LiveOpportunityBar />
+        </div>
+      </section>
+
+      {/* 2. COME FUNZIONA — Interactive Golden Trail & Topographic Ridges */}
+      <section
+        id="come-funziona"
+        className="max-w-[1440px] mx-auto px-4 sm:px-8 py-16 sm:py-24 lg:py-28"
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          <div className="lg:col-span-5 space-y-8">
+            <div className="space-y-3">
+              <p className="kynexa-eyebrow text-[#A74717]">
+                {t.home.howItWorks.eyebrow}
               </p>
+              <h2 className="kynexa-h2 text-[#21160F]">
+                {t.home.howItWorks.title}
+              </h2>
             </div>
+
+            {/* Vertical connected interactive timeline */}
+            <div className="relative pl-6 space-y-5">
+              {/* Vertical track */}
+              <div
+                className="absolute left-[11px] top-3 bottom-3 w-[1.5px] bg-[#DFD3C3]"
+                aria-hidden="true"
+              />
+
+              {t.home.howItWorks.steps.map((step, index) => {
+                const stepNumber = (index + 1) as 1 | 2 | 3;
+                const isActive = activeStep === stepNumber;
+
+                return (
+                  <button
+                    key={step.num}
+                    ref={(el) => {
+                      stepRefs.current[index] = el;
+                    }}
+                    data-step={stepNumber}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => setActiveStep(stepNumber)}
+                    className="relative w-full text-left group cursor-pointer rounded-xl py-2 px-3 -ml-3 transition-colors hover:bg-[#EFE5D6]/50"
+                  >
+                    {/* Timeline Node */}
+                    <span
+                      aria-hidden="true"
+                      className={`absolute -left-[22px] top-3.5 w-3.5 h-3.5 rounded-full border-2 transition-all ${
+                        isActive
+                          ? 'bg-[#FFB563] border-[#A74717] scale-125'
+                          : 'bg-[#FCF7EF] border-[#A74717]/60 group-hover:border-[#A74717]'
+                      }`}
+                    />
+                    <div className="flex items-baseline gap-3">
+                      <span
+                        className={`text-sm font-bold tabular-nums transition-colors ${
+                          isActive ? 'text-[#A74717]' : 'text-[#705F50]'
+                        }`}
+                      >
+                        {step.num}
+                      </span>
+                      <span
+                        className={`text-lg sm:text-xl font-bold transition-colors ${
+                          isActive ? 'text-[#21160F]' : 'text-[#34291E]/80'
+                        }`}
+                      >
+                        {step.title}
+                      </span>
+                    </div>
+                    <p
+                      className={`mt-1.5 pl-7 text-sm leading-relaxed transition-colors ${
+                        isActive ? 'text-[#29241F]' : 'text-[#705F50]'
+                      }`}
+                    >
+                      {step.desc}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => navigate('requests')}
+                className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-[#FFB563] hover:bg-[#FFD49A] text-[#21160F] text-sm sm:text-[15px] font-bold cursor-pointer min-h-[48px] transition-colors shadow-sm"
+              >
+                <span>{t.home.howItWorks.cta}</span>
+                <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7">
+            <HowItWorksTopoSvg activeStep={activeStep} cityLabel={featuredCity} />
           </div>
         </div>
       </section>
 
-      {/* 2. Accessi rapidi per tipologia di esigenza */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6">
-        <h2 className="text-xl sm:text-2xl font-bold text-[#101D35] mb-5">
-          {t.home.quickAccessTitle}
-        </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          {quickPaths.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={item.onClick}
-              className="text-left bg-white border border-[#DCE1D9] hover:border-[#087F75] rounded-2xl p-4 flex flex-col justify-between gap-3 transition-colors cursor-pointer min-h-[112px]"
-            >
-              <div>
-                <h3 className="text-sm font-bold text-[#101D35] leading-snug">
-                  {item.title}
-                </h3>
-                <p className="text-xs text-[#4A576D] mt-1.5 leading-relaxed">{item.desc}</p>
-              </div>
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#087F75]">
-                <span>{isIt ? 'Apri' : 'Open'}</span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+      {/* 3. PERCORSI — Asymmetric Photo Mosaic "Da dove vuoi partire?" */}
+      <section className="max-w-[1440px] mx-auto px-4 sm:px-8 pb-20 sm:pb-28 space-y-8">
+        <h2 className="kynexa-h2 text-[#21160F]">{t.home.paths.title}</h2>
+
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+          {/* Tall Left Card: Con il mio cane */}
+          <button
+            type="button"
+            onClick={() => navigate('explore', undefined, {tab: 'events'})}
+            className="md:col-span-6 relative min-h-[380px] sm:min-h-[540px] rounded-[20px] overflow-hidden text-left group cursor-pointer focus-visible:ring-2 focus-visible:ring-[#A74717]"
+          >
+            <ImageWithFallback
+              src={IMAGES.trailRunMountain}
+              alt={t.home.paths.withDogTitle}
+              className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+            />
+            <div
+              className="absolute inset-0 bg-gradient-to-t from-[#160E09]/88 via-[#160E09]/25 to-transparent"
+              aria-hidden="true"
+            />
+            <div className="absolute inset-x-0 bottom-0 p-6 sm:p-8 space-y-2">
+              <span className="inline-flex items-center gap-2 text-2xl sm:text-3xl font-extrabold text-[#FCF7EF] tracking-tight">
+                <span>{t.home.paths.withDogTitle}</span>
+                <ArrowUpRight
+                  className="w-6 h-6 text-[#FFB563] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                  aria-hidden="true"
+                />
               </span>
+              <p className="text-sm text-[#EFE5D6]/90 max-w-md leading-relaxed">
+                {t.home.paths.withDogDesc}
+              </p>
+            </div>
+          </button>
+
+          {/* Right Column: Two Stacked Landscape Cards */}
+          <div className="md:col-span-6 grid grid-rows-2 gap-5 min-h-[420px] sm:min-h-[540px]">
+            {/* Prima di accoglierlo */}
+            <button
+              type="button"
+              onClick={() => navigate('orientation')}
+              className="relative rounded-[20px] overflow-hidden text-left group cursor-pointer focus-visible:ring-2 focus-visible:ring-[#A74717]"
+            >
+              <ImageWithFallback
+                src={IMAGES.lagottoPuppyArms}
+                alt={t.home.paths.beforeDogTitle}
+                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+              />
+              <div
+                className="absolute inset-0 bg-gradient-to-t from-[#160E09]/88 via-[#160E09]/25 to-transparent"
+                aria-hidden="true"
+              />
+              <div className="absolute inset-x-0 bottom-0 p-6 sm:p-7 space-y-1.5">
+                <span className="inline-flex items-center gap-2 text-2xl sm:text-3xl font-extrabold text-[#FCF7EF] tracking-tight">
+                  <span>{t.home.paths.beforeDogTitle}</span>
+                  <ArrowUpRight
+                    className="w-6 h-6 text-[#FFB563] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                    aria-hidden="true"
+                  />
+                </span>
+                <p className="text-sm text-[#EFE5D6]/90 max-w-md">
+                  {t.home.paths.beforeDogDesc}
+                </p>
+              </div>
             </button>
-          ))}
+
+            {/* Come professionista */}
+            <button
+              type="button"
+              onClick={handleAsProPathClick}
+              className="relative rounded-[20px] overflow-hidden text-left group cursor-pointer focus-visible:ring-2 focus-visible:ring-[#A74717]"
+            >
+              <ImageWithFallback
+                src={IMAGES.trainerWorkshop}
+                alt={t.home.paths.asProTitle}
+                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+              />
+              <div
+                className="absolute inset-0 bg-gradient-to-t from-[#160E09]/88 via-[#160E09]/25 to-transparent"
+                aria-hidden="true"
+              />
+              <div className="absolute inset-x-0 bottom-0 p-6 sm:p-7 space-y-1.5">
+                <span className="inline-flex items-center gap-2 text-2xl sm:text-3xl font-extrabold text-[#FCF7EF] tracking-tight">
+                  <span>{t.home.paths.asProTitle}</span>
+                  <ArrowUpRight
+                    className="w-6 h-6 text-[#FFB563] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                    aria-hidden="true"
+                  />
+                </span>
+                <p className="text-sm text-[#EFE5D6]/90 max-w-md">
+                  {t.home.paths.asProDesc}
+                </p>
+              </div>
+            </button>
+          </div>
         </div>
       </section>
 
-      {/* 3. Porta un professionista nella tua città */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
-          <div className="max-w-2xl">
-            <h2 className="text-xl sm:text-2xl font-bold text-[#101D35]">
-              {t.home.collectiveTitle}
+      {/* 4. EVENTI E OPPORTUNITÀ — Dark Espresso Section */}
+      <section className="relative bg-[#21160F] text-[#FCF7EF] pt-16 sm:pt-24 pb-20 sm:pb-24 overflow-hidden">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 relative z-10 space-y-10">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div className="max-w-2xl space-y-2">
+              <h2 className="kynexa-h2 text-[#FCF7EF]">
+                {hasFormingEvents
+                  ? t.home.eventsSection.title
+                  : t.home.eventsSection.titleDiscover}
+              </h2>
+              <p className="text-sm sm:text-base text-[#EFE5D6]/80">
+                {t.home.eventsSection.subtitle}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('events')}
+              className="inline-flex items-center gap-2 text-sm font-semibold text-[#FFB563] hover:text-[#FFD49A] cursor-pointer whitespace-nowrap min-h-[44px]"
+            >
+              <span>{t.home.eventsSection.viewAll}</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {openProposals.map((prop) => (
+              <CollectiveDemandCard key={prop.id} proposal={prop} surface="dark" />
+            ))}
+            {demandClusters.map((cluster) => (
+              <CollectiveDemandCard
+                key={cluster.id}
+                demandCluster={cluster}
+                surface="dark"
+              />
+            ))}
+            {confirmedProposals.slice(0, 2).map((ev) => (
+              <CollectiveDemandCard key={ev.id} proposal={ev} surface="dark" />
+            ))}
+          </div>
+        </div>
+
+        <DarkContourBackdropSvg className="h-24 sm:h-32 mt-6 opacity-80" />
+      </section>
+
+      {/* 5. PROFESSIONISTI — "Le persone che fanno la differenza." */}
+      <section className="max-w-[1440px] mx-auto px-4 sm:px-8 py-16 sm:py-24 space-y-10">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="max-w-2xl space-y-2">
+            <p className="kynexa-eyebrow text-[#A74717]">
+              {t.home.professionalsSection.eyebrow}
+            </p>
+            <h2 className="kynexa-h2 text-[#21160F]">
+              {t.home.professionalsSection.title}
             </h2>
-            <p className="text-sm text-[#4A576D] mt-1 leading-relaxed">
-              {t.home.collectiveSubtitle}
+            <p className="text-sm sm:text-base text-[#705F50]">
+              {t.home.professionalsSection.subtitle}
             </p>
           </div>
           <button
             type="button"
-            onClick={() => navigate('requests')}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#087F75] hover:underline cursor-pointer whitespace-nowrap"
-          >
-            <span>{t.home.ctaSecondary}</span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {bolognaProposal && <CollectiveDemandCard proposal={bolognaProposal} />}
-          {demandClusters.map((cluster) => (
-            <CollectiveDemandCard key={cluster.id} demandCluster={cluster} />
-          ))}
-        </div>
-      </section>
-
-      {/* 4. Esperienze ed eventi in formazione */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
-          <div>
-            <h2 className="text-xl sm:text-2xl font-bold text-[#101D35]">
-              {t.home.formingTitle}
-            </h2>
-            <p className="text-sm text-[#4A576D] mt-1">{t.home.formingSubtitle}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => navigate('events')}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#087F75] hover:underline cursor-pointer whitespace-nowrap"
-          >
-            <span>{isIt ? 'Tutti gli eventi' : 'All events'}</span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {formingProposals.map((prop) => (
-            <CollectiveDemandCard key={prop.id} proposal={prop} />
-          ))}
-        </div>
-      </section>
-
-      {/* 5. Professionisti da scoprire */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
-          <div>
-            <h2 className="text-xl sm:text-2xl font-bold text-[#101D35]">
-              {t.home.professionalsTitle}
-            </h2>
-            <p className="text-sm text-[#4A576D] mt-1">{t.home.professionalsSubtitle}</p>
-          </div>
-          <button
-            type="button"
             onClick={() => navigate('explore', undefined, {tab: 'trainers'})}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#087F75] hover:underline cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-[#A74717] hover:underline cursor-pointer whitespace-nowrap min-h-[44px]"
           >
             <span>{t.nav.professionals}</span>
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {state.trainers.slice(0, 4).map((tr) => (
-            <article
-              key={tr.id}
-              className="bg-white border border-[#DCE1D9] rounded-2xl overflow-hidden flex flex-col justify-between"
-            >
-              <div>
-                <div className="h-40">
-                  <ImageWithFallback
-                    src={tr.photoUrl}
-                    alt={tr.name}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div className="p-4">
-                  <div className="text-xs text-[#4A576D] flex items-center justify-between gap-2">
-                    <span className="truncate">
-                      {tr.city} · {tr.languages.join('/')}
-                    </span>
-                    <span className="text-[#087F75] font-semibold shrink-0">
-                      {tr.qualifications.some((q) => q.status === 'verified')
-                        ? t.common.verified
-                        : t.common.declared}
-                    </span>
-                  </div>
-                  <h3 className="text-base font-bold text-[#101D35] mt-1">{tr.name}</h3>
-                  <p className="text-xs text-[#344259] mt-1.5 line-clamp-2">
-                    {tr.disciplines.join(' · ')}
-                  </p>
-                </div>
-              </div>
-              <div className="px-4 pb-4">
-                <button
-                  type="button"
-                  onClick={() => navigate('trainer_detail', tr.id)}
-                  className="w-full px-3 py-2 rounded-lg border border-[#DCE1D9] hover:bg-[#F8F9F6] text-xs font-semibold text-[#101D35] cursor-pointer min-h-[42px]"
-                >
-                  {t.common.openProfile}
-                </button>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      {/* 6. Allevamenti e cucciolate */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
-          <div>
-            <h2 className="text-xl sm:text-2xl font-bold text-[#101D35]">
-              {t.home.breedersTitle}
-            </h2>
-            <p className="text-sm text-[#4A576D] mt-1">{t.home.breedersSubtitle}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => navigate('breeders')}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#087F75] hover:underline cursor-pointer whitespace-nowrap"
-          >
-            <span>{t.nav.breeders}</span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {state.breeders.slice(0, 2).map((br) => {
-            const breederLitters = state.litters.filter((l) => l.breederId === br.id);
-            const primaryLitter = breederLitters[0];
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {state.trainers.slice(0, 4).map((tr) => {
+            const hasVerified = tr.qualifications.some((q) => q.status === 'verified');
             return (
               <article
-                key={br.id}
-                className="bg-white border border-[#DCE1D9] rounded-2xl overflow-hidden flex flex-col sm:flex-row"
+                key={tr.id}
+                className="kynexa-card-light overflow-hidden flex flex-col justify-between"
               >
-                <div className="sm:w-48 h-44 sm:h-auto shrink-0">
-                  <ImageWithFallback
-                    src={br.photoUrl}
-                    alt={br.kennelName}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div className="p-5 flex-1 flex flex-col justify-between">
-                  <div>
-                    <div className="text-xs text-[#4A576D] flex flex-wrap items-center gap-1.5">
-                      <span>{br.city}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{br.region}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="text-[#087F75] font-semibold">
-                        {br.qualifications.some((q) => q.status === 'verified')
-                          ? t.common.verified
-                          : t.common.declared}
+                <div>
+                  <div className="aspect-[4/3] overflow-hidden">
+                    <ImageWithFallback
+                      src={tr.photoUrl}
+                      alt={tr.name}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="p-5 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="text-[#705F50] inline-flex items-center gap-1 truncate">
+                        <MapPin className="w-3.5 h-3.5 text-[#A74717] shrink-0" aria-hidden="true" />
+                        {tr.city} ({tr.languages.join('/')})
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1 font-semibold px-2 py-0.5 rounded-full text-[11px] shrink-0 ${
+                          hasVerified
+                            ? 'bg-[#FFF3E0] text-[#7D360F]'
+                            : 'bg-[#EFE5D6] text-[#34291E]'
+                        }`}
+                      >
+                        <ShieldCheck className="w-3 h-3" aria-hidden="true" />
+                        {hasVerified ? t.common.verified : t.common.declared}
                       </span>
                     </div>
-                    <h3 className="text-base font-bold text-[#101D35] mt-1">
-                      {br.kennelName}
-                    </h3>
-                    <p className="text-xs text-[#344259] mt-1">{br.breeds.join(', ')}</p>
-                    {primaryLitter && (
-                      <p className="text-xs text-[#4A576D] mt-2">
-                        {isIt ? primaryLitter.titleIt : primaryLitter.titleEn} ·{' '}
-                        <span className="font-semibold text-[#087F75]">
-                          {t.statuses[primaryLitter.status]}
-                        </span>
-                      </p>
-                    )}
-                  </div>
 
-                  <div className="mt-4 pt-3 border-t border-[#E6EAE3] flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => navigate('breeder_detail', br.id)}
-                      className="px-3.5 py-2 rounded-lg bg-[#101D35] hover:bg-[#1B2D4E] text-white text-xs font-semibold cursor-pointer min-h-[40px]"
-                    >
-                      {t.common.openProfile}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => navigate('orientation')}
-                      className="px-3.5 py-2 rounded-lg border border-[#DCE1D9] hover:bg-[#F8F9F6] text-[#101D35] text-xs font-semibold cursor-pointer min-h-[40px]"
-                    >
-                      {t.nav.orientation}
-                    </button>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* 7. Prossimi eventi confermati */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
-          <div>
-            <h2 className="text-xl sm:text-2xl font-bold text-[#101D35]">
-              {t.home.confirmedTitle}
-            </h2>
-            <p className="text-sm text-[#4A576D] mt-1">{t.home.confirmedSubtitle}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => navigate('events')}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#087F75] hover:underline cursor-pointer whitespace-nowrap"
-          >
-            <span>{isIt ? 'Calendario completo' : 'Full calendar'}</span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {confirmedProposals.map((ev) => {
-            const cap = computeProposalCapacity(ev);
-            return (
-              <article
-                key={ev.id}
-                className="bg-white border border-[#DCE1D9] rounded-2xl overflow-hidden flex flex-col sm:flex-row"
-              >
-                <div className="sm:w-48 h-44 sm:h-auto shrink-0">
-                  <ImageWithFallback
-                    src={ev.imageUrl}
-                    alt={isIt ? ev.titleIt : ev.titleEn}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div className="p-5 flex-1 flex flex-col justify-between">
-                  <div>
-                    <div className="text-xs text-[#4A576D] flex flex-wrap items-center gap-1.5">
-                      <span className="font-semibold text-[#06524C] bg-[#B9EFE0] px-2 py-0.5 rounded">
-                        {t.collectiveCard.states[cap.displayStatus]}
-                      </span>
-                      <span>{ev.city}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{ev.language}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="tabular-nums">
-                        {formatLocalDate(ev.date, state.language)}
-                      </span>
-                    </div>
-                    <h3 className="text-base font-bold text-[#101D35] mt-2">
-                      {isIt ? ev.titleIt : ev.titleEn}
-                    </h3>
-                    <p className="text-xs text-[#4A576D] mt-1">
-                      {ev.trainerName} · {ev.venue}
+                    <h3 className="text-xl font-bold text-[#21160F]">{tr.name}</h3>
+                    <p className="text-xs font-semibold text-[#A74717]">
+                      {tr.disciplines.join(' · ')}
+                    </p>
+                    <p className="text-xs text-[#705F50] line-clamp-2 leading-relaxed">
+                      {isIt ? tr.methodologyIt : tr.methodologyEn}
                     </p>
                   </div>
+                </div>
 
-                  <div className="mt-4 pt-3 border-t border-[#E6EAE3] flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-xs text-[#344259] tabular-nums">
-                      {t.common.withDog}: {cap.dogRemaining}/{ev.maxDogSpots} ·{' '}
-                      {isIt ? 'Uditori' : 'Auditors'}: {cap.auditorRemaining}/
-                      {ev.maxAuditorSpots}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => navigate('events', ev.id)}
-                      className="px-3.5 py-2 rounded-lg bg-[#087F75] hover:bg-[#066860] text-white text-xs font-semibold cursor-pointer min-h-[40px]"
-                    >
-                      {t.collectiveCard.openDetails}
-                    </button>
-                  </div>
+                <div className="px-5 pb-5 space-y-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate('requests', undefined, {
+                        discipline: tr.disciplines[0],
+                        city: tr.city,
+                        language: tr.languages[0],
+                        targetTrainerId: tr.id,
+                        requestMode: 'individual',
+                      })
+                    }
+                    className="w-full px-4 py-2.5 rounded-full bg-[#FFB563] hover:bg-[#FFD49A] text-[#21160F] text-xs font-bold cursor-pointer min-h-[42px] transition-colors"
+                  >
+                    {t.home.professionalsSection.requestInCityCta}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('trainer_detail', tr.id)}
+                    className="w-full px-4 py-2 rounded-full border border-[#DFD3C3] hover:bg-[#EFE5D6]/60 text-[#21160F] text-xs font-semibold cursor-pointer min-h-[40px] transition-colors"
+                  >
+                    {t.common.openProfile}
+                  </button>
                 </div>
               </article>
             );
@@ -670,88 +583,348 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* 8. Articoli e approfondimenti */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
-          <div>
-            <h2 className="text-xl sm:text-2xl font-bold text-[#101D35]">
-              {t.home.magazineTitle}
-            </h2>
-            <p className="text-sm text-[#4A576D] mt-1">{t.home.magazineSubtitle}</p>
+      {/* 6. ALLEVAMENTI — "La vostra storia inizia prima di incontrarvi." */}
+      <section className="bg-[#EFE5D6] py-16 sm:py-24">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div className="lg:col-span-6 grid grid-cols-2 gap-4">
+            <div className="aspect-[3/4] rounded-[20px] overflow-hidden shadow-md">
+              <ImageWithFallback
+                src={IMAGES.lagottoPuppyArms}
+                alt={
+                  isIt
+                    ? 'Cucciolo di Lagotto Romagnolo tra le braccia'
+                    : 'Lagotto Romagnolo puppy held gently in knit sweater arms'
+                }
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <div className="aspect-[3/4] rounded-[20px] overflow-hidden shadow-md mt-6 sm:mt-10">
+              <ImageWithFallback
+                src={IMAGES.lagottoBreeder}
+                alt={
+                  isIt
+                    ? 'Allevatore con due Lagotto Romagnoli nel prato'
+                    : 'Responsible breeder with two Lagotto Romagnolos outdoors'
+                }
+                className="w-full h-full object-cover"
+              />
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => navigate('magazine')}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#087F75] hover:underline cursor-pointer whitespace-nowrap"
-          >
-            <span>{isIt ? 'Tutte le guide' : 'All guides'}</span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {state.articles.map((art) => (
-            <article
-              key={art.slug}
-              className="bg-white border border-[#DCE1D9] rounded-2xl overflow-hidden flex flex-col justify-between"
-            >
-              <div>
-                <div className="h-44">
-                  <ImageWithFallback
-                    src={art.imageUrl}
-                    alt={isIt ? art.titleIt : art.titleEn}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div className="p-5">
-                  <div className="text-xs text-[#4A576D]">
-                    {isIt ? art.categoryIt : art.categoryEn} · {art.city} ·{' '}
-                    <span className="tabular-nums">{art.readTimeMin} min</span>
-                  </div>
-                  <h3 className="text-base font-bold text-[#101D35] mt-2 leading-snug">
-                    {isIt ? art.titleIt : art.titleEn}
-                  </h3>
-                  <p className="text-xs text-[#344259] mt-2 line-clamp-2">
-                    {isIt ? art.subtitleIt : art.subtitleEn}
-                  </p>
-                </div>
-              </div>
-              <div className="px-5 pb-5">
-                <button
-                  type="button"
-                  onClick={() => navigate('article_detail', art.slug)}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#087F75] hover:underline cursor-pointer py-1 min-h-[36px]"
-                >
-                  <span>{t.common.readArticle}</span>
-                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            </article>
-          ))}
+          <div className="lg:col-span-6 space-y-6">
+            <p className="kynexa-eyebrow text-[#A74717]">
+              {t.home.breedersSection.eyebrow}
+            </p>
+            <h2 className="kynexa-h2 text-[#21160F]">
+              {t.home.breedersSection.title}
+            </h2>
+            <p className="text-base sm:text-lg text-[#34291E] leading-relaxed">
+              {t.home.breedersSection.body}
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              {state.breeders.slice(0, 2).map((br) => {
+                const litter = state.litters.find((l) => l.breederId === br.id);
+                return (
+                  <button
+                    key={br.id}
+                    type="button"
+                    onClick={() => navigate('breeder_detail', br.id)}
+                    className="text-left p-4 rounded-2xl bg-[#FCF7EF] border border-[#DFD3C3] hover:border-[#A74717] transition-colors cursor-pointer"
+                  >
+                    <p className="text-xs font-semibold text-[#A74717]">
+                      {br.city} · {br.breeds.join(', ')}
+                    </p>
+                    <p className="text-sm font-bold text-[#21160F] mt-0.5">
+                      {br.kennelName}
+                    </p>
+                    {litter && (
+                      <p className="text-xs text-[#705F50] mt-1">
+                        {isIt ? litter.titleIt : litter.titleEn}
+                      </p>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => navigate('breeders')}
+                className="px-6 py-3.5 rounded-full bg-[#21160F] hover:bg-[#34291E] text-[#FCF7EF] text-sm font-semibold cursor-pointer min-h-[46px]"
+              >
+                {t.home.breedersSection.ctaBreeders}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('breeder_detail', state.breeders[0]?.id)}
+                className="px-6 py-3.5 rounded-full bg-[#FFB563] hover:bg-[#FFD49A] text-[#21160F] text-sm font-bold cursor-pointer min-h-[46px]"
+              >
+                {t.home.breedersSection.ctaLitters}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('orientation')}
+                className="px-5 py-3.5 rounded-full border border-[#34291E]/30 hover:bg-[#FCF7EF] text-[#21160F] text-sm font-semibold cursor-pointer min-h-[46px]"
+              >
+                {t.home.breedersSection.ctaPrepare}
+              </button>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* 9. Sezione dedicata ai professionisti */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-2">
-        <div className="bg-[#101D35] text-white rounded-2xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#B9EFE0]">
-              {t.home.forProsEyebrow}
-            </p>
-            <h2 className="text-xl sm:text-2xl font-bold mt-1">{t.home.forProsTitle}</h2>
-            <p className="text-sm text-slate-200 mt-2 leading-relaxed">
-              {t.home.forProsBody}
-            </p>
+      {/* 7. IDENTITÀ DIGITALE DEL CANE — "Una vita intera da raccontare." */}
+      {publicDog && (
+        <section className="max-w-[1440px] mx-auto px-4 sm:px-8 py-16 sm:py-24 space-y-10">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-5 space-y-4">
+              <p className="kynexa-eyebrow text-[#A74717]">
+                {t.home.digitalIdentitySection.eyebrow}
+              </p>
+              <h2 className="kynexa-h2 text-[#21160F]">
+                {t.home.digitalIdentitySection.title}
+              </h2>
+              <p className="text-base text-[#705F50] leading-relaxed">
+                {t.home.digitalIdentitySection.subtitle}
+              </p>
+
+              {/* Authorized public demo dog card */}
+              <div className="kynexa-card-light p-4 flex items-center gap-4">
+                <div className="w-16 h-16 rounded-2xl overflow-hidden shrink-0 border border-[#DFD3C3]">
+                  <ImageWithFallback
+                    src={publicDog.photoUrl}
+                    alt={publicDog.name}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-[#A74717]">
+                    {isIt ? publicDog.breedIt : publicDog.breedEn} · {publicDog.birthYear}
+                  </p>
+                  <p className="text-lg font-extrabold text-[#21160F]">
+                    {publicDog.name}
+                  </p>
+                  <p className="text-xs text-[#705F50] truncate">
+                    {isIt ? publicDog.experienceIt : publicDog.experienceEn}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => navigate('dog_detail', publicDog.id)}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#21160F] hover:bg-[#34291E] text-[#FCF7EF] text-sm font-semibold cursor-pointer min-h-[46px]"
+              >
+                <span>{t.home.digitalIdentitySection.openCard}</span>
+                <ArrowRight className="w-4 h-4 text-[#FFB563]" aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Golden Trail Timeline across the 7 life milestones */}
+            <div className="lg:col-span-7 bg-[#FFF9EF] border border-[#DFD3C3] rounded-[20px] p-6 sm:p-8 relative overflow-hidden">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 relative z-10">
+                {t.home.digitalIdentitySection.stages.map((stageLabel, idx) => (
+                  <div
+                    key={stageLabel}
+                    className="flex items-start gap-3.5 p-3.5 rounded-2xl bg-white/90 border border-[#EFE5D6]"
+                  >
+                    <div className="w-7 h-7 rounded-full bg-[#FFB563] text-[#21160F] text-xs font-extrabold flex items-center justify-center shrink-0 tabular-nums">
+                      0{idx + 1}
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-[#21160F]">{stageLabel}</p>
+                      <p className="text-xs text-[#705F50] mt-0.5">
+                        {idx === 0 && (isIt ? publicDog.originLabelIt : publicDog.originLabelEn)}
+                        {idx === 1 &&
+                          (isIt
+                            ? 'Passaggio scheda tracciato e note iniziali.'
+                            : 'Tracked card handover and household start.')}
+                        {idx === 2 &&
+                          (isIt
+                            ? 'Esplorazione graduale e lettura dei segnali.'
+                            : 'Gradual exploration and signal reading.')}
+                        {idx === 3 &&
+                          (isIt
+                            ? 'Stage territoriali con docenti verificati.'
+                            : 'Field workshops with verified instructors.')}
+                        {idx === 4 && publicDog.interests.join(' · ')}
+                        {idx === 5 &&
+                          (isIt
+                            ? `Esperienze annotate dal ${publicDog.birthYear}.`
+                            : `Field milestones since ${publicDog.birthYear}.`)}
+                        {idx === 6 &&
+                          (isIt
+                            ? 'Note autorizzate condivisibili per sezione.'
+                            : 'Section-gated shareable diary notes.')}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
+        </section>
+      )}
+
+      {/* 8. MAGAZINE EDITORIALE — Lead story + secondary stories */}
+      <section className="bg-[#FFF9EF] border-y border-[#DFD3C3] py-16 sm:py-24">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 space-y-10">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div className="max-w-2xl space-y-2">
+              <p className="kynexa-eyebrow text-[#A74717]">
+                {t.home.magazineSection.eyebrow}
+              </p>
+              <h2 className="kynexa-h2 text-[#21160F]">
+                {t.home.magazineSection.title}
+              </h2>
+              <p className="text-sm sm:text-base text-[#705F50]">
+                {t.home.magazineSection.subtitle}
+              </p>
+            </div>
             <button
               type="button"
-              onClick={handleProClick}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-[#B9EFE0] text-[#101D35] hover:bg-white text-sm font-bold cursor-pointer min-h-[44px]"
+              onClick={() => navigate('magazine')}
+              className="inline-flex items-center gap-2 text-sm font-semibold text-[#A74717] hover:underline cursor-pointer whitespace-nowrap min-h-[44px]"
             >
-              <HeartHandshake className="w-4 h-4" aria-hidden="true" />
-              <span>{t.home.forProsCta}</span>
+              <span>{t.home.magazineSection.allArticles}</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {leadArticle && (
+              <article className="lg:col-span-7 kynexa-card-light overflow-hidden flex flex-col justify-between">
+                <div>
+                  <div className="aspect-[16/10] overflow-hidden">
+                    <ImageWithFallback
+                      src={leadArticle.imageUrl}
+                      alt={isIt ? leadArticle.titleIt : leadArticle.titleEn}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="p-6 sm:p-8 space-y-3">
+                    <div className="text-xs font-semibold text-[#A74717]">
+                      {isIt ? leadArticle.categoryIt : leadArticle.categoryEn} ·{' '}
+                      {leadArticle.city} ·{' '}
+                      <span className="tabular-nums">{leadArticle.readTimeMin} min</span>
+                    </div>
+                    <h3 className="kynexa-h3 text-[#21160F]">
+                      {isIt ? leadArticle.titleIt : leadArticle.titleEn}
+                    </h3>
+                    <p className="text-sm sm:text-base text-[#705F50] leading-relaxed">
+                      {isIt ? leadArticle.subtitleIt : leadArticle.subtitleEn}
+                    </p>
+                  </div>
+                </div>
+                <div className="px-6 sm:px-8 pb-6 sm:pb-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#EFE5D6] pt-4">
+                  <span className="text-xs text-[#705F50]">
+                    <strong className="text-[#21160F]">{leadArticle.authorName}</strong> ·{' '}
+                    {formatLocalDate(leadArticle.publishedAt, state.language)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => navigate('article_detail', leadArticle.slug)}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#21160F] hover:bg-[#34291E] text-[#FCF7EF] text-xs font-semibold cursor-pointer min-h-[40px]"
+                  >
+                    <span>{t.common.readArticle}</span>
+                    <ArrowRight className="w-3.5 h-3.5 text-[#FFB563]" aria-hidden="true" />
+                  </button>
+                </div>
+              </article>
+            )}
+
+            <div className="lg:col-span-5 flex flex-col gap-6">
+              {secondaryArticles.map((art) => (
+                <article
+                  key={art.slug}
+                  className="kynexa-card-light overflow-hidden flex-1 flex flex-col justify-between p-5 sm:p-6"
+                >
+                  <div className="flex flex-col sm:flex-row gap-4">
+                    <div className="sm:w-36 h-36 sm:h-auto rounded-xl overflow-hidden shrink-0">
+                      <ImageWithFallback
+                        src={art.imageUrl}
+                        alt={isIt ? art.titleIt : art.titleEn}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="space-y-1.5 flex-1">
+                      <p className="text-xs font-semibold text-[#A74717]">
+                        {isIt ? art.categoryIt : art.categoryEn} · {art.readTimeMin} min
+                      </p>
+                      <h3 className="text-lg font-bold text-[#21160F] leading-snug">
+                        {isIt ? art.titleIt : art.titleEn}
+                      </h3>
+                      <p className="text-xs text-[#705F50] line-clamp-2">
+                        {isIt ? art.subtitleIt : art.subtitleEn}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="pt-4 mt-4 border-t border-[#EFE5D6] flex items-center justify-between gap-2">
+                    <span className="text-xs text-[#705F50] truncate">{art.authorName}</span>
+                    <button
+                      type="button"
+                      onClick={() => navigate('article_detail', art.slug)}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#A74717] hover:underline cursor-pointer shrink-0 min-h-[36px]"
+                    >
+                      <span>{t.common.readArticle}</span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 9. PROFESSIONISTI & BUSINESS — "La tua competenza può arrivare più lontano." */}
+      <section
+        id="opportunita-professionisti"
+        className="bg-[#21160F] text-[#FCF7EF] py-16 sm:py-24"
+      >
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div className="lg:col-span-6 space-y-6">
+            <p className="kynexa-eyebrow text-[#FFB563]">
+              {t.home.forProsEyebrow}
+            </p>
+            <h2 className="kynexa-h2 text-[#FCF7EF]">
+              {t.home.forProsTitle}
+            </h2>
+            <p className="text-base sm:text-lg text-[#EFE5D6]/85 leading-relaxed">
+              {t.home.forProsBody}
+            </p>
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={handleProDashboardAccess}
+                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-[#FFB563] hover:bg-[#FFD49A] text-[#21160F] text-sm font-bold cursor-pointer min-h-[48px] transition-colors"
+              >
+                <Sparkles className="w-4 h-4" aria-hidden="true" />
+                <span>{t.home.forProsCta}</span>
+                <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('requests')}
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full border border-[#FFD49A]/35 hover:bg-[#34291E] text-[#FCF7EF] text-sm font-semibold cursor-pointer min-h-[48px]"
+              >
+                <Compass className="w-4 h-4 text-[#FFB563]" aria-hidden="true" />
+                <span>{t.nav.publishRequest}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="lg:col-span-6">
+            <div className="rounded-[20px] bg-[#160E09] border border-[#FFD49A]/16 p-5 sm:p-6">
+              <TerritorialNetworkSvg />
+              <p className="text-xs text-[#EFE5D6]/75 mt-2">
+                {isIt
+                  ? 'Esempio visivo della rete territoriale dimostrativa (Bologna · Modena · Parigi · Chicago) su domanda aggregata anonima.'
+                  : 'Visual representation of the local demo network (Bologna · Modena · Paris · Chicago) built from anonymized demand.'}
+              </p>
+            </div>
           </div>
         </div>
       </section>
