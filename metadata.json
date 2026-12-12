@@ -1,0 +1,6 @@
+{
+  "name": "Kynexa",
+  "description": "Connecting the canine world — piattaforma cinofila internazionale per domanda aggregata di stage, incarichi individuali, allevamenti e orientamento.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

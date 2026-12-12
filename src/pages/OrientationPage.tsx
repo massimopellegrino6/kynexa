@@ -1,0 +1,407 @@
+import React, {useState} from 'react';
+import {AlertCircle, CheckSquare, Lock, Save} from 'lucide-react';
+import {useKynexa} from '../context/KynexaContext';
+import {copy} from '../i18n/translations';
+
+const WEEK_DAYS_IT = [
+  'Lunedì pomeriggio',
+  'Martedì pomeriggio',
+  'Mercoledì pomeriggio',
+  'Giovedì pomeriggio',
+  'Venerdì pomeriggio',
+  'Weekend fuori casa',
+];
+
+export const OrientationPage: React.FC = () => {
+  const {state, activeAccount, updateOrientation, navigate} = useKynexa();
+  const t = copy[state.language];
+  const isIt = state.language === 'it';
+
+  const current = state.orientationByAccount[activeAccount.id] || {
+    householdIt: 'Singolo o coppia con lavoro ibrido',
+    homeType: 'apartment' as const,
+    hoursAwayPerDay: 5,
+    uncoveredDays: [],
+    activityLevel: 'moderate' as const,
+    budgetComfort: 'balanced' as const,
+    simulationDays: 7 as const,
+    completedDays: 0,
+    dailyNotes: {},
+    alternativePlan: '',
+    lastUpdated: '2026-12-12',
+  };
+
+  const [savedFeedback, setSavedFeedback] = useState(false);
+
+  const toggleDay = (day: string) => {
+    const next = current.uncoveredDays.includes(day)
+      ? current.uncoveredDays.filter((d) => d !== day)
+      : [...current.uncoveredDays, day];
+    updateOrientation(activeAccount.id, {uncoveredDays: next});
+  };
+
+  const handleSaveSnapshot = () => {
+    updateOrientation(activeAccount.id, {});
+    setSavedFeedback(true);
+    setTimeout(() => setSavedFeedback(false), 3000);
+  };
+
+  const dayList = Array.from({length: current.simulationDays}).map((_, i) => i + 1);
+
+  return (
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-wider text-[#087F75]">
+          {isIt ? 'Percorso facoltativo non proprietari' : 'Optional non-owner orientation'}
+        </p>
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-[#101D35] mt-1">
+          {isIt
+            ? 'Prima di accogliere un cane: orientamento su tempi e impegni'
+            : 'Before welcoming a dog: routine and commitment check'}
+        </h1>
+        <p className="text-sm text-[#4A576D] mt-2 max-w-3xl">
+          {isIt
+            ? 'Questo strumento salva i progressi in privato senza generare voti automatici né candidature. Serve a individuare eventuali fasce orarie scoperte prima di contattare un allevatore o un rifugio.'
+            : 'Your progress is saved privately without automated scores or applications. It highlights uncovered daily windows before contacting a breeder or shelter.'}
+        </p>
+      </div>
+
+      {/* Privacy Notice */}
+      <div className="bg-white border border-[#087F75] rounded-2xl p-4 flex items-start gap-3 text-xs text-[#101D35]">
+        <Lock className="w-4 h-4 text-[#087F75] shrink-0 mt-0.5" aria-hidden="true" />
+        <p>
+          {isIt
+            ? 'Il riepilogo resta strettamente privato sul tuo account anche quando invii una candidatura a un allevatore. Puoi interrompere e riprendere in qualsiasi momento.'
+            : 'This summary stays strictly private on your account even if you apply to a breeder. Pause and resume anytime.'}
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-7 bg-white border border-[#DCE1D9] rounded-2xl p-5 sm:p-6 space-y-5">
+          <h2 className="text-lg font-bold text-[#101D35]">
+            {isIt ? '1. Contesto familiare e orari' : '1. Household & weekly schedule'}
+          </h2>
+
+          <div>
+            <label
+              htmlFor="ori-household"
+              className="block text-xs font-semibold text-[#344259] mb-1"
+            >
+              {isIt ? 'Composizione familiare' : 'Household setup'}
+            </label>
+            <input
+              id="ori-household"
+              type="text"
+              value={current.householdIt}
+              onChange={(e) =>
+                updateOrientation(activeAccount.id, {householdIt: e.target.value})
+              }
+              className="w-full h-11 px-3 rounded-lg border border-[#CBD3C7] text-sm bg-[#F8F9F6]"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label
+                htmlFor="ori-home"
+                className="block text-xs font-semibold text-[#344259] mb-1"
+              >
+                {isIt ? 'Abitazione' : 'Home type'}
+              </label>
+              <select
+                id="ori-home"
+                value={current.homeType}
+                onChange={(e) =>
+                  updateOrientation(activeAccount.id, {
+                    homeType: e.target.value as 'apartment' | 'house_garden' | 'rural',
+                  })
+                }
+                className="w-full h-11 px-3 rounded-lg border border-[#CBD3C7] text-sm bg-[#F8F9F6]"
+              >
+                <option value="apartment">
+                  {isIt ? 'Appartamento' : 'Apartment'}
+                </option>
+                <option value="house_garden">
+                  {isIt ? 'Casa con giardino' : 'House with yard'}
+                </option>
+                <option value="rural">
+                  {isIt ? 'Contesto rurale' : 'Rural setting'}
+                </option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="ori-hours"
+                className="block text-xs font-semibold text-[#344259] mb-1"
+              >
+                {isIt ? 'Ore medie fuori casa' : 'Avg hours away/day'}
+              </label>
+              <input
+                id="ori-hours"
+                type="number"
+                min={0}
+                max={14}
+                value={current.hoursAwayPerDay}
+                onChange={(e) =>
+                  updateOrientation(activeAccount.id, {
+                    hoursAwayPerDay: Number(e.target.value),
+                  })
+                }
+                className="w-full h-11 px-3 rounded-lg border border-[#CBD3C7] text-sm bg-[#F8F9F6] tabular-nums"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="ori-activity"
+                className="block text-xs font-semibold text-[#344259] mb-1"
+              >
+                {isIt ? 'Livello attività' : 'Activity level'}
+              </label>
+              <select
+                id="ori-activity"
+                value={current.activityLevel}
+                onChange={(e) =>
+                  updateOrientation(activeAccount.id, {
+                    activityLevel: e.target.value as 'calm' | 'moderate' | 'active',
+                  })
+                }
+                className="w-full h-11 px-3 rounded-lg border border-[#CBD3C7] text-sm bg-[#F8F9F6]"
+              >
+                <option value="calm">{isIt ? 'Tranquillo' : 'Calm'}</option>
+                <option value="moderate">{isIt ? 'Moderato' : 'Moderate'}</option>
+                <option value="active">{isIt ? 'Molto attivo' : 'High activity'}</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <span className="block text-xs font-semibold text-[#344259] mb-2">
+              {isIt
+                ? 'Giorni in cui nessuno rientra prima di sera'
+                : 'Days when nobody returns before evening'}
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {WEEK_DAYS_IT.map((d) => {
+                const active = current.uncoveredDays.includes(d);
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => toggleDay(d)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer min-h-[36px] ${
+                      active
+                        ? 'bg-[#101D35] text-white border-[#101D35]'
+                        : 'bg-[#F8F9F6] text-[#344259] border-[#DCE1D9]'
+                    }`}
+                  >
+                    {d}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 7 / 14 day simulation */}
+          <div className="pt-4 border-t border-[#E6EAE3] space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-bold text-[#101D35]">
+                {isIt ? '2. Simulazione pratica' : '2. Daily routine simulation'}
+              </h2>
+              <div className="inline-flex bg-[#F8F9F6] border border-[#DCE1D9] rounded-lg p-0.5">
+                {([7, 14] as const).map((days) => (
+                  <button
+                    key={days}
+                    type="button"
+                    onClick={() =>
+                      updateOrientation(activeAccount.id, {simulationDays: days})
+                    }
+                    className={`px-3 py-1 text-xs font-semibold rounded cursor-pointer ${
+                      current.simulationDays === days
+                        ? 'bg-[#087F75] text-white'
+                        : 'text-[#344259]'
+                    }`}
+                  >
+                    {days} {isIt ? 'giorni' : 'days'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2 max-h-[320px] overflow-y-auto pr-1">
+              {dayList.map((dayNum) => (
+                <div
+                  key={dayNum}
+                  className="p-3 rounded-xl border border-[#DCE1D9] bg-[#F8F9F6] space-y-1.5"
+                >
+                  <div className="flex items-center justify-between text-xs font-semibold text-[#101D35]">
+                    <span>
+                      {isIt ? `Giorno ${dayNum}` : `Day ${dayNum}`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateOrientation(activeAccount.id, {
+                          completedDays:
+                            current.completedDays >= dayNum ? dayNum - 1 : dayNum,
+                        })
+                      }
+                      className="inline-flex items-center gap-1 text-[#087F75] cursor-pointer"
+                    >
+                      <CheckSquare className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>
+                        {current.completedDays >= dayNum
+                          ? isIt
+                            ? 'Completato'
+                            : 'Logged'
+                          : isIt
+                          ? 'Segna giorno'
+                          : 'Mark day'}
+                      </span>
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    value={current.dailyNotes[dayNum] || ''}
+                    onChange={(e) =>
+                      updateOrientation(activeAccount.id, {
+                        dailyNotes: {
+                          ...current.dailyNotes,
+                          [dayNum]: e.target.value,
+                        },
+                      })
+                    }
+                    placeholder={
+                      isIt
+                        ? 'Annota orari uscite, difficoltà o alternative...'
+                        : 'Log walk times, friction points, or backup plan...'
+                    }
+                    className="w-full h-9 px-2.5 rounded border border-[#CBD3C7] bg-white text-xs"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="ori-alt"
+              className="block text-xs font-semibold text-[#344259] mb-1"
+            >
+              {isIt
+                ? 'Piano alternativo per imprevisti, vacanze o spese'
+                : 'Backup plan for travel, emergencies, and costs'}
+            </label>
+            <textarea
+              id="ori-alt"
+              rows={2}
+              value={current.alternativePlan}
+              onChange={(e) =>
+                updateOrientation(activeAccount.id, {alternativePlan: e.target.value})
+              }
+              className="w-full p-3 rounded-lg border border-[#CBD3C7] text-sm bg-[#F8F9F6]"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={handleSaveSnapshot}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#087F75] hover:bg-[#066860] text-white text-sm font-semibold cursor-pointer min-h-[44px]"
+          >
+            <Save className="w-4 h-4" aria-hidden="true" />
+            <span>
+              {savedFeedback
+                ? isIt
+                  ? 'Progresso salvato localmente'
+                  : 'Progress saved locally'
+                : t.common.save}
+            </span>
+          </button>
+        </div>
+
+        {/* Private Summary & Concrete Next Steps */}
+        <aside className="lg:col-span-5 space-y-5">
+          <div className="bg-white border border-[#DCE1D9] rounded-2xl p-5 space-y-4">
+            <h3 className="text-base font-bold text-[#101D35]">
+              {isIt ? 'Piano di preparazione (senza voto)' : 'Preparation summary (no score)'}
+            </h3>
+
+            {current.uncoveredDays.length >= 2 || current.hoursAwayPerDay >= 7 ? (
+              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <div>
+                  <p className="font-bold">
+                    {isIt
+                      ? 'Fascia oraria scoperta rilevata'
+                      : 'Uncovered daily window detected'}
+                  </p>
+                  <p className="mt-1">
+                    {isIt
+                      ? `${current.uncoveredDays.length} giorni segnalati senza rientro prima di sera (${current.uncoveredDays.join(', ') || `${current.hoursAwayPerDay}h fuori`}). Prima di candidarti conviene concordare un supporto diurno o confrontarti con un esperto.`
+                      : `${current.uncoveredDays.length} late-return days flagged. Consider lining up midday support or speaking with an expert before applying.`}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-[#344259] bg-[#EBF8F4] border border-[#087F75] p-3.5 rounded-xl">
+                {isIt
+                  ? 'La distribuzione attuale delle ore fuori casa appare gestibile. Annota comunque un referente di emergenza prima del colloquio con l’allevatore.'
+                  : 'Your current schedule looks balanced. Still record an emergency backup contact before breeder interviews.'}
+              </p>
+            )}
+
+            <dl className="space-y-2 text-xs border-t border-[#E6EAE3] pt-3">
+              <div className="flex justify-between">
+                <dt className="text-[#4A576D]">
+                  {isIt ? 'Giorni simulati' : 'Days simulated'}
+                </dt>
+                <dd className="font-bold text-[#101D35] tabular-nums">
+                  {current.completedDays} / {current.simulationDays}
+                </dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-[#4A576D]">
+                  {isIt ? 'Temi da discutere' : 'Topics to discuss'}
+                </dt>
+                <dd className="font-semibold text-[#101D35]">
+                  {isIt ? 'Pausa pranzo, solitudine graduale' : 'Midday break, alone-time pacing'}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="pt-3 border-t border-[#E6EAE3] space-y-2">
+              <button
+                type="button"
+                onClick={() => navigate('events')}
+                className="w-full px-4 py-2.5 rounded-lg bg-[#101D35] text-white text-xs font-semibold cursor-pointer min-h-[40px]"
+              >
+                {isIt
+                  ? 'Partecipa a uno stage come uditore'
+                  : 'Attend a workshop as an auditor'}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('breeders')}
+                className="w-full px-4 py-2.5 rounded-lg border border-[#DCE1D9] hover:bg-[#F8F9F6] text-xs font-semibold text-[#101D35] cursor-pointer min-h-[40px]"
+              >
+                {isIt
+                  ? 'Esplora allevamenti e candidati'
+                  : 'Explore breeders & apply'}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('requests')}
+                className="w-full px-4 py-2.5 rounded-lg border border-[#DCE1D9] hover:bg-[#F8F9F6] text-xs font-semibold text-[#087F75] cursor-pointer min-h-[40px]"
+              >
+                {isIt
+                  ? 'Chiedi un colloquio orientativo a un esperto'
+                  : 'Request orientation call with an expert'}
+              </button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+};
