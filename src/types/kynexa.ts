@@ -16,6 +16,18 @@ export type PageRoute =
   | 'dog_detail'
   | 'article_detail';
 
+export type ExploreTab = 'all' | 'events' | 'trainers' | 'breeders' | 'dogs';
+
+export type CollectiveEventDisplayState =
+  | 'collecting_interest'
+  | 'proposal_available'
+  | 'adhesions_open'
+  | 'threshold_reached'
+  | 'confirmed'
+  | 'waitlist'
+  | 'completed'
+  | 'cancelled';
+
 export interface Qualification {
   id: string;
   titleIt: string;
@@ -75,6 +87,7 @@ export interface DogProfile {
   experienceIt: string;
   experienceEn: string;
   archived: boolean;
+  publicVisible: boolean;
   litterId?: string;
   breederName?: string;
   diaryEntries: DiaryEntry[];
@@ -108,6 +121,7 @@ export type ParticipationState =
   | 'adhered'
   | 'reconfirmation_needed'
   | 'waitlist'
+  | 'waitlist_offered'
   | 'cancelled';
 
 export interface EventParticipation {
@@ -118,6 +132,7 @@ export interface EventParticipation {
   dogId?: string;
   dogName?: string;
   state: ParticipationState;
+  waitlistOfferExpiresAt?: string;
   attendance: 'pending' | 'present' | 'absent';
   organizerPaymentDeclared: boolean;
   lastConfirmedVersion: number;
@@ -289,7 +304,7 @@ export interface BreederApplication {
   id: string;
   applicantId: string;
   applicantName: string;
-  breederId: string; // specific breeder ID or 'open_verified'
+  breederId: string;
   litterId?: string;
   breed: string;
   region: string;
@@ -385,9 +400,11 @@ export interface SearchFilters {
   date: string;
   language: string;
   query: string;
+  tab?: ExploreTab;
 }
 
 export interface KynexaState {
+  schemaVersion: number;
   language: Language;
   activeAccountId: string;
   accounts: Record<string, DemoAccount>;

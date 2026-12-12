@@ -17,6 +17,21 @@ import {
   StageDemand,
   StageProposal,
 } from '../types/kynexa';
+import {validateHandoverInvite} from '../utils/breederUtils';
+import {
+  addDaysToIsoDate,
+  getCurrentIsoDate,
+  isIsoDateExpired,
+} from '../utils/dateUtils';
+import {
+  AggregatedDemandStats,
+  computeAggregatedStats,
+  computeProposalCapacity,
+  isPromoterAccount,
+  isProposalOpenForJoining,
+  promoteNextWaitlisted,
+} from '../utils/matchingUtils';
+import {migrateKynexaState} from '../utils/storageMigration';
 
 const STORAGE_KEY = 'kynexa_prototype_state_v1';
 
@@ -32,28 +47,22 @@ interface ActionResult {
   messageEn: string;
 }
 
-interface AggregatedDemandStats {
-  totalInterested: number;
-  dateCompatible: number;
-  priceAndDateCompatible: number;
-  dogSpotsInterested: number;
-  auditorSpotsInterested: number;
-  visibleToTrainer: boolean;
-}
-
 interface KynexaContextValue {
   state: KynexaState;
   nav: NavigationState;
   toast: {text: string; tone: 'success' | 'info' | 'warning'} | null;
   clearToast: () => void;
-  navigate: (route: PageRoute, detailId?: string, prefilledFilters?: Partial<SearchFilters>) => void;
+  navigate: (
+    route: PageRoute,
+    detailId?: string,
+    prefilledFilters?: Partial<SearchFilters>
+  ) => void;
   setLanguage: (lang: Language) => void;
   switchDemoAccount: (accountId: string) => void;
   switchActiveRole: (role: Role) => void;
   toggleCumulativeRole: (role: Role) => void;
   resetDemo: () => void;
   activeAccount: DemoAccount;
-  // Stage Demand & Proposals
   submitStageDemand: (input: {
     discipline: string;
     targetTrainerId?: string;
@@ -70,7 +79,10 @@ interface KynexaContextValue {
     discipline: string,
     city: string,
     targetDate: string,
-    targetPriceEur: number
+    targetPriceEur: number,
+    language?: string,
+    targetTrainerId?: string,
+    spotType?: SpotType
   ) => AggregatedDemandStats;
   createStageProposal: (input: {
     trainerId: string;
@@ -103,6 +115,8 @@ interface KynexaContextValue {
     dogId?: string
   ) => ActionResult;
   withdrawFromProposal: (proposalId: string) => ActionResult;
+  acceptWaitlistOffer: (proposalId: string) => ActionResult;
+  declineWaitlistOffer: (proposalId: string) => ActionResult;
   confirmProposalAsTrainer: (proposalId: string) => ActionResult;
   markProposalCompleted: (proposalId: string) => ActionResult;
   toggleParticipationAttendance: (
@@ -111,7 +125,6 @@ interface KynexaContextValue {
     attendance: 'pending' | 'present' | 'absent'
   ) => void;
   toggleParticipationPayment: (proposalId: string, accountId: string) => void;
-  // Individual Requests & Referrals
   submitIndividualRequest: (input: {
     serviceIt: string;
     serviceEn: string;
@@ -147,12 +160,10 @@ interface KynexaContextValue {
     referralId: string,
     response: 'accepted' | 'declined'
   ) => ActionResult;
-  // Trainer Availability
   toggleTrainerAvailability: (
     trainerId: string,
     field: 'lessons' | 'boarding' | 'workshops'
   ) => void;
-  // Dog Profiles & Permissions
   addDogProfile: (input: {
     name: string;
     birthYear: number;
@@ -163,14 +174,18 @@ interface KynexaContextValue {
     experienceIt: string;
     experienceEn: string;
   }) => ActionResult;
-  addDogDiaryEntry: (dogId: string, noteIt: string, isPrivate: boolean) => ActionResult;
+  addDogDiaryEntry: (
+    dogId: string,
+    noteIt: string,
+    isPrivate: boolean
+  ) => ActionResult;
   toggleDogPermission: (
     dogId: string,
     proId: string,
     section: 'experience' | 'health' | 'diary'
   ) => void;
   toggleDogArchived: (dogId: string) => void;
-  // Breeder, Litters & Applications
+  toggleDogPublicVisible: (dogId: string) => void;
   submitBreederApplication: (input: {
     breederId: string;
     litterId?: string;
@@ -219,21 +234,23 @@ interface KynexaContextValue {
   acceptHandoverInvite: (token: string, joinGroup: boolean) => ActionResult;
   revokeHandoverInvite: (inviteId: string) => ActionResult;
   toggleLitterGroupMembership: (inviteId: string, join: boolean) => void;
-  // Non-owner orientation
-  updateOrientation: (accountId: string, patch: Partial<OrientationState>) => void;
+  updateOrientation: (
+    accountId: string,
+    patch: Partial<OrientationState>
+  ) => void;
 }
 
 const KynexaContext = createContext<KynexaContextValue | null>(null);
 
-export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}) => {
+export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
+  children,
+}) => {
   const [state, setState] = useState<KynexaState>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        const parsed = JSON.parse(saved) as KynexaState;
-        if (parsed && parsed.accounts && parsed.stageProposals) {
-          return parsed;
-        }
+        const parsed = migrateKynexaState(JSON.parse(saved));
+        if (parsed) return parsed;
       }
     } catch {
       // ignore storage errors
@@ -291,46 +308,37 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
     setState((prev) => ({...prev, language}));
   };
 
+  // 1. Account switch (explicitly distinct from role switch on same account)
   const switchDemoAccount = (accountId: string) => {
     if (!state.accounts[accountId]) return;
     setState((prev) => ({...prev, activeAccountId: accountId}));
     const acc = state.accounts[accountId];
     showToast(
-      `Profilo demo attivo: ${acc.name}`,
-      `Active demo profile: ${acc.name}`,
+      `Account demo attivo: ${acc.name}`,
+      `Active demo account: ${acc.name}`,
       'info'
     );
   };
 
+  // 2. Role switch on SAME account (if role not yet enabled on account, prompts via toggle or enables cleanly without switching user!)
   const switchActiveRole = (role: Role) => {
-    // Also map directly to the primary demo persona if switching across the 4 permanent demo tabs
-    const defaultAccountForRole: Record<Role, string> = {
-      owner: 'acc_owner',
-      non_owner: 'acc_non_owner',
-      trainer: 'acc_trainer',
-      breeder: 'acc_breeder',
-    };
-    setState((prev) => {
-      const current = prev.accounts[prev.activeAccountId];
-      if (current && current.roles.includes(role)) {
-        return {
-          ...prev,
-          accounts: {
-            ...prev.accounts,
-            [current.id]: {...current, activeRole: role},
-          },
-        };
-      }
-      const targetId = defaultAccountForRole[role];
-      return {
-        ...prev,
-        activeAccountId: targetId,
-        accounts: {
-          ...prev.accounts,
-          [targetId]: {...prev.accounts[targetId], activeRole: role},
-        },
-      };
-    });
+    const current = state.accounts[state.activeAccountId];
+    if (!current) return;
+    if (!current.roles.includes(role)) {
+      showToast(
+        `Abilita prima il ruolo "${role}" nella sezione Ruoli cumulativi dell'account ${current.name}.`,
+        `Enable "${role}" under cumulative roles for ${current.name} first.`,
+        'warning'
+      );
+      return;
+    }
+    setState((prev) => ({
+      ...prev,
+      accounts: {
+        ...prev.accounts,
+        [current.id]: {...prev.accounts[current.id], activeRole: role},
+      },
+    }));
   };
 
   const toggleCumulativeRole = (role: Role) => {
@@ -338,9 +346,7 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
       const current = prev.accounts[prev.activeAccountId];
       if (!current) return prev;
       const hasRole = current.roles.includes(role);
-      if (hasRole && current.roles.length === 1) {
-        return prev;
-      }
+      if (hasRole && current.roles.length === 1) return prev;
       const nextRoles = hasRole
         ? current.roles.filter((r) => r !== role)
         : [...current.roles, role];
@@ -348,7 +354,6 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
         ? current.activeRole
         : nextRoles[0];
 
-      // Ensure trainer or breeder profile exists if cumulatively enabled
       let nextTrainers = prev.trainers;
       let nextLinkedTrainerId = current.linkedTrainerId;
       if (!hasRole && role === 'trainer' && !current.linkedTrainerId) {
@@ -406,8 +411,10 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
               country: current.country,
               breeds: ['Lagotto Romagnolo'],
               languages: current.languages,
-              philosophyIt: 'Ruolo allevatore aggiunto allo stesso account senza esporre le richieste private precedenti.',
-              philosophyEn: 'Breeder role added to same account without exposing prior private requests.',
+              philosophyIt:
+                'Ruolo allevatore aggiunto allo stesso account senza esporre le richieste private precedenti.',
+              philosophyEn:
+                'Breeder role added to same account without exposing prior private requests.',
               qualifications: [
                 {
                   id: `qb_${current.id}`,
@@ -461,53 +468,32 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
     });
   };
 
-  const getAggregatedStats = (
-    discipline: string,
-    city: string,
-    targetDate: string,
-    targetPriceEur: number
-  ): AggregatedDemandStats => {
-    const uniqueByRequester = new Map<string, StageDemand>();
-    state.stageDemands.forEach((d) => {
-      if (d.status !== 'active') return;
-      const discMatch =
-        !discipline ||
-        discipline === 'Tutte' ||
-        d.discipline.toLowerCase() === discipline.toLowerCase();
-      const cityMatch =
-        !city ||
-        city === 'Tutte' ||
-        d.cities.some((c) => c.toLowerCase() === city.toLowerCase());
-      if (discMatch && cityMatch && !uniqueByRequester.has(d.requesterId)) {
-        uniqueByRequester.set(d.requesterId, d);
-      }
+  const getAggregatedStats: KynexaContextValue['getAggregatedStats'] = (
+    discipline,
+    city,
+    targetDate,
+    targetPriceEur,
+    language,
+    targetTrainerId,
+    spotType
+  ) =>
+    computeAggregatedStats(state.stageDemands, {
+      discipline,
+      city,
+      targetDate,
+      targetPriceEur,
+      language,
+      targetTrainerId,
+      spotType,
     });
-
-    const uniqueDemands = Array.from(uniqueByRequester.values());
-    const dateCompatible = uniqueDemands.filter((d) => {
-      if (!targetDate) return true;
-      return d.dateWindowStart <= targetDate && targetDate <= d.dateWindowEnd;
-    });
-    const priceAndDateCompatible = dateCompatible.filter(
-      (d) => d.privateMaxBudgetEur >= targetPriceEur
-    );
-
-    return {
-      totalInterested: uniqueDemands.length,
-      dateCompatible: dateCompatible.length,
-      priceAndDateCompatible: priceAndDateCompatible.length,
-      dogSpotsInterested: uniqueDemands.filter((d) => d.spotType === 'with_dog').length,
-      auditorSpotsInterested: uniqueDemands.filter((d) => d.spotType === 'auditor').length,
-      visibleToTrainer: uniqueDemands.length >= 5,
-    };
-  };
 
   const submitStageDemand: KynexaContextValue['submitStageDemand'] = (input) => {
-    // Prevent duplicate active request from same requester for same discipline, city, and overlapping date
+    const today = getCurrentIsoDate();
     const duplicate = state.stageDemands.find(
       (d) =>
         d.requesterId === activeAccount.id &&
         d.status === 'active' &&
+        !isIsoDateExpired(d.expiresAt, today) &&
         d.discipline.toLowerCase() === input.discipline.toLowerCase() &&
         d.cities.some((c) =>
           input.cities.map((x) => x.toLowerCase()).includes(c.toLowerCase())
@@ -546,8 +532,8 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
       dateWindowEnd: input.dateWindowEnd || input.dateWindowStart,
       privateMaxBudgetEur: input.privateMaxBudgetEur,
       status: 'active',
-      expiresAt: '2027-07-15',
-      createdAt: '2026-12-12',
+      expiresAt: addDaysToIsoDate(today, 60),
+      createdAt: today,
     };
 
     setState((prev) => ({
@@ -576,18 +562,24 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
         d.id === demandId ? {...d, status} : d
       ),
     }));
-    showToast('Stato della richiesta aggiornato.', 'Request status updated.', 'info');
+    showToast(
+      'Stato della richiesta aggiornato.',
+      'Request status updated.',
+      'info'
+    );
   };
 
   const createStageProposal: KynexaContextValue['createStageProposal'] = (
     input
   ) => {
+    const today = getCurrentIsoDate();
     const trainer =
       state.trainers.find((t) => t.id === input.trainerId) || state.trainers[0];
 
     const compatibleDemands = state.stageDemands.filter(
       (d) =>
         d.status === 'active' &&
+        !isIsoDateExpired(d.expiresAt, today) &&
         d.isSimulated &&
         d.discipline.toLowerCase() === input.discipline.toLowerCase() &&
         d.cities.some((c) => c.toLowerCase() === input.city.toLowerCase()) &&
@@ -606,7 +598,7 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
           attendance: 'pending' as const,
           organizerPaymentDeclared: false,
           lastConfirmedVersion: 1,
-          updatedAt: '2026-12-12',
+          updatedAt: today,
         }))
       : [];
 
@@ -655,6 +647,7 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
     proposalId,
     count = 7
   ) => {
+    const today = getCurrentIsoDate();
     const proposal = state.stageProposals.find((p) => p.id === proposalId);
     if (!proposal) {
       return {
@@ -668,6 +661,7 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
     const candidates = state.stageDemands.filter(
       (d) =>
         d.status === 'active' &&
+        !isIsoDateExpired(d.expiresAt, today) &&
         d.isSimulated &&
         !existingIds.has(d.requesterId) &&
         d.discipline.toLowerCase() === proposal.discipline.toLowerCase() &&
@@ -686,14 +680,16 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
       attendance: 'pending' as const,
       organizerPaymentDeclared: false,
       lastConfirmedVersion: proposal.priceOrVenueVersion,
-      updatedAt: '2026-12-12',
+      updatedAt: today,
     }));
 
     if (toAdd.length === 0) {
       const msg = {
         ok: false,
-        messageIt: 'Nessun altro aderente compatibile simulato disponibile per questa combinazione.',
-        messageEn: 'No additional simulated compatible participants available for this combination.',
+        messageIt:
+          'Nessun altro aderente compatibile simulato disponibile per questa combinazione.',
+        messageEn:
+          'No additional simulated compatible participants available for this combination.',
       };
       showToast(msg.messageIt, msg.messageEn, 'info');
       return msg;
@@ -723,7 +719,11 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
   ) => {
     const proposal = state.stageProposals.find((p) => p.id === proposalId);
     if (!proposal) {
-      return {ok: false, messageIt: 'Proposta non trovata.', messageEn: 'Proposal not found.'};
+      return {
+        ok: false,
+        messageIt: 'Proposta non trovata.',
+        messageEn: 'Proposal not found.',
+      };
     }
 
     const changed =
@@ -732,7 +732,11 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
       (updates.date !== undefined && updates.date !== proposal.date);
 
     if (!changed) {
-      return {ok: true, messageIt: 'Nessuna modifica rilevata.', messageEn: 'No changes detected.'};
+      return {
+        ok: true,
+        messageIt: 'Nessuna modifica rilevata.',
+        messageEn: 'No changes detected.',
+      };
     }
 
     const nextVersion = proposal.priceOrVenueVersion + 1;
@@ -774,15 +778,47 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
     spotType,
     dogId
   ) => {
+    const today = getCurrentIsoDate();
     const proposal = state.stageProposals.find((p) => p.id === proposalId);
     if (!proposal) {
-      return {ok: false, messageIt: 'Evento non trovato.', messageEn: 'Event not found.'};
+      return {
+        ok: false,
+        messageIt: 'Evento non trovato.',
+        messageEn: 'Event not found.',
+      };
+    }
+
+    // Rule A: Event promoter cannot contribute to own event's threshold
+    if (isPromoterAccount(proposal, activeAccount, state.trainers)) {
+      const msg = {
+        ok: false,
+        messageIt:
+          'Il promotore dello stage non può iscriversi al proprio evento né contribuire al raggiungimento della soglia.',
+        messageEn:
+          'The workshop promoter cannot enroll in their own event or contribute to its threshold.',
+      };
+      showToast(msg.messageIt, msg.messageEn, 'warning');
+      return msg;
+    }
+
+    // Rule C: Block joining completed, cancelled, archived, or deadline-expired events
+    if (!isProposalOpenForJoining(proposal, today)) {
+      const msg = {
+        ok: false,
+        messageIt:
+          'Non è possibile aderire a eventi conclusi, annullati o con termini di iscrizione scaduti.',
+        messageEn:
+          'Cannot join completed, cancelled, or past-deadline events.',
+      };
+      showToast(msg.messageIt, msg.messageEn, 'warning');
+      return msg;
     }
 
     const existing = proposal.participations.find(
       (p) => p.accountId === activeAccount.id
     );
 
+    // Rule B: Prevent duplicate adhesions
     if (
       existing &&
       existing.state === 'adhered' &&
@@ -790,31 +826,36 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
     ) {
       const msg = {
         ok: false,
-        messageIt: 'Sei già iscritto e confermato su questa proposta: i duplicati non aggiungono posti.',
-        messageEn: 'You are already confirmed on this proposal: duplicates do not add extra seats.',
+        messageIt:
+          'Sei già iscritto e confermato su questa proposta: i duplicati non aggiungono posti.',
+        messageEn:
+          'You are already confirmed on this proposal: duplicates do not add extra seats.',
       };
       showToast(msg.messageIt, msg.messageEn, 'warning');
       return msg;
     }
 
-    const activeDogCount = proposal.participations.filter(
-      (p) =>
-        p.accountId !== activeAccount.id &&
-        p.spotType === 'with_dog' &&
-        (p.state === 'adhered' || p.state === 'reconfirmation_needed')
-    ).length;
+    if (existing && existing.state === 'waitlist') {
+      const msg = {
+        ok: false,
+        messageIt: 'Sei già in lista di attesa per questo evento.',
+        messageEn: 'You are already on the waitlist for this event.',
+      };
+      showToast(msg.messageIt, msg.messageEn, 'info');
+      return msg;
+    }
 
-    const activeAuditorCount = proposal.participations.filter(
-      (p) =>
-        p.accountId !== activeAccount.id &&
-        p.spotType === 'auditor' &&
-        (p.state === 'adhered' || p.state === 'reconfirmation_needed')
-    ).length;
+    const capacity = computeProposalCapacity({
+      ...proposal,
+      participations: proposal.participations.filter(
+        (p) => p.accountId !== activeAccount.id
+      ),
+    });
 
     const isFull =
       spotType === 'with_dog'
-        ? activeDogCount >= proposal.maxDogSpots
-        : activeAuditorCount >= proposal.maxAuditorSpots;
+        ? capacity.dogRemaining <= 0
+        : capacity.auditorRemaining <= 0;
 
     const nextState = isFull ? 'waitlist' : 'adhered';
     const dog = dogId ? state.dogs.find((d) => d.id === dogId) : undefined;
@@ -841,7 +882,7 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
               attendance: 'pending',
               organizerPaymentDeclared: false,
               lastConfirmedVersion: p.priceOrVenueVersion,
-              updatedAt: '2026-12-12',
+              updatedAt: today,
             },
           ],
         };
@@ -851,7 +892,8 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
     const res = isFull
       ? {
           ok: true,
-          messageIt: 'Posti esauriti per questa categoria: inserito in lista di attesa.',
+          messageIt:
+            'Posti esauriti per questa categoria: inserito in lista di attesa.',
           messageEn: 'Spots full for this category: placed on the waitlist.',
         }
       : {
@@ -866,31 +908,175 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
   const withdrawFromProposal: KynexaContextValue['withdrawFromProposal'] = (
     proposalId
   ) => {
+    const today = getCurrentIsoDate();
+    let promotedPerson: string | undefined;
+
     setState((prev) => ({
       ...prev,
       stageProposals: prev.stageProposals.map((p) => {
         if (p.id !== proposalId) return p;
-        const updatedParts = p.participations.map((part) =>
+        const targetPart = p.participations.find(
+          (part) => part.accountId === activeAccount.id
+        );
+        const freedSpotType = targetPart?.spotType;
+        const wasOccupying =
+          targetPart &&
+          (targetPart.state === 'adhered' ||
+            targetPart.state === 'reconfirmation_needed' ||
+            targetPart.state === 'waitlist_offered');
+
+        let updatedParts = p.participations.map((part) =>
           part.accountId === activeAccount.id
-            ? {...part, state: 'cancelled' as const, updatedAt: '2026-12-12'}
+            ? {
+                ...part,
+                state: 'cancelled' as const,
+                waitlistOfferExpiresAt: undefined,
+                updatedAt: today,
+              }
             : part
         );
-        // Promote first waitlisted matching spot if available
-        const adheredCount = updatedParts.filter(
-          (x) => x.state === 'adhered'
-        ).length;
+
+        if (wasOccupying && freedSpotType) {
+          const promotion = promoteNextWaitlisted(
+            updatedParts,
+            freedSpotType,
+            today
+          );
+          updatedParts = promotion.updated;
+          promotedPerson = promotion.promotedName;
+        }
+
+        const cap = computeProposalCapacity({
+          ...p,
+          participations: updatedParts,
+        });
         const nextStatus =
-          p.status === 'confirmed' && adheredCount < p.minParticipants
+          p.status === 'confirmed' && !cap.thresholdReached
             ? 'proposed'
             : p.status;
+
         return {...p, status: nextStatus, participations: updatedParts};
       }),
     }));
+
+    const res = promotedPerson
+      ? {
+          ok: true,
+          messageIt: `Adesione ritirata. Posto liberato e proposto al primo in lista d'attesa (${promotedPerson}).`,
+          messageEn: `Participation withdrawn. Spot offered to next waitlisted user (${promotedPerson}).`,
+        }
+      : {
+          ok: true,
+          messageIt: 'Adesione ritirata: il posto è stato liberato.',
+          messageEn: 'Participation withdrawn: seat released.',
+        };
+    showToast(res.messageIt, res.messageEn, 'info');
+    return res;
+  };
+
+  const acceptWaitlistOffer: KynexaContextValue['acceptWaitlistOffer'] = (
+    proposalId
+  ) => {
+    const today = getCurrentIsoDate();
+    const proposal = state.stageProposals.find((p) => p.id === proposalId);
+    const offer = proposal?.participations.find(
+      (p) => p.accountId === activeAccount.id && p.state === 'waitlist_offered'
+    );
+
+    if (!proposal || !offer) {
+      return {
+        ok: false,
+        messageIt: 'Nessuna proposta dalla lista di attesa trovata.',
+        messageEn: 'No waitlist offer found.',
+      };
+    }
+
+    if (
+      offer.waitlistOfferExpiresAt &&
+      isIsoDateExpired(offer.waitlistOfferExpiresAt, today)
+    ) {
+      declineWaitlistOffer(proposalId);
+      const msg = {
+        ok: false,
+        messageIt: 'Offerta dalla lista di attesa scaduta: passaggio al successivo.',
+        messageEn: 'Waitlist offer expired: moved to next waitlisted user.',
+      };
+      showToast(msg.messageIt, msg.messageEn, 'warning');
+      return msg;
+    }
+
+    setState((prev) => ({
+      ...prev,
+      stageProposals: prev.stageProposals.map((p) =>
+        p.id === proposalId
+          ? {
+              ...p,
+              participations: p.participations.map((part) =>
+                part.accountId === activeAccount.id
+                  ? {
+                      ...part,
+                      state: 'adhered',
+                      waitlistOfferExpiresAt: undefined,
+                      lastConfirmedVersion: p.priceOrVenueVersion,
+                      updatedAt: today,
+                    }
+                  : part
+              ),
+            }
+          : p
+      ),
+    }));
+
     const res = {
       ok: true,
-      messageIt: 'Adesione ritirata: il posto è stato liberato.',
-      messageEn: 'Participation withdrawn: seat released.',
+      messageIt: 'Posto dalla lista di attesa confermato esplicitamente.',
+      messageEn: 'Waitlist seat explicitly confirmed.',
     };
+    showToast(res.messageIt, res.messageEn, 'success');
+    return res;
+  };
+
+  const declineWaitlistOffer: KynexaContextValue['declineWaitlistOffer'] = (
+    proposalId
+  ) => {
+    const today = getCurrentIsoDate();
+    let nextPromoted: string | undefined;
+
+    setState((prev) => ({
+      ...prev,
+      stageProposals: prev.stageProposals.map((p) => {
+        if (p.id !== proposalId) return p;
+        const current = p.participations.find(
+          (x) => x.accountId === activeAccount.id
+        );
+        const spotType = current?.spotType || 'with_dog';
+        const cancelled = p.participations.map((part) =>
+          part.accountId === activeAccount.id
+            ? {
+                ...part,
+                state: 'cancelled' as const,
+                waitlistOfferExpiresAt: undefined,
+                updatedAt: today,
+              }
+            : part
+        );
+        const promotion = promoteNextWaitlisted(cancelled, spotType, today);
+        nextPromoted = promotion.promotedName;
+        return {...p, participations: promotion.updated};
+      }),
+    }));
+
+    const res = nextPromoted
+      ? {
+          ok: true,
+          messageIt: `Offerta rifiutata: posto proposto a ${nextPromoted}.`,
+          messageEn: `Offer declined: seat offered to ${nextPromoted}.`,
+        }
+      : {
+          ok: true,
+          messageIt: 'Offerta dalla lista di attesa rifiutata.',
+          messageEn: 'Waitlist offer declined.',
+        };
     showToast(res.messageIt, res.messageEn, 'info');
     return res;
   };
@@ -900,20 +1086,19 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
   ) => {
     const proposal = state.stageProposals.find((p) => p.id === proposalId);
     if (!proposal) {
-      return {ok: false, messageIt: 'Proposta non trovata.', messageEn: 'Proposal not found.'};
+      return {
+        ok: false,
+        messageIt: 'Proposta non trovata.',
+        messageEn: 'Proposal not found.',
+      };
     }
 
-    const validAdhered = proposal.participations.filter(
-      (p) =>
-        p.state === 'adhered' &&
-        p.lastConfirmedVersion === proposal.priceOrVenueVersion
-    ).length;
-
-    if (validAdhered < proposal.minParticipants) {
+    const cap = computeProposalCapacity(proposal);
+    if (!cap.thresholdReached) {
       const msg = {
         ok: false,
-        messageIt: `Impossibile confermare: ${validAdhered}/${proposal.minParticipants} adesioni valide al momento.`,
-        messageEn: `Cannot confirm yet: ${validAdhered}/${proposal.minParticipants} valid confirmations.`,
+        messageIt: `Impossibile confermare: ${cap.validAdheredCount}/${proposal.minParticipants} adesioni valide al momento.`,
+        messageEn: `Cannot confirm yet: ${cap.validAdheredCount}/${proposal.minParticipants} valid confirmations.`,
       };
       showToast(msg.messageIt, msg.messageEn, 'warning');
       return msg;
@@ -928,7 +1113,8 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
 
     const res = {
       ok: true,
-      messageIt: 'Stage confermato! Raggiunta la soglia minima dei partecipanti.',
+      messageIt:
+        'Stage confermato! Raggiunta la soglia minima dei partecipanti.',
       messageEn: 'Workshop confirmed! Minimum participant threshold reached.',
     };
     showToast(res.messageIt, res.messageEn, 'success');
@@ -942,7 +1128,8 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
     if (!proposal || proposal.status !== 'confirmed') {
       return {
         ok: false,
-        messageIt: 'Solo un evento confermato può essere segnato come svolto.',
+        messageIt:
+          'Solo un evento confermato può essere segnato come svolto.',
         messageEn: 'Only a confirmed event can be marked as completed.',
       };
     }
@@ -964,7 +1151,8 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
     }));
     const res = {
       ok: true,
-      messageIt: 'Evento segnato come svolto: registrato nei corrispettivi pilota (49 €).',
+      messageIt:
+        'Evento segnato come svolto: registrato nei corrispettivi pilota (49 €).',
       messageEn: 'Event marked completed: recorded in pilot ledger (€49).',
     };
     showToast(res.messageIt, res.messageEn, 'success');
@@ -991,7 +1179,10 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
     }));
   };
 
-  const toggleParticipationPayment = (proposalId: string, accountId: string) => {
+  const toggleParticipationPayment = (
+    proposalId: string,
+    accountId: string
+  ) => {
     setState((prev) => ({
       ...prev,
       stageProposals: prev.stageProposals.map((p) =>
@@ -1000,7 +1191,10 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
               ...p,
               participations: p.participations.map((part) =>
                 part.accountId === accountId
-                  ? {...part, organizerPaymentDeclared: !part.organizerPaymentDeclared}
+                  ? {
+                      ...part,
+                      organizerPaymentDeclared: !part.organizerPaymentDeclared,
+                    }
                   : part
               ),
             }
@@ -1012,6 +1206,7 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
   const submitIndividualRequest: KynexaContextValue['submitIndividualRequest'] = (
     input
   ) => {
+    const today = getCurrentIsoDate();
     const dog = input.dogId
       ? state.dogs.find((d) => d.id === input.dogId && !d.archived)
       : undefined;
@@ -1033,7 +1228,7 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
       targetTrainerId: input.targetTrainerId,
       status: 'open',
       referrals: [],
-      createdAt: '2026-12-12',
+      createdAt: today,
     };
 
     setState((prev) => ({
@@ -1043,8 +1238,10 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
 
     const res = {
       ok: true,
-      messageIt: 'Richiesta individuale inviata. Nessun recapito personale è esposto senza tua conferma.',
-      messageEn: 'Individual request sent. No personal contact details are shared without your consent.',
+      messageIt:
+        'Richiesta individuale inviata. Nessun recapito personale è esposto senza tua conferma.',
+      messageEn:
+        'Individual request sent. No personal contact details are shared without your consent.',
     };
     showToast(res.messageIt, res.messageEn, 'success');
     return res;
@@ -1060,17 +1257,30 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
         r.id === requestId ? {...r, status} : r
       ),
     }));
-    showToast('Richiesta individuale aggiornata.', 'Individual request updated.', 'info');
+    showToast(
+      'Richiesta individuale aggiornata.',
+      'Individual request updated.',
+      'info'
+    );
   };
 
   const proposeColleagueReferral: KynexaContextValue['proposeColleagueReferral'] = (
     input
   ) => {
+    const today = getCurrentIsoDate();
     const req = state.individualRequests.find((r) => r.id === input.requestId);
-    const fromTrainer = state.trainers.find((t) => t.id === req?.targetTrainerId);
-    const toColleague = state.trainers.find((t) => t.id === input.toColleagueId);
+    const fromTrainer = state.trainers.find(
+      (t) => t.id === req?.targetTrainerId
+    );
+    const toColleague = state.trainers.find(
+      (t) => t.id === input.toColleagueId
+    );
     if (!req || !fromTrainer || !toColleague) {
-      return {ok: false, messageIt: 'Dati non validi.', messageEn: 'Invalid referral data.'};
+      return {
+        ok: false,
+        messageIt: 'Dati non validi.',
+        messageEn: 'Invalid referral data.',
+      };
     }
 
     const newRef: ColleagueReferral = {
@@ -1087,7 +1297,7 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
       financialDisclosureEn: input.financialDisclosureEn,
       clientConsent: 'pending',
       colleagueResponse: 'pending',
-      createdAt: '2026-12-12',
+      createdAt: today,
     };
 
     setState((prev) => ({
@@ -1128,12 +1338,15 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
       consent === 'authorized'
         ? {
             ok: true,
-            messageIt: 'Consenso al rinvio autorizzato: il collega può ora valutare l’incarico.',
-            messageEn: 'Referral consent authorized: colleague can now review the request.',
+            messageIt:
+              'Consenso al rinvio autorizzato: il collega può ora valutare l’incarico.',
+            messageEn:
+              'Referral consent authorized: colleague can now review the request.',
           }
         : {
             ok: true,
-            messageIt: 'Rinvio rifiutato: nessun dato è stato condiviso col collega.',
+            messageIt:
+              'Rinvio rifiutato: nessun dato è stato condiviso col collega.',
             messageEn: 'Referral declined: no data shared with colleague.',
           };
     showToast(res.messageIt, res.messageEn, 'info');
@@ -1145,6 +1358,18 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
     referralId,
     response
   ) => {
+    const req = state.individualRequests.find((r) => r.id === requestId);
+    const ref = req?.referrals.find((x) => x.id === referralId);
+    if (!ref || ref.clientConsent !== 'authorized') {
+      return {
+        ok: false,
+        messageIt:
+          'Il collega non può vedere né accettare i dettagli prima del consenso del cliente.',
+        messageEn:
+          'Colleague cannot view or accept details prior to client consent.',
+      };
+    }
+
     setState((prev) => ({
       ...prev,
       individualRequests: prev.individualRequests.map((r) =>
@@ -1152,8 +1377,10 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
           ? {
               ...r,
               status: response === 'accepted' ? 'accepted' : r.status,
-              referrals: r.referrals.map((ref) =>
-                ref.id === referralId ? {...ref, colleagueResponse: response} : ref
+              referrals: r.referrals.map((item) =>
+                item.id === referralId
+                  ? {...item, colleagueResponse: response}
+                  : item
               ),
             }
           : r
@@ -1222,14 +1449,15 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
       experienceIt: input.experienceIt,
       experienceEn: input.experienceEn,
       archived: false,
+      publicVisible: false,
       diaryEntries: [],
       permissionGrants: [],
     };
     setState((prev) => ({...prev, dogs: [...prev.dogs, newDog]}));
     const res = {
       ok: true,
-      messageIt: `Scheda di ${input.name} creata.`,
-      messageEn: `Dog profile for ${input.name} created.`,
+      messageIt: `Scheda privata di ${input.name} creata.`,
+      messageEn: `Private dog profile for ${input.name} created.`,
     };
     showToast(res.messageIt, res.messageEn, 'success');
     return res;
@@ -1240,6 +1468,7 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
     noteIt,
     isPrivate
   ) => {
+    const today = getCurrentIsoDate();
     setState((prev) => ({
       ...prev,
       dogs: prev.dogs.map((d) =>
@@ -1249,7 +1478,7 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
               diaryEntries: [
                 {
                   id: `diary_${Date.now()}`,
-                  date: '2026-12-12',
+                  date: today,
                   authorRole: activeAccount.activeRole,
                   authorName: activeAccount.name,
                   noteIt,
@@ -1276,6 +1505,7 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
     proId: string,
     section: 'experience' | 'health' | 'diary'
   ) => {
+    const today = getCurrentIsoDate();
     setState((prev) => ({
       ...prev,
       dogs: prev.dogs.map((d) => {
@@ -1290,7 +1520,7 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
             ...d,
             permissionGrants: d.permissionGrants.map((g) =>
               g.proId === proId && g.section === section
-                ? {...g, active: !g.active}
+                ? {...g, active: !g.active, grantedAt: today}
                 : g
             ),
           };
@@ -1299,7 +1529,7 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
           ...d,
           permissionGrants: [
             ...d.permissionGrants,
-            {proId, proName, section, active: true, grantedAt: '2026-12-12'},
+            {proId, proName, section, active: true, grantedAt: today},
           ],
         };
       }),
@@ -1325,9 +1555,24 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
     );
   };
 
+  const toggleDogPublicVisible = (dogId: string) => {
+    setState((prev) => ({
+      ...prev,
+      dogs: prev.dogs.map((d) =>
+        d.id === dogId ? {...d, publicVisible: !d.publicVisible} : d
+      ),
+    }));
+    showToast(
+      'Visibilità pubblica della scheda aggiornata.',
+      'Dog card public visibility updated.',
+      'info'
+    );
+  };
+
   const submitBreederApplication: KynexaContextValue['submitBreederApplication'] = (
     input
   ) => {
+    const today = getCurrentIsoDate();
     if (input.litterId) {
       const litter = state.litters.find((l) => l.id === input.litterId);
       if (litter && litter.status === 'applications_closed') {
@@ -1360,7 +1605,7 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
       applicantContact: activeAccount.contactHandle,
       privateBreederNotesIt: '',
       privateBreederNotesEn: '',
-      createdAt: '2026-12-12',
+      createdAt: today,
     };
 
     setState((prev) => ({
@@ -1413,7 +1658,8 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
           ...a,
           status: 'declined',
           rejectionReasonPrivateIt:
-            note || 'Al momento non ci sono cuccioli compatibili con le tempistiche richieste.',
+            note ||
+            'Al momento non ci sono cuccioli compatibili con le tempistiche richieste.',
         };
       }),
     }));
@@ -1452,13 +1698,17 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
       action === 'withdraw'
         ? {
             ok: true,
-            messageIt: 'Candidatura ritirata: rimossa dalla ricerca dell’allevatore.',
-            messageEn: 'Application withdrawn: removed from breeder search.',
+            messageIt:
+              'Candidatura ritirata: rimossa immediatamente dalla ricerca dell’allevatore.',
+            messageEn:
+              'Application withdrawn: immediately removed from breeder search.',
           }
         : {
             ok: true,
-            messageIt: 'Accettazione reciproca completata: i recapiti concordati sono ora visibili alle parti.',
-            messageEn: 'Mutual acceptance completed: agreed contact details are now shared.',
+            messageIt:
+              'Accettazione reciproca completata: i recapiti concordati sono ora visibili alle parti.',
+            messageEn:
+              'Mutual acceptance completed: agreed contact details are now shared.',
           };
     showToast(res.messageIt, res.messageEn, 'success');
     return res;
@@ -1471,7 +1721,11 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
   ) => {
     const col = state.breeders.find((b) => b.id === colleagueBreederId);
     if (!col) {
-      return {ok: false, messageIt: 'Collega non trovato.', messageEn: 'Colleague not found.'};
+      return {
+        ok: false,
+        messageIt: 'Collega non trovato.',
+        messageEn: 'Colleague not found.',
+      };
     }
 
     setState((prev) => ({
@@ -1525,7 +1779,8 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
           }
         : {
             ok: true,
-            messageIt: 'Passaggio rifiutato: nessun dato condiviso con altri allevatori.',
+            messageIt:
+              'Passaggio rifiutato: nessun dato condiviso con altri allevatori.',
             messageEn: 'Referral declined: no data shared with other breeders.',
           };
     showToast(res.messageIt, res.messageEn, 'info');
@@ -1538,7 +1793,11 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
   ) => {
     const litter = state.litters.find((l) => l.id === litterId);
     if (!litter) {
-      return {ok: false, messageIt: 'Cucciolata non trovata.', messageEn: 'Litter not found.'};
+      return {
+        ok: false,
+        messageIt: 'Cucciolata non trovata.',
+        messageEn: 'Litter not found.',
+      };
     }
     if (litter.birthConfirmed) {
       const msg = {
@@ -1550,17 +1809,26 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
       return msg;
     }
 
-    const puppyNames = ['Bruma', 'Ginepro', 'Timo', 'Castagna', 'Mirtillo', 'Nocciolo', 'Luce', 'Bosco'];
-    const generatedPuppies = Array.from({length: Math.max(1, Math.min(count, 10))}).map(
-      (_, i) => ({
-        id: `pup_${litterId}_${i + 1}`,
-        name: puppyNames[i % puppyNames.length],
-        sex: (i % 2 === 0 ? 'M' : 'F') as 'M' | 'F',
-        coatIt: i % 2 === 0 ? 'Marrone roano' : 'Bianco arancio',
-        coatEn: i % 2 === 0 ? 'Brown roan' : 'White & orange',
-        status: 'available' as const,
-      })
-    );
+    const puppyNames = [
+      'Bruma',
+      'Ginepro',
+      'Timo',
+      'Castagna',
+      'Mirtillo',
+      'Nocciolo',
+      'Luce',
+      'Bosco',
+    ];
+    const generatedPuppies = Array.from({
+      length: Math.max(1, Math.min(count, 10)),
+    }).map((_, i) => ({
+      id: `pup_${litterId}_${i + 1}`,
+      name: puppyNames[i % puppyNames.length],
+      sex: (i % 2 === 0 ? 'M' : 'F') as 'M' | 'F',
+      coatIt: i % 2 === 0 ? 'Marrone roano' : 'Bianco arancio',
+      coatEn: i % 2 === 0 ? 'Brown roan' : 'White & orange',
+      status: 'available' as const,
+    }));
 
     setState((prev) => ({
       ...prev,
@@ -1615,11 +1883,42 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
     puppyId,
     targetAccountId
   ) => {
+    const today = getCurrentIsoDate();
     const litter = state.litters.find((l) => l.id === litterId);
     const puppy = litter?.puppies.find((p) => p.id === puppyId);
     const breeder = state.breeders.find((b) => b.id === litter?.breederId);
     if (!litter || !puppy || !breeder) {
-      return {ok: false, messageIt: 'Cucciolo non trovato.', messageEn: 'Puppy not found.'};
+      return {
+        ok: false,
+        messageIt: 'Cucciolo non trovato.',
+        messageEn: 'Puppy not found.',
+      };
+    }
+
+    if (puppy.status === 'handed_over') {
+      const msg = {
+        ok: false,
+        messageIt: 'Questo cucciolo risulta già trasferito.',
+        messageEn: 'This puppy has already been transferred.',
+      };
+      showToast(msg.messageIt, msg.messageEn, 'warning');
+      return msg;
+    }
+
+    const alreadyPending = state.handoverInvites.some(
+      (h) =>
+        h.puppyId === puppyId &&
+        h.status === 'pending' &&
+        !isIsoDateExpired(h.expiresAt, today)
+    );
+    if (alreadyPending) {
+      const msg = {
+        ok: false,
+        messageIt: 'Esiste già un invito attivo per questo cucciolo.',
+        messageEn: 'An active handover invite already exists for this puppy.',
+      };
+      showToast(msg.messageIt, msg.messageEn, 'warning');
+      return msg;
     }
 
     const token = `KYN-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
@@ -1634,9 +1933,9 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
       breederName: breeder.kennelName,
       targetAccountId,
       status: 'pending',
-      expiresAt: '2026-12-19', // 7 days from 2026-12-12
+      expiresAt: addDaysToIsoDate(today, 7),
       groupLitterInviteStatus: 'pending',
-      createdAt: '2026-12-12',
+      createdAt: today,
     };
 
     setState((prev) => ({
@@ -1657,18 +1956,47 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
     token,
     joinGroup
   ) => {
+    const today = getCurrentIsoDate();
     const invite = state.handoverInvites.find((h) => h.token === token);
-    if (!invite) {
-      return {ok: false, messageIt: 'Invito non valido.', messageEn: 'Invalid invite token.'};
-    }
-    if (invite.status !== 'pending') {
-      const msg = {
-        ok: false,
-        messageIt: `Invito già ${invite.status === 'accepted' ? 'utilizzato' : 'revocato'}: un link monouso non può essere riutilizzato.`,
-        messageEn: `Invite already ${invite.status}: single-use link cannot be reused.`,
+    const check = validateHandoverInvite(
+      invite,
+      activeAccount.id,
+      state.litters,
+      state.dogs,
+      today
+    );
+
+    if (!check.valid || !invite) {
+      const messages: Record<string, {it: string; en: string}> = {
+        not_found: {it: 'Invito non valido.', en: 'Invalid invite token.'},
+        already_used: {
+          it: 'Invito già utilizzato: un link monouso non può essere riutilizzato.',
+          en: 'Invite already used: a single-use link cannot be reused.',
+        },
+        revoked: {
+          it: 'Invito revocato dall’allevatore.',
+          en: 'Invite revoked by the breeder.',
+        },
+        expired: {
+          it: 'Invito scaduto (validità massima 7 giorni).',
+          en: 'Invite expired (7-day validity window elapsed).',
+        },
+        wrong_recipient: {
+          it: 'Questo invito è riservato a un altro destinatario.',
+          en: 'This invite belongs to a different recipient.',
+        },
+        puppy_unavailable: {
+          it: 'Il cucciolo associato non è più trasferibile.',
+          en: 'The associated puppy is no longer transferable.',
+        },
+        duplicate_dog: {
+          it: 'Scheda di questo cane già presente sul tuo account.',
+          en: 'A profile for this dog already exists on your account.',
+        },
       };
-      showToast(msg.messageIt, msg.messageEn, 'warning');
-      return msg;
+      const detail = messages[check.reason || 'not_found'];
+      showToast(detail.it, detail.en, 'warning');
+      return {ok: false, messageIt: detail.it, messageEn: detail.en};
     }
 
     const litter = state.litters.find((l) => l.id === invite.litterId);
@@ -1678,7 +2006,7 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
       id: `dog_${invite.puppyId}_${Date.now()}`,
       ownerAccountId: activeAccount.id,
       name: invite.puppyName,
-      birthYear: 2026,
+      birthYear: new Date().getFullYear(),
       breedIt: invite.breed,
       breedEn: invite.breed,
       sex: puppy?.sex || 'M',
@@ -1687,9 +2015,12 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
       originLabelEn: `Card handover from ${invite.breederName} (internal breeder notes excluded)`,
       photoUrl: IMAGES.lagottoBreeder,
       interests: ['Nosework', 'Vita in famiglia'],
-      experienceIt: 'Cucciolo affidato con scheda sanitaria di base. Aggiornamenti futuri gestiti dal proprietario.',
-      experienceEn: 'Puppy placed with baseline health card. Future updates remain private unless shared.',
+      experienceIt:
+        'Cucciolo affidato con scheda sanitaria di base. Aggiornamenti futuri gestiti dal proprietario.',
+      experienceEn:
+        'Puppy placed with baseline health card. Future updates remain private unless shared.',
       archived: false,
+      publicVisible: false,
       litterId: invite.litterId,
       breederName: invite.breederName,
       diaryEntries: [],
@@ -1753,7 +2084,9 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
     setState((prev) => ({
       ...prev,
       handoverInvites: prev.handoverInvites.map((h) =>
-        h.id === inviteId && h.status === 'pending' ? {...h, status: 'revoked'} : h
+        h.id === inviteId && h.status === 'pending'
+          ? {...h, status: 'revoked'}
+          : h
       ),
     }));
     const res = {
@@ -1789,6 +2122,7 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
     accountId: string,
     patch: Partial<OrientationState>
   ) => {
+    const today = getCurrentIsoDate();
     setState((prev) => {
       const current = prev.orientationByAccount[accountId] || {
         householdIt: 'Famiglia / Singolo',
@@ -1801,7 +2135,7 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
         completedDays: 0,
         dailyNotes: {},
         alternativePlan: '',
-        lastUpdated: '2026-12-12',
+        lastUpdated: today,
       };
       return {
         ...prev,
@@ -1810,7 +2144,7 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
           [accountId]: {
             ...current,
             ...patch,
-            lastUpdated: '2026-12-12',
+            lastUpdated: today,
           },
         },
       };
@@ -1839,6 +2173,8 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
         updateProposalConditions,
         joinOrConfirmProposal,
         withdrawFromProposal,
+        acceptWaitlistOffer,
+        declineWaitlistOffer,
         confirmProposalAsTrainer,
         markProposalCompleted,
         toggleParticipationAttendance,
@@ -1853,6 +2189,7 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({children}
         addDogDiaryEntry,
         toggleDogPermission,
         toggleDogArchived,
+        toggleDogPublicVisible,
         submitBreederApplication,
         updateApplicationAsBreeder,
         respondApplicationAsApplicant,

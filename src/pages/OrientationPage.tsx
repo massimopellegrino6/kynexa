@@ -2,14 +2,15 @@ import React, {useState} from 'react';
 import {AlertCircle, CheckSquare, Lock, Save} from 'lucide-react';
 import {useKynexa} from '../context/KynexaContext';
 import {copy} from '../i18n/translations';
+import {formatLocalDate, getCurrentIsoDate} from '../utils/dateUtils';
 
-const WEEK_DAYS_IT = [
-  'Lunedì pomeriggio',
-  'Martedì pomeriggio',
-  'Mercoledì pomeriggio',
-  'Giovedì pomeriggio',
-  'Venerdì pomeriggio',
-  'Weekend fuori casa',
+const WEEK_DAY_OPTIONS = [
+  {id: 'Lunedì pomeriggio', it: 'Lunedì pomeriggio', en: 'Monday afternoon'},
+  {id: 'Martedì pomeriggio', it: 'Martedì pomeriggio', en: 'Tuesday afternoon'},
+  {id: 'Mercoledì pomeriggio', it: 'Mercoledì pomeriggio', en: 'Wednesday afternoon'},
+  {id: 'Giovedì pomeriggio', it: 'Giovedì pomeriggio', en: 'Thursday afternoon'},
+  {id: 'Venerdì pomeriggio', it: 'Venerdì pomeriggio', en: 'Friday afternoon'},
+  {id: 'Weekend fuori casa', it: 'Weekend fuori casa', en: 'Weekend away'},
 ];
 
 export const OrientationPage: React.FC = () => {
@@ -18,7 +19,9 @@ export const OrientationPage: React.FC = () => {
   const isIt = state.language === 'it';
 
   const current = state.orientationByAccount[activeAccount.id] || {
-    householdIt: 'Singolo o coppia con lavoro ibrido',
+    householdIt: isIt
+      ? 'Singolo o coppia con lavoro ibrido'
+      : 'Single or couple with hybrid work',
     homeType: 'apartment' as const,
     hoursAwayPerDay: 5,
     uncoveredDays: [],
@@ -28,7 +31,7 @@ export const OrientationPage: React.FC = () => {
     completedDays: 0,
     dailyNotes: {},
     alternativePlan: '',
-    lastUpdated: '2026-12-12',
+    lastUpdated: getCurrentIsoDate(),
   };
 
   const [savedFeedback, setSavedFeedback] = useState(false);
@@ -183,20 +186,20 @@ export const OrientationPage: React.FC = () => {
                 : 'Days when nobody returns before evening'}
             </span>
             <div className="flex flex-wrap gap-2">
-              {WEEK_DAYS_IT.map((d) => {
-                const active = current.uncoveredDays.includes(d);
+              {WEEK_DAY_OPTIONS.map((d) => {
+                const active = current.uncoveredDays.includes(d.id);
                 return (
                   <button
-                    key={d}
+                    key={d.id}
                     type="button"
-                    onClick={() => toggleDay(d)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer min-h-[36px] ${
+                    onClick={() => toggleDay(d.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer min-h-[40px] ${
                       active
                         ? 'bg-[#101D35] text-white border-[#101D35]'
                         : 'bg-[#F8F9F6] text-[#344259] border-[#DCE1D9]'
                     }`}
                   >
-                    {d}
+                    {isIt ? d.it : d.en}
                   </button>
                 );
               })}
@@ -339,7 +342,7 @@ export const OrientationPage: React.FC = () => {
                   <p className="mt-1">
                     {isIt
                       ? `${current.uncoveredDays.length} giorni segnalati senza rientro prima di sera (${current.uncoveredDays.join(', ') || `${current.hoursAwayPerDay}h fuori`}). Prima di candidarti conviene concordare un supporto diurno o confrontarti con un esperto.`
-                      : `${current.uncoveredDays.length} late-return days flagged. Consider lining up midday support or speaking with an expert before applying.`}
+                      : `${current.uncoveredDays.length} late-return days flagged (${current.uncoveredDays.map((id) => WEEK_DAY_OPTIONS.find((o) => o.id === id)?.en || id).join(', ') || `${current.hoursAwayPerDay}h away`}). Consider lining up midday support or speaking with an expert before applying.`}
                   </p>
                 </div>
               </div>
@@ -358,6 +361,14 @@ export const OrientationPage: React.FC = () => {
                 </dt>
                 <dd className="font-bold text-[#101D35] tabular-nums">
                   {current.completedDays} / {current.simulationDays}
+                </dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-[#4A576D]">
+                  {isIt ? 'Ultimo salvataggio' : 'Last saved'}
+                </dt>
+                <dd className="font-semibold text-[#101D35] tabular-nums">
+                  {formatLocalDate(current.lastUpdated, state.language)}
                 </dd>
               </div>
               <div className="flex justify-between">

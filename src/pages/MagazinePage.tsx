@@ -3,6 +3,7 @@ import {ArrowLeft, ArrowRight, BookOpen} from 'lucide-react';
 import {useKynexa} from '../context/KynexaContext';
 import {copy} from '../i18n/translations';
 import {ImageWithFallback} from '../components/ImageWithFallback';
+import {formatLocalDate} from '../utils/dateUtils';
 
 export const MagazinePage: React.FC<{isDetail?: boolean}> = ({isDetail}) => {
   const {state, nav, navigate} = useKynexa();
@@ -33,8 +34,10 @@ export const MagazinePage: React.FC<{isDetail?: boolean}> = ({isDetail}) => {
               {isIt ? article.categoryIt : article.categoryEn}
             </span>{' '}
             · {article.discipline} · {article.city} ·{' '}
-            <span className="tabular-nums">{article.publishedAt}</span> ·{' '}
-            <span className="tabular-nums">{article.readTimeMin} min</span>
+            <span className="tabular-nums">
+              {formatLocalDate(article.publishedAt, state.language)}
+            </span>{' '}
+            · <span className="tabular-nums">{article.readTimeMin} min</span>
           </div>
 
           <h1 className="text-3xl sm:text-4xl font-extrabold text-[#101D35] leading-tight">
@@ -117,7 +120,7 @@ export const MagazinePage: React.FC<{isDetail?: boolean}> = ({isDetail}) => {
                   discipline: article.discipline,
                   city: article.city === 'Emilia-Romagna' ? 'Bologna' : article.city,
                   date: '2027-05-15',
-                  language: 'IT',
+                  language: state.language === 'it' ? 'IT' : 'EN',
                 })
               }
               className="px-4 py-2.5 rounded-lg bg-[#087F75] text-white text-xs font-semibold cursor-pointer min-h-[40px]"
@@ -200,8 +203,8 @@ export const MagazinePage: React.FC<{isDetail?: boolean}> = ({isDetail}) => {
                 <p className="text-sm text-[#344259] mt-2">
                   {isIt ? art.subtitleIt : art.subtitleEn}
                 </p>
-                <p className="text-xs text-[#4A576D] mt-3">
-                  {art.authorName} · {art.publishedAt}
+                <p className="text-xs text-[#4A576D] mt-3 tabular-nums">
+                  {art.authorName} · {formatLocalDate(art.publishedAt, state.language)}
                 </p>
               </div>
             </div>

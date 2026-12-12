@@ -142,7 +142,7 @@ export const BreedersPage: React.FC = () => {
                             <p className="text-[#4A576D]">
                               {lit.plannedPeriod} · {lit.region} ·{' '}
                               <span className="font-semibold text-[#087F75]">
-                                {lit.status}
+                                {t.statuses[lit.status]}
                               </span>
                             </p>
                           </div>
@@ -413,7 +413,7 @@ export const BreedersPage: React.FC = () => {
                         </p>
                       </div>
                       <span className="text-[11px] font-bold text-[#087F75]">
-                        {app.status}
+                        {t.statuses[app.status]}
                       </span>
                     </div>
 
@@ -522,7 +522,7 @@ export const BreedersPage: React.FC = () => {
                             : `Colleague introduction proposed: ${app.referralProposal.colleagueKennelName}`}
                         </p>
                         <p className="text-xs text-[#344259]">
-                          {app.referralProposal.reasonIt}
+                          {isIt ? app.referralProposal.reasonIt : app.referralProposal.reasonEn}
                         </p>
                         {app.referralProposal.familyConsent === 'pending' ? (
                           <div className="flex gap-2">
@@ -548,7 +548,7 @@ export const BreedersPage: React.FC = () => {
                         ) : (
                           <p className="text-xs font-semibold text-[#087F75]">
                             {isIt ? 'Esito consenso:' : 'Consent status:'}{' '}
-                            {app.referralProposal.familyConsent}
+                            {t.statuses[app.referralProposal.familyConsent]}
                           </p>
                         )}
                       </div>

@@ -1,9 +1,15 @@
 import React, {useState} from 'react';
-import {AlertTriangle, Calendar, CheckCircle2, MapPin, Users} from 'lucide-react';
+import {AlertTriangle, Calendar, CheckCircle2, Clock, MapPin, Users} from 'lucide-react';
+import {ImageWithFallback} from '../components/ImageWithFallback';
 import {useKynexa} from '../context/KynexaContext';
 import {copy} from '../i18n/translations';
 import {SpotType, StageProposal} from '../types/kynexa';
-import {ImageWithFallback} from '../components/ImageWithFallback';
+import {formatLocalDate} from '../utils/dateUtils';
+import {
+  computeProposalCapacity,
+  isPromoterAccount,
+  isProposalOpenForJoining,
+} from '../utils/matchingUtils';
 
 export const EventsPage: React.FC = () => {
   const {
@@ -12,6 +18,8 @@ export const EventsPage: React.FC = () => {
     activeAccount,
     joinOrConfirmProposal,
     withdrawFromProposal,
+    acceptWaitlistOffer,
+    declineWaitlistOffer,
     navigate,
   } = useKynexa();
 
@@ -34,8 +42,12 @@ export const EventsPage: React.FC = () => {
   >({});
 
   const visibleProposals = state.stageProposals.filter((p) => {
-    if (nav.detailId && p.id !== nav.detailId && statusFilter === 'all' && cityFilter === 'Tutte') {
-      // show highlighted first rather than hiding all
+    if (
+      nav.detailId &&
+      p.id === nav.detailId &&
+      statusFilter === 'all' &&
+      cityFilter === 'Tutte'
+    ) {
       return true;
     }
     const cityOk =
@@ -45,7 +57,6 @@ export const EventsPage: React.FC = () => {
     return cityOk && statusOk;
   });
 
-  // Sort highlighted detailId to top if present
   const sortedProposals = [...visibleProposals].sort((a, b) => {
     if (a.id === nav.detailId) return -1;
     if (b.id === nav.detailId) return 1;
@@ -53,6 +64,8 @@ export const EventsPage: React.FC = () => {
   });
 
   const renderParticipationBox = (prop: StageProposal) => {
+    const isPromoter = isPromoterAccount(prop, activeAccount, state.trainers);
+    const isOpen = isProposalOpenForJoining(prop);
     const myPart = prop.participations.find(
       (p) => p.accountId === activeAccount.id
     );
@@ -75,13 +88,34 @@ export const EventsPage: React.FC = () => {
       myPart.lastConfirmedVersion === prop.priceOrVenueVersion;
 
     const isWaitlist = myPart && myPart.state === 'waitlist';
+    const isWaitlistOffered = myPart && myPart.state === 'waitlist_offered';
 
     if (prop.status === 'completed') {
       return (
         <div className="p-3 rounded-xl bg-[#F8F9F6] border border-[#DCE1D9] text-xs text-[#344259]">
           {isIt
-            ? 'Evento già svolto. Le presenze sono state registrate separatamente dal docente.'
+            ? 'Evento concluso. Le presenze sono state registrate separatamente dal docente.'
             : 'Event completed. Attendance has been logged separately by the instructor.'}
+        </div>
+      );
+    }
+
+    if (!isOpen) {
+      return (
+        <div className="p-3 rounded-xl bg-[#FCEEEF] border border-[#E8BDC1] text-xs text-[#7D212A]">
+          {isIt
+            ? 'Iscrizioni chiuse: evento annullato, archiviato o oltre la scadenza di adesione.'
+            : 'Registrations closed: event cancelled, archived, or past deadline.'}
+        </div>
+      );
+    }
+
+    if (isPromoter) {
+      return (
+        <div className="p-3 rounded-xl bg-[#F8F9F6] border border-[#DCE1D9] text-xs text-[#344259]">
+          {isIt
+            ? 'Sei il docente promotore di questa proposta: non puoi aderire come partecipante né contribuire alla soglia minima.'
+            : 'You are the promoter of this workshop: you cannot enroll as a participant or count toward the minimum threshold.'}
         </div>
       );
     }
@@ -102,6 +136,50 @@ export const EventsPage: React.FC = () => {
                   ? 'È richiesta una tua nuova conferma esplicita alle condizioni attuali.'
                   : 'Your explicit re-confirmation is required under the updated terms.'}
               </p>
+            </div>
+          </div>
+        )}
+
+        {isWaitlistOffered && (
+          <div className="p-3.5 rounded-xl bg-[#EBF8F4] border border-[#087F75] text-xs text-[#101D35] space-y-2.5">
+            <div className="flex items-start gap-2">
+              <Clock className="w-4 h-4 text-[#087F75] shrink-0 mt-0.5" aria-hidden="true" />
+              <div>
+                <p className="font-bold">
+                  {isIt
+                    ? 'Si è liberato un posto dalla lista d’attesa!'
+                    : 'A spot opened up from the waitlist!'}
+                </p>
+                {myPart.waitlistOfferExpiresAt && (
+                  <p className="text-[#344259] mt-0.5">
+                    {isIt
+                      ? `Offerta valida fino al ${formatLocalDate(
+                          myPart.waitlistOfferExpiresAt,
+                          state.language
+                        )}.`
+                      : `Offer expires on ${formatLocalDate(
+                          myPart.waitlistOfferExpiresAt,
+                          state.language
+                        )}.`}
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => acceptWaitlistOffer(prop.id)}
+                className="px-4 py-2 rounded-lg bg-[#087F75] text-white font-semibold cursor-pointer min-h-[40px]"
+              >
+                {isIt ? 'Accetta posto liberato' : 'Accept offered seat'}
+              </button>
+              <button
+                type="button"
+                onClick={() => declineWaitlistOffer(prop.id)}
+                className="px-4 py-2 rounded-lg border border-[#DCE1D9] bg-white text-[#101D35] font-semibold cursor-pointer min-h-[40px]"
+              >
+                {t.common.decline}
+              </button>
             </div>
           </div>
         )}
@@ -127,7 +205,7 @@ export const EventsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => withdrawFromProposal(prop.id)}
-              className="text-xs font-semibold text-red-700 hover:underline cursor-pointer shrink-0"
+              className="text-xs font-semibold text-red-700 hover:underline cursor-pointer shrink-0 min-h-[36px]"
             >
               {isIt ? 'Ritira adesione' : 'Withdraw'}
             </button>
@@ -137,19 +215,19 @@ export const EventsPage: React.FC = () => {
         {isWaitlist && (
           <div className="p-3 rounded-xl bg-[#F8F9F6] border border-[#DCE1D9] text-xs flex items-center justify-between gap-2">
             <span className="font-semibold text-[#101D35]">
-              {isIt ? 'In lista d’attesa' : 'On waitlist'}
+              {t.statuses.waitlist}
             </span>
             <button
               type="button"
               onClick={() => withdrawFromProposal(prop.id)}
-              className="text-xs font-semibold text-red-700 hover:underline cursor-pointer"
+              className="text-xs font-semibold text-red-700 hover:underline cursor-pointer min-h-[36px]"
             >
               {t.common.withdraw}
             </button>
           </div>
         )}
 
-        {(!isAdheredCurrent && !isWaitlist) && (
+        {!isAdheredCurrent && !isWaitlist && !isWaitlistOffered && (
           <div className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div>
@@ -212,7 +290,7 @@ export const EventsPage: React.FC = () => {
                 onClick={() =>
                   joinOrConfirmProposal(prop.id, chosenSpot, chosenDogId)
                 }
-                className="flex-1 px-4 py-2.5 rounded-lg bg-[#087F75] hover:bg-[#066860] text-white text-xs font-bold cursor-pointer min-h-[42px]"
+                className="flex-1 px-4 py-2.5 rounded-lg bg-[#087F75] hover:bg-[#066860] text-white text-xs font-bold cursor-pointer min-h-[44px]"
               >
                 {needsReconfirm
                   ? isIt
@@ -226,7 +304,7 @@ export const EventsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => withdrawFromProposal(prop.id)}
-                  className="px-4 py-2.5 rounded-lg border border-[#DCE1D9] text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer min-h-[42px]"
+                  className="px-4 py-2.5 rounded-lg border border-[#DCE1D9] text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer min-h-[44px]"
                 >
                   {t.common.withdraw}
                 </button>
@@ -247,15 +325,15 @@ export const EventsPage: React.FC = () => {
           </h1>
           <p className="text-sm text-[#4A576D] mt-1">
             {isIt
-              ? 'Distinguiamo chiaramente tra proposte in formazione, eventi confermati al raggiungimento della soglia ed eventi svolti.'
-              : 'Clearly separating open proposals, threshold-confirmed events, and completed sessions.'}
+              ? 'Distinguiamo chiaramente tra raccolta interesse, proposte in formazione, eventi confermati al raggiungimento della soglia ed eventi conclusi.'
+              : 'Clearly distinguishing collecting interest, forming proposals, threshold-confirmed events, and completed sessions.'}
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => navigate('requests')}
-          className="px-4 py-2.5 rounded-lg bg-[#101D35] text-white text-xs font-semibold cursor-pointer min-h-[40px] self-start md:self-auto"
+          className="px-4 py-2.5 rounded-lg bg-[#101D35] text-white text-xs font-semibold cursor-pointer min-h-[44px] self-start md:self-auto"
         >
           {isIt ? 'Nuova richiesta di stage' : 'Request a new workshop'}
         </button>
@@ -267,16 +345,16 @@ export const EventsPage: React.FC = () => {
           {(
             [
               ['all', isIt ? 'Tutti gli stati' : 'All statuses'],
-              ['proposed', isIt ? 'Proposte aperte' : 'Open proposals'],
+              ['proposed', isIt ? 'Adesioni aperte' : 'Registrations open'],
               ['confirmed', isIt ? 'Confermati' : 'Confirmed'],
-              ['completed', isIt ? 'Svolti' : 'Completed'],
+              ['completed', isIt ? 'Conclusi' : 'Completed'],
             ] as const
           ).map(([id, label]) => (
             <button
               key={id}
               type="button"
               onClick={() => setStatusFilter(id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer min-h-[36px] ${
+              className={`px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer min-h-[38px] ${
                 statusFilter === id
                   ? 'bg-[#101D35] text-white'
                   : 'bg-[#F8F9F6] text-[#344259] hover:bg-[#EBF8F4]'
@@ -295,7 +373,7 @@ export const EventsPage: React.FC = () => {
         >
           <option value="Tutte">{t.home.allCities}</option>
           <option value="Bologna">Bologna</option>
-          <option value="Parigi">Parigi / Paris</option>
+          <option value="Parigi">{isIt ? 'Parigi' : 'Paris'}</option>
           <option value="Chicago">Chicago</option>
         </select>
       </div>
@@ -303,20 +381,7 @@ export const EventsPage: React.FC = () => {
       {/* Events Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {sortedProposals.map((prop) => {
-          const validAdhered = prop.participations.filter(
-            (p) =>
-              p.state === 'adhered' &&
-              p.lastConfirmedVersion === prop.priceOrVenueVersion
-          );
-          const dogTaken = validAdhered.filter(
-            (p) => p.spotType === 'with_dog'
-          ).length;
-          const audTaken = validAdhered.filter(
-            (p) => p.spotType === 'auditor'
-          ).length;
-          const reconfirmNeededCount = prop.participations.filter(
-            (p) => p.state === 'reconfirmation_needed'
-          ).length;
+          const cap = computeProposalCapacity(prop);
 
           return (
             <article
@@ -346,17 +411,7 @@ export const EventsPage: React.FC = () => {
                           : 'bg-[#101D35] text-white'
                       }`}
                     >
-                      {prop.status === 'confirmed'
-                        ? isIt
-                          ? 'Confermato'
-                          : 'Confirmed'
-                        : prop.status === 'completed'
-                        ? isIt
-                          ? 'Evento svolto'
-                          : 'Completed'
-                        : isIt
-                        ? 'Proposta aperta'
-                        : 'Open proposal'}
+                      {t.collectiveCard.states[cap.displayStatus]}
                     </span>
                     <span>{prop.discipline}</span>
                     <span aria-hidden="true">·</span>
@@ -373,8 +428,9 @@ export const EventsPage: React.FC = () => {
                     <p className="flex items-center gap-1.5">
                       <Calendar className="w-3.5 h-3.5 text-[#087F75]" aria-hidden="true" />
                       <span className="tabular-nums">
-                        {prop.date} ({prop.timeRange}) ·{' '}
-                        {isIt ? 'Chiusura adesioni:' : 'Deadline:'} {prop.deadline}
+                        {formatLocalDate(prop.date, state.language)} ({prop.timeRange}) ·{' '}
+                        {isIt ? 'Chiusura:' : 'Deadline:'}{' '}
+                        {formatLocalDate(prop.deadline, state.language)}
                       </span>
                     </p>
                     <p className="flex items-center gap-1.5">
@@ -414,7 +470,8 @@ export const EventsPage: React.FC = () => {
                           : 'Minimum threshold to confirm'}
                       </span>
                       <span className="text-[#101D35] tabular-nums">
-                        {validAdhered.length} / {prop.minParticipants}
+                        {cap.validAdheredCount} / {prop.minParticipants} (
+                        {isIt ? 'mancanti:' : 'needed:'} {cap.missingToMin})
                       </span>
                     </div>
                     <div className="w-full h-2 bg-[#DCE1D9] rounded-full overflow-hidden">
@@ -424,7 +481,7 @@ export const EventsPage: React.FC = () => {
                           width: `${Math.min(
                             100,
                             Math.round(
-                              (validAdhered.length / prop.minParticipants) * 100
+                              (cap.validAdheredCount / Math.max(1, prop.minParticipants)) * 100
                             )
                           )}%`,
                         }}
@@ -432,19 +489,17 @@ export const EventsPage: React.FC = () => {
                     </div>
                     <div className="flex flex-wrap items-center justify-between text-[11px] text-[#4A576D] tabular-nums">
                       <span>
-                        {isIt ? 'Posti con cane' : 'Dog spots'}:{' '}
-                        {Math.max(0, prop.maxDogSpots - dogTaken)} / {prop.maxDogSpots}{' '}
-                        {isIt ? 'liberi' : 'left'}
+                        {t.common.withDog}: {cap.dogRemaining} / {prop.maxDogSpots}{' '}
+                        {t.common.spotsLeft.toLowerCase()}
                       </span>
                       <span>
-                        {isIt ? 'Uditori' : 'Auditors'}:{' '}
-                        {Math.max(0, prop.maxAuditorSpots - audTaken)} /{' '}
-                        {prop.maxAuditorSpots} {isIt ? 'liberi' : 'left'}
+                        {isIt ? 'Uditori' : 'Auditors'}: {cap.auditorRemaining} /{' '}
+                        {prop.maxAuditorSpots} {t.common.spotsLeft.toLowerCase()}
                       </span>
                     </div>
-                    {reconfirmNeededCount > 0 && (
+                    {cap.reconfirmationNeededCount > 0 && (
                       <p className="text-[11px] font-semibold text-amber-800 tabular-nums">
-                        {reconfirmNeededCount}{' '}
+                        {cap.reconfirmationNeededCount}{' '}
                         {isIt
                           ? 'partecipanti in attesa di riconferma per modifica prezzo/sede.'
                           : 'participants awaiting re-confirmation after price/venue update.'}
