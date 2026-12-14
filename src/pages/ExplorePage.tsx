@@ -7,7 +7,7 @@ import {copy} from '../i18n/translations';
 import {ExploreTab} from '../types/kynexa';
 
 export const ExplorePage: React.FC = () => {
-  const {state, nav, navigate} = useKynexa();
+  const {state, nav, navigate, activeAccount} = useKynexa();
   const t = copy[state.language];
   const isIt = state.language === 'it';
 
@@ -99,7 +99,7 @@ export const ExplorePage: React.FC = () => {
   const convertEmptySearchToRequest = () => {
     navigate('requests', undefined, {
       discipline: discipline === 'Tutte' ? 'Mantrailing' : discipline,
-      city: city === 'Tutte' ? 'Parma' : city,
+      city: city === 'Tutte' ? activeAccount.city || '' : city,
       date: date || '2027-05-15',
       language: language === 'Tutte' ? (isIt ? 'IT' : 'EN') : language,
       query,

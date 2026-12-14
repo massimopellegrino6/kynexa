@@ -12,8 +12,8 @@ export const ProfessionalsPreview: React.FC = () => {
   const common = copy[state.language].common;
 
   return (
-    <section className="bg-[#FFFCF7] text-[#241A15] border-t border-[#E9DFD2] py-16 sm:py-22">
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-8 space-y-10">
+    <section className="bg-[#FFFCF7] text-[#241A15] border-t border-[#E9DFD2] py-12 sm:py-16 lg:py-18">
+      <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-[5%] space-y-8 sm:space-y-10">
         <SectionHeading
           eyebrow={t.eyebrow}
           title={t.title}
@@ -22,7 +22,7 @@ export const ProfessionalsPreview: React.FC = () => {
           onAction={() => navigate('explore', undefined, {tab: 'trainers'})}
         />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
           {state.trainers.slice(0, 4).map((tr) => {
             const hasVerified = tr.qualifications.some(
               (q) => q.status === 'verified'
@@ -39,22 +39,23 @@ export const ProfessionalsPreview: React.FC = () => {
                       src={tr.photoUrl}
                       alt={tr.name}
                       loading="lazy"
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                       className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
                     />
                   </div>
 
                   <div className="p-5 space-y-2.5">
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="text-[#68594F] inline-flex items-center gap-1 truncate">
+                      <span className="text-[#5A4C42] inline-flex items-center gap-1 truncate">
                         <MapPin
-                          className="w-3.5 h-3.5 text-[#C25E04] shrink-0"
+                          className="w-3.5 h-3.5 text-[#9E4702] shrink-0"
                           aria-hidden="true"
                         />
                         <span>
                           {!isIt && tr.city === 'Parigi' ? 'Paris' : tr.city}
                         </span>
                       </span>
-                      <span className="inline-flex items-center gap-1 font-semibold text-[#C25E04] shrink-0">
+                      <span className="inline-flex items-center gap-1 font-semibold text-[#9E4702] shrink-0">
                         <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>
                           {hasVerified ? common.verified : common.declared}
@@ -66,11 +67,11 @@ export const ProfessionalsPreview: React.FC = () => {
                       {tr.name}
                     </h3>
 
-                    <p className="text-xs font-semibold text-[#C25E04]">
+                    <p className="text-xs font-semibold text-[#9E4702]">
                       {tr.disciplines.join(' · ')}
                     </p>
 
-                    <p className="text-xs text-[#68594F] line-clamp-2 leading-relaxed">
+                    <p className="text-xs text-[#5A4C42] line-clamp-2 leading-relaxed">
                       {isIt ? tr.methodologyIt : tr.methodologyEn}
                     </p>
                   </div>
@@ -80,7 +81,7 @@ export const ProfessionalsPreview: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigate('trainer_detail', tr.id)}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-[#241A15] hover:text-[#C25E04] cursor-pointer py-1 min-h-[38px] transition-colors"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[#241A15] hover:text-[#9E4702] cursor-pointer py-1 min-h-[38px] transition-colors"
                   >
                     <span>{t.viewProfile}</span>
                     <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -97,7 +98,7 @@ export const ProfessionalsPreview: React.FC = () => {
                         requestMode: 'individual',
                       })
                     }
-                    className="text-xs font-semibold text-[#C25E04] hover:underline cursor-pointer py-1 min-h-[38px]"
+                    className="text-xs font-semibold text-[#9E4702] hover:underline cursor-pointer py-1 min-h-[38px]"
                   >
                     {t.requestCity}
                   </button>

@@ -1,0 +1,100 @@
+{
+  "/src/assets/images/academy_border_collie_1797237302257.jpg": {
+    "width": 1376,
+    "height": 768,
+    "webp800": "/src/assets/images/optimized/academy_border_collie_1797237302257_800w.webp",
+    "webpFull": "/src/assets/images/optimized/academy_border_collie_1797237302257_full.webp",
+    "fullWidth": 1376
+  },
+  "/src/assets/images/academy_malinois_trail_1797237299248.jpg": {
+    "width": 1376,
+    "height": 768,
+    "webp800": "/src/assets/images/optimized/academy_malinois_trail_1797237299248_800w.webp",
+    "webpFull": "/src/assets/images/optimized/academy_malinois_trail_1797237299248_full.webp",
+    "fullWidth": 1376
+  },
+  "/src/assets/images/academy_puppy_home_1797237297664.jpg": {
+    "width": 1376,
+    "height": 768,
+    "webp800": "/src/assets/images/optimized/academy_puppy_home_1797237297664_800w.webp",
+    "webpFull": "/src/assets/images/optimized/academy_puppy_home_1797237297664_full.webp",
+    "fullWidth": 1376
+  },
+  "/src/assets/images/breeders_lagotto_litter_1797237302561.jpg": {
+    "width": 1200,
+    "height": 896,
+    "webp800": "/src/assets/images/optimized/breeders_lagotto_litter_1797237302561_800w.webp",
+    "webpFull": "/src/assets/images/optimized/breeders_lagotto_litter_1797237302561_full.webp",
+    "fullWidth": 1200
+  },
+  "/src/assets/images/chicago_park_training_1797086314001.jpg": {
+    "width": 1200,
+    "height": 896,
+    "webp800": "/src/assets/images/optimized/chicago_park_training_1797086314001_800w.webp",
+    "webpFull": "/src/assets/images/optimized/chicago_park_training_1797086314001_full.webp",
+    "fullWidth": 1200
+  },
+  "/src/assets/images/dog_anakin_portrait_1797086311418.jpg": {
+    "width": 1024,
+    "height": 1024,
+    "webp800": "/src/assets/images/optimized/dog_anakin_portrait_1797086311418_800w.webp",
+    "webpFull": "/src/assets/images/optimized/dog_anakin_portrait_1797086311418_full.webp",
+    "fullWidth": 1024
+  },
+  "/src/assets/images/hero_mantrailing_field_1797086311943.jpg": {
+    "width": 1376,
+    "height": 768,
+    "webp800": "/src/assets/images/optimized/hero_mantrailing_field_1797086311943_800w.webp",
+    "webpFull": "/src/assets/images/optimized/hero_mantrailing_field_1797086311943_full.webp",
+    "fullWidth": 1376
+  },
+  "/src/assets/images/hero_sunset_bond_1797102311222.jpg": {
+    "width": 1376,
+    "height": 768,
+    "webp800": "/src/assets/images/optimized/hero_sunset_bond_1797102311222_800w.webp",
+    "webpFull": "/src/assets/images/optimized/hero_sunset_bond_1797102311222_full.webp",
+    "fullWidth": 1376
+  },
+  "/src/assets/images/lagotto_breeder_meadow_1797086312916.jpg": {
+    "width": 1200,
+    "height": 896,
+    "webp800": "/src/assets/images/optimized/lagotto_breeder_meadow_1797086312916_800w.webp",
+    "webpFull": "/src/assets/images/optimized/lagotto_breeder_meadow_1797086312916_full.webp",
+    "fullWidth": 1200
+  },
+  "/src/assets/images/lagotto_puppy_arms_1797102314334.jpg": {
+    "width": 1200,
+    "height": 896,
+    "webp800": "/src/assets/images/optimized/lagotto_puppy_arms_1797102314334_800w.webp",
+    "webpFull": "/src/assets/images/optimized/lagotto_puppy_arms_1797102314334_full.webp",
+    "fullWidth": 1200
+  },
+  "/src/assets/images/paris_urban_canine_1797086312376.jpg": {
+    "width": 1200,
+    "height": 896,
+    "webp800": "/src/assets/images/optimized/paris_urban_canine_1797086312376_800w.webp",
+    "webpFull": "/src/assets/images/optimized/paris_urban_canine_1797086312376_full.webp",
+    "fullWidth": 1200
+  },
+  "/src/assets/images/territory_sunset_ridge_1797237300579.jpg": {
+    "width": 1376,
+    "height": 768,
+    "webp800": "/src/assets/images/optimized/territory_sunset_ridge_1797237300579_800w.webp",
+    "webpFull": "/src/assets/images/optimized/territory_sunset_ridge_1797237300579_full.webp",
+    "fullWidth": 1376
+  },
+  "/src/assets/images/trail_run_mountain_1797102313436.jpg": {
+    "width": 896,
+    "height": 1200,
+    "webp800": "/src/assets/images/optimized/trail_run_mountain_1797102313436_800w.webp",
+    "webpFull": "/src/assets/images/optimized/trail_run_mountain_1797102313436_full.webp",
+    "fullWidth": 896
+  },
+  "/src/assets/images/trainer_field_workshop_1797086312493.jpg": {
+    "width": 1200,
+    "height": 896,
+    "webp800": "/src/assets/images/optimized/trainer_field_workshop_1797086312493_800w.webp",
+    "webpFull": "/src/assets/images/optimized/trainer_field_workshop_1797086312493_full.webp",
+    "fullWidth": 1200
+  }
+}

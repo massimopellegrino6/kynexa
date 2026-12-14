@@ -495,6 +495,8 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
         d.status === 'active' &&
         !isIsoDateExpired(d.expiresAt, today) &&
         d.discipline.toLowerCase() === input.discipline.toLowerCase() &&
+        (d.targetTrainerId || '') === (input.targetTrainerId || '') &&
+        d.language.toLowerCase() === input.language.toLowerCase() &&
         d.cities.some((c) =>
           input.cities.map((x) => x.toLowerCase()).includes(c.toLowerCase())
         ) &&
@@ -582,6 +584,8 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
         !isIsoDateExpired(d.expiresAt, today) &&
         d.isSimulated &&
         d.discipline.toLowerCase() === input.discipline.toLowerCase() &&
+        (!d.targetTrainerId || d.targetTrainerId === input.trainerId) &&
+        d.language.toLowerCase() === input.language.toLowerCase() &&
         d.cities.some((c) => c.toLowerCase() === input.city.toLowerCase()) &&
         d.dateWindowStart <= input.date &&
         input.date <= d.dateWindowEnd &&

@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useRef, useState} from 'react';
 import {AcademyPreviewModal} from '../components/AcademyPreviewModal';
 import {AcademyPreview} from '../components/home/AcademyPreview';
 import {HomeHero} from '../components/home/HomeHero';
@@ -13,11 +13,27 @@ import {AcademyCoursePreview} from '../data/homePreviewData';
 export const HomePage: React.FC = () => {
   const [selectedCourse, setSelectedCourse] =
     useState<AcademyCoursePreview | null>(null);
+  const lastCourseTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  const handleSelectCourse = (
+    course: AcademyCoursePreview,
+    triggerEl?: HTMLButtonElement | null
+  ) => {
+    lastCourseTriggerRef.current = triggerEl || null;
+    setSelectedCourse(course);
+  };
+
+  const handleCloseCourse = () => {
+    setSelectedCourse(null);
+    window.setTimeout(() => {
+      lastCourseTriggerRef.current?.focus();
+    }, 0);
+  };
 
   return (
     <div className="bg-[#FAF7F1] text-[#241A15] overflow-x-clip">
       <HomeHero />
-      <AcademyPreview onSelectCourse={setSelectedCourse} />
+      <AcademyPreview onSelectCourse={handleSelectCourse} />
       <LittersPreview />
       <LocalExperiences />
       <ProfessionalsPreview />
@@ -27,7 +43,7 @@ export const HomePage: React.FC = () => {
 
       <AcademyPreviewModal
         course={selectedCourse}
-        onClose={() => setSelectedCourse(null)}
+        onClose={handleCloseCourse}
       />
     </div>
   );

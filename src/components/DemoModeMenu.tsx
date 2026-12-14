@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {
   Check,
   RotateCcw,
@@ -36,9 +36,33 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
   } = useKynexa();
 
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const t = copy[state.language];
   const isIt = state.language === 'it';
   const rolesList: Role[] = ['owner', 'non_owner', 'trainer', 'breeder'];
+
+  useEffect(() => {
+    if (!open) return;
+    const prevFocus = document.activeElement as HTMLElement | null;
+    closeButtonRef.current?.focus();
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      if (triggerRef.current && document.contains(triggerRef.current)) {
+        triggerRef.current.focus();
+      } else if (prevFocus && document.contains(prevFocus)) {
+        prevFocus.focus();
+      }
+    };
+  }, [open]);
 
   const handleLoadBolognaScenario = () => {
     switchDemoAccount('acc_owner');
@@ -57,12 +81,13 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
     <>
       {triggerStyle === 'header_link' ? (
         <button
+          ref={triggerRef}
           type="button"
           onClick={() => setOpen(true)}
           className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[40px] ${
             darkSurface
               ? 'text-[#FFFCF7]/95 hover:text-[#FFB347] hover:bg-[#FFFCF7]/10'
-              : 'text-[#241A15] hover:text-[#C25E04] hover:bg-[#F3EBDD]'
+              : 'text-[#241A15] hover:text-[#9E4702] hover:bg-[#F3EBDD]'
           }`}
           aria-haspopup="dialog"
           aria-expanded={open}
@@ -72,6 +97,7 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
         </button>
       ) : (
         <button
+          ref={triggerRef}
           type="button"
           onClick={() => setOpen(true)}
           className={
@@ -86,14 +112,14 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
         >
           <span className="inline-flex items-center gap-1.5">
             <SlidersHorizontal
-              className={`w-3.5 h-3.5 ${darkSurface ? 'text-[#FFB347]' : 'text-[#C25E04]'}`}
+              className={`w-3.5 h-3.5 ${darkSurface ? 'text-[#FFB347]' : 'text-[#9E4702]'}`}
               aria-hidden="true"
             />
             <span>{t.demoMenu.button}</span>
           </span>
           <span
             className={`text-[11px] font-medium hidden xl:inline ${
-              darkSurface ? 'text-[#FFD49A]' : 'text-[#68594F]'
+              darkSurface ? 'text-[#FFD49A]' : 'text-[#5A4C42]'
             }`}
           >
             · {activeAccount.name.split(' ')[0]}
@@ -114,7 +140,7 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
           <div className="bg-[#FAF7F1] border border-[#E9DFD2] rounded-t-2xl sm:rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-7 shadow-2xl text-[#241A15]">
             <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#E9DFD2]">
               <div>
-                <p className="kynexa-eyebrow text-[#C25E04]">
+                <p className="kynexa-eyebrow text-[#9E4702]">
                   {t.demoMenu.badge}
                 </p>
                 <h2
@@ -123,12 +149,13 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
                 >
                   {activeAccount.name} · {t.demoMenu.roles[activeAccount.activeRole]}
                 </h2>
-                <p className="text-xs text-[#68594F] mt-1">{t.demoMenu.notice}</p>
+                <p className="text-xs text-[#5A4C42] mt-1">{t.demoMenu.notice}</p>
               </div>
               <button
+                ref={closeButtonRef}
                 type="button"
                 onClick={() => setOpen(false)}
-                className="p-2 text-[#68594F] hover:text-[#241A15] cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full hover:bg-[#F3EBDD]"
+                className="p-2 text-[#5A4C42] hover:text-[#241A15] cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full hover:bg-[#F3EBDD]"
                 aria-label={t.common.close}
               >
                 <X className="w-5 h-5" />

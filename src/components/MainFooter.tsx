@@ -47,9 +47,9 @@ export const MainFooter: React.FC = () => {
     'text-sm text-[#DDD1C2] hover:text-[#FFB347] transition-colors text-left cursor-pointer py-1';
 
   return (
-    <footer className="bg-[#211710] text-[#F5EDE2] border-t border-[#FFB347]/15 pb-24 md:pb-14 pt-14 sm:pt-16">
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-8 space-y-12">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
+    <footer className="bg-[#211710] text-[#F5EDE2] border-t border-[#FFB347]/15 pb-24 md:pb-12 pt-12 sm:pt-14">
+      <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-[5%] space-y-10">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 sm:gap-10">
           {/* Brand Column */}
           <div className="md:col-span-4 space-y-4">
             <button

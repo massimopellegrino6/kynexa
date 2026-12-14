@@ -1,3 +1,5 @@
+import {DemandClusterCardData} from '../components/CollectiveDemandCard';
+import {StageProposal} from '../types/kynexa';
 import {IMAGES} from './seedData';
 
 export interface AcademyCoursePreview {
@@ -105,3 +107,59 @@ export const ACADEMY_COURSES_PREVIEW: AcademyCoursePreview[] = [
     altEn: 'Attentive Border Collie looking up toward its handler in woodland light',
   },
 ];
+
+export const FEATURED_DEMAND_CLUSTERS: DemandClusterCardData[] = [
+  {
+    id: 'cluster_bologna_mantrailing',
+    discipline: 'Mantrailing',
+    titleIt: 'Mantrailing a Bologna — 15 maggio 2027',
+    titleEn: 'Mantrailing in Bologna — May 15, 2027',
+    city: 'Bologna',
+    targetDate: '2027-05-15',
+    periodLabelIt: '15 maggio 2027',
+    periodLabelEn: 'May 15, 2027',
+    language: 'IT',
+    imageUrl: IMAGES.heroMantrailing,
+    targetTrainerId: 'tr_salvatore',
+    targetTrainerName: 'Salvatore Pellegrino',
+    minThreshold: 8,
+    targetPriceEur: 120,
+  },
+  {
+    id: 'cluster_chicago_mantrailing',
+    discipline: 'Mantrailing',
+    titleIt: 'Mantrailing Lakefront — Chicago',
+    titleEn: 'Lakefront Mantrailing — Chicago',
+    city: 'Chicago',
+    targetDate: '2027-06-15',
+    periodLabelIt: 'Giugno 2027',
+    periodLabelEn: 'June 2027',
+    language: 'EN',
+    imageUrl: IMAGES.chicagoPark,
+    targetTrainerId: 'tr_hannah',
+    targetTrainerName: 'Hannah Mercer',
+    minThreshold: 6,
+    targetPriceEur: 140,
+  },
+];
+
+/**
+ * Returns featured demo clusters filtered out whenever a matching active
+ * StageProposal already exists in prototype state (avoids duplicates).
+ */
+export const getActiveFeaturedDemandClusters = (
+  proposals: StageProposal[]
+): DemandClusterCardData[] => {
+  return FEATURED_DEMAND_CLUSTERS.filter((cluster) => {
+    const matchingProposalExists = proposals.some(
+      (p) =>
+        p.city.toLowerCase() === cluster.city.toLowerCase() &&
+        p.discipline.toLowerCase() === cluster.discipline.toLowerCase() &&
+        (!cluster.targetTrainerId || p.trainerId === cluster.targetTrainerId) &&
+        p.status !== 'completed' &&
+        p.status !== 'cancelled' &&
+        p.status !== 'archived'
+    );
+    return !matchingProposalExists;
+  });
+};

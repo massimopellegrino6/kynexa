@@ -320,6 +320,7 @@ export const CollectiveDemandCard: React.FC<CollectiveDemandCardProps> = ({
               city: demandCluster.city,
               date: demandCluster.targetDate,
               language: demandCluster.language,
+              targetTrainerId: demandCluster.targetTrainerId,
             })
           }
           className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-xs font-semibold cursor-pointer min-h-[44px] transition-colors ${

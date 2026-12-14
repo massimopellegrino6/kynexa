@@ -45,6 +45,11 @@ export const copy: Record<
         requestLabel: string;
         requestDesc: string;
       };
+      mobileSections: {
+        primary: string;
+        secondary: string;
+        account: string;
+      };
     };
     demoMenu: {
       button: string;
@@ -223,6 +228,18 @@ export const copy: Record<
           body: string;
           ctaPrimary: string;
           ctaSecondary: string;
+          switchRoleTitle: string;
+          switchRoleBody: string;
+          switchRoleConfirm: string;
+          modalTitle: string;
+          modalDesc: string;
+          roleTrainerTitle: string;
+          roleTrainerDesc: string;
+          roleBreederTitle: string;
+          roleBreederDesc: string;
+          roleBreederCta: string;
+          onboardingNote: string;
+          exploreDemoCta: string;
         };
         footer: {
           colExplore: string;
@@ -359,6 +376,11 @@ export const copy: Record<
         formingDesc: 'Unisciti a chi sta raccogliendo adesioni nella tua città',
         requestLabel: 'Proponi una domanda',
         requestDesc: 'Se manca nella tua area, raccogli interesse locale',
+      },
+      mobileSections: {
+        primary: 'Esplora la piattaforma',
+        secondary: 'Community e approfondimenti',
+        account: 'Profilo e demo',
       },
     },
     demoMenu: {
@@ -585,6 +607,23 @@ export const copy: Record<
           body: 'Porta le tue competenze su Kynexa, leggi l’interesse aggregato della tua area e trasforma la domanda locale in stage confermati.',
           ctaPrimary: 'Entra come professionista',
           ctaSecondary: 'Richiedi uno stage',
+          switchRoleTitle: 'Passa alla tua area professionale',
+          switchRoleBody:
+            'Il tuo account dispone già del ruolo Addestratore. Vuoi attivarlo ora per aprire la dashboard professionale?',
+          switchRoleConfirm: 'Passa all’area professionale',
+          modalTitle: 'Porta la tua esperienza su Kynexa.',
+          modalDesc:
+            'Scopri come entrare nella community professionale e far conoscere le tue attività.',
+          roleTrainerTitle: 'Educatore o addestratore',
+          roleTrainerDesc:
+            'Leggi l’interesse aggregato della tua zona, proponi stage con soglia minima e ricevi incarichi individuali.',
+          roleBreederTitle: 'Allevatore',
+          roleBreederDesc:
+            'Presenta riproduttori, test sanitari documentati e cucciolate con colloqui conoscitivi trasparenti.',
+          roleBreederCta: 'Scopri gli allevamenti',
+          onboardingNote:
+            'In questo prototipo locale l’abilitazione di nuovi profili professionali verrà aperta nelle prossime fasi. Il tuo account attuale rimane invariato.',
+          exploreDemoCta: 'Esplora la demo professionale',
         },
         footer: {
           colExplore: 'Esplora',
@@ -729,6 +768,11 @@ export const copy: Record<
         formingDesc: 'Join local enthusiasts collecting confirmations near you',
         requestLabel: 'Open a new demand',
         requestDesc: 'Turn missing local activities into active group interest',
+      },
+      mobileSections: {
+        primary: 'Explore Kynexa',
+        secondary: 'Community & guides',
+        account: 'Account & demo mode',
       },
     },
     demoMenu: {
@@ -955,6 +999,23 @@ export const copy: Record<
           body: 'Bring your expertise to Kynexa, read aggregated local interest, and turn shared demand into confirmed workshops.',
           ctaPrimary: 'Join as a professional',
           ctaSecondary: 'Propose a workshop',
+          switchRoleTitle: 'Switch to your professional workspace',
+          switchRoleBody:
+            'Your account already includes the Trainer role. Would you like to switch to it now and open your professional dashboard?',
+          switchRoleConfirm: 'Switch to Trainer role',
+          modalTitle: 'Bring your expertise to Kynexa.',
+          modalDesc:
+            'Discover how to join the professional community and share your activities.',
+          roleTrainerTitle: 'Educator or trainer',
+          roleTrainerDesc:
+            'Read anonymized local demand, propose workshops with minimum enrollment, and receive 1-on-1 requests.',
+          roleBreederTitle: 'Breeder',
+          roleBreederDesc:
+            'Share health-tested parents, planned litters, and transparent introductory interviews.',
+          roleBreederCta: 'Browse breeders',
+          onboardingNote:
+            'In this local prototype, new professional onboarding will open in an upcoming phase. Your active account remains unchanged.',
+          exploreDemoCta: 'Explore the professional demo',
         },
         footer: {
           colExplore: 'Explore',

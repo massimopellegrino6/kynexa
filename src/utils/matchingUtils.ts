@@ -23,6 +23,7 @@ export interface DemandMatchCriteria {
   targetPriceEur?: number;
   language?: string;
   targetTrainerId?: string;
+  exactTrainerScope?: boolean;
   spotType?: SpotType;
 }
 
@@ -48,6 +49,7 @@ export const computeAggregatedStats = (
     targetPriceEur = 0,
     language = '',
     targetTrainerId = '',
+    exactTrainerScope = false,
     spotType,
   } = criteria;
 
@@ -66,10 +68,11 @@ export const computeAggregatedStats = (
       !language ||
       language === 'Tutte' ||
       d.language.toLowerCase() === language.toLowerCase();
-    const trainerOk =
-      !targetTrainerId ||
-      !d.targetTrainerId ||
-      d.targetTrainerId === targetTrainerId;
+    const trainerOk = exactTrainerScope
+      ? (d.targetTrainerId || '') === targetTrainerId
+      : !targetTrainerId ||
+        !d.targetTrainerId ||
+        d.targetTrainerId === targetTrainerId;
     const spotOk = !spotType || d.spotType === spotType;
     return discOk && cityOk && langOk && trainerOk && spotOk;
   });
@@ -110,6 +113,142 @@ export const computeAggregatedStats = (
     visibleToTrainer: dedupBase.length >= ANONYMIZATION_MIN_THRESHOLD,
     priceSegmentVisible: dedupPrice.length >= ANONYMIZATION_MIN_THRESHOLD,
   };
+};
+
+export interface AggregatedDemandCluster {
+  key: string;
+  discipline: string;
+  cities: string[];
+  primaryCity: string;
+  dateWindowStart: string;
+  dateWindowEnd: string;
+  representativeDate: string;
+  language: string;
+  targetTrainerId?: string;
+  targetTrainerName?: string;
+  interestedCount: number;
+  visibleToTrainer: boolean;
+}
+
+/**
+ * Aggregates active demands without ever merging different target trainers,
+ * open-trainer vs trainer-specific requests, different languages, disjoint cities,
+ * or non-overlapping date windows.
+ */
+export const buildDemandClusters = (
+  demands: StageDemand[],
+  trainers: TrainerProfile[],
+  referenceDate: string = getCurrentIsoDate()
+): AggregatedDemandCluster[] => {
+  const active = demands.filter((d) =>
+    isDemandActive(d.status, d.expiresAt, referenceDate)
+  );
+
+  interface InternalBucket {
+    key: string;
+    discipline: string;
+    citiesSet: Set<string>;
+    cityFrequency: Map<string, number>;
+    overlapStart: string;
+    overlapEnd: string;
+    language: string;
+    targetTrainerId?: string;
+    requesterIds: Set<string>;
+  }
+
+  const buckets: InternalBucket[] = [];
+
+  for (const d of active) {
+    const discNorm = d.discipline.trim().toLowerCase();
+    const langNorm = (d.language || 'IT').trim().toUpperCase();
+    const trainerKey = d.targetTrainerId || '__open__';
+    const dCitiesLower = new Set(d.cities.map((c) => c.trim().toLowerCase()));
+
+    // Find an existing compatible bucket:
+    // 1. Same discipline
+    // 2. Exact same trainerKey (keeps different trainers AND open requests strictly separate)
+    // 3. Same language constraint
+    // 4. At least one overlapping city
+    // 5. Overlapping date window
+    const match = buckets.find((b) => {
+      if (b.discipline.toLowerCase() !== discNorm) return false;
+      if ((b.targetTrainerId || '__open__') !== trainerKey) return false;
+      if (b.language !== langNorm) return false;
+      const cityOverlap = Array.from(b.citiesSet).some((c) =>
+        dCitiesLower.has(c.toLowerCase())
+      );
+      if (!cityOverlap) return false;
+      const dateOverlap =
+        d.dateWindowStart <= b.overlapEnd && b.overlapStart <= d.dateWindowEnd;
+      return dateOverlap;
+    });
+
+    if (match) {
+      d.cities.forEach((c) => {
+        const clean = c.trim();
+        if (!clean) return;
+        match.citiesSet.add(clean);
+        match.cityFrequency.set(
+          clean,
+          (match.cityFrequency.get(clean) || 0) + 1
+        );
+      });
+      if (d.dateWindowStart > match.overlapStart) {
+        match.overlapStart = d.dateWindowStart;
+      }
+      if (d.dateWindowEnd < match.overlapEnd) {
+        match.overlapEnd = d.dateWindowEnd;
+      }
+      match.requesterIds.add(d.requesterId);
+    } else {
+      const citiesSet = new Set<string>();
+      const cityFrequency = new Map<string, number>();
+      d.cities.forEach((c) => {
+        const clean = c.trim();
+        if (!clean) return;
+        citiesSet.add(clean);
+        cityFrequency.set(clean, 1);
+      });
+      buckets.push({
+        key: `${discNorm}__${trainerKey}__${langNorm}__${buckets.length}`,
+        discipline: d.discipline,
+        citiesSet,
+        cityFrequency,
+        overlapStart: d.dateWindowStart,
+        overlapEnd: d.dateWindowEnd,
+        language: langNorm,
+        targetTrainerId: d.targetTrainerId || undefined,
+        requesterIds: new Set([d.requesterId]),
+      });
+    }
+  }
+
+  return buckets.map((b) => {
+    const cities = Array.from(b.citiesSet);
+    const primaryCity =
+      Array.from(b.cityFrequency.entries()).sort((a, z) => z[1] - a[1])[0]?.[0] ||
+      cities[0] ||
+      '';
+    const trainer = b.targetTrainerId
+      ? trainers.find((tr) => tr.id === b.targetTrainerId)
+      : undefined;
+    const interestedCount = b.requesterIds.size;
+
+    return {
+      key: b.key,
+      discipline: b.discipline,
+      cities,
+      primaryCity,
+      dateWindowStart: b.overlapStart,
+      dateWindowEnd: b.overlapEnd,
+      representativeDate: b.overlapStart,
+      language: b.language,
+      targetTrainerId: b.targetTrainerId,
+      targetTrainerName: trainer?.name,
+      interestedCount,
+      visibleToTrainer: interestedCount >= ANONYMIZATION_MIN_THRESHOLD,
+    };
+  });
 };
 
 export const isPromoterAccount = (

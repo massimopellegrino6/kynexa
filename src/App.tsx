@@ -1,20 +1,50 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
-import React from 'react';
+import React, {Suspense, lazy} from 'react';
 import {Layout} from './components/Layout';
 import {KynexaProvider, useKynexa} from './context/KynexaContext';
-import {BreedersPage} from './pages/BreedersPage';
-import {DashboardPage} from './pages/DashboardPage';
-import {EventsPage} from './pages/EventsPage';
-import {ExplorePage} from './pages/ExplorePage';
 import {HomePage} from './pages/HomePage';
-import {MagazinePage} from './pages/MagazinePage';
-import {OrientationPage} from './pages/OrientationPage';
-import {ProfileDetailPage} from './pages/ProfileDetailPage';
-import {RequestsPage} from './pages/RequestsPage';
+
+const ExplorePage = lazy(() =>
+  import('./pages/ExplorePage').then((m) => ({default: m.ExplorePage}))
+);
+const RequestsPage = lazy(() =>
+  import('./pages/RequestsPage').then((m) => ({default: m.RequestsPage}))
+);
+const EventsPage = lazy(() =>
+  import('./pages/EventsPage').then((m) => ({default: m.EventsPage}))
+);
+const BreedersPage = lazy(() =>
+  import('./pages/BreedersPage').then((m) => ({default: m.BreedersPage}))
+);
+const OrientationPage = lazy(() =>
+  import('./pages/OrientationPage').then((m) => ({default: m.OrientationPage}))
+);
+const MagazinePage = lazy(() =>
+  import('./pages/MagazinePage').then((m) => ({default: m.MagazinePage}))
+);
+const DashboardPage = lazy(() =>
+  import('./pages/DashboardPage').then((m) => ({default: m.DashboardPage}))
+);
+const ProfileDetailPage = lazy(() =>
+  import('./pages/ProfileDetailPage').then((m) => ({
+    default: m.ProfileDetailPage,
+  }))
+);
+
+const PageFallback: React.FC = () => (
+  <div
+    className="min-h-[55vh] flex items-center justify-center bg-[#FAF7F1] px-4 py-16"
+    role="status"
+    aria-live="polite"
+  >
+    <div className="flex items-center gap-3 text-sm font-medium text-[#68594F]">
+      <span
+        className="w-2.5 h-2.5 rounded-full bg-[#E8750A] animate-pulse"
+        aria-hidden="true"
+      />
+      <span>Kynexa…</span>
+    </div>
+  </div>
+);
 
 const AppContent: React.FC = () => {
   const {nav} = useKynexa();
@@ -50,7 +80,11 @@ const AppContent: React.FC = () => {
     }
   };
 
-  return <Layout>{renderPage()}</Layout>;
+  return (
+    <Layout>
+      <Suspense fallback={<PageFallback />}>{renderPage()}</Suspense>
+    </Layout>
+  );
 };
 
 export default function App() {

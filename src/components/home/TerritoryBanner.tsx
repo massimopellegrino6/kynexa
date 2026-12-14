@@ -23,6 +23,7 @@ export const TerritoryBanner: React.FC = () => {
               : 'Misty rolling hills at sunset representing connected canine hubs'
           }
           loading="lazy"
+          sizes="100vw"
           className="w-full h-full object-cover object-center"
         />
         <div
@@ -40,11 +41,11 @@ export const TerritoryBanner: React.FC = () => {
         variant="territory"
         showNodes
         nodes={t.nodes}
-        className="absolute inset-x-0 bottom-4 sm:bottom-8 h-40 sm:h-52 z-[5] opacity-95"
+        className="absolute inset-x-0 bottom-4 sm:bottom-8 h-36 sm:h-48 z-[5] opacity-95"
       />
 
-      <div className="relative z-10 max-w-[1440px] mx-auto px-4 sm:px-8 py-16 sm:py-24 lg:py-28">
-        <div className="max-w-xl space-y-5 pb-16 sm:pb-20">
+      <div className="relative z-10 max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-[5%] py-14 sm:py-20 lg:py-22">
+        <div className="max-w-xl space-y-5 pb-14 sm:pb-18">
           <p className="kynexa-eyebrow text-[#FFB347]">{t.eyebrow}</p>
           <h2 className="kynexa-section-title text-[#FFFCF7]">{t.title}</h2>
           <p className="text-base sm:text-lg text-[#F0E6D8] leading-relaxed">

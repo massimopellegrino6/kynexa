@@ -1,4 +1,4 @@
-import React, {useEffect} from 'react';
+import React, {useEffect, useRef} from 'react';
 import {ArrowRight, Clock, Play, User, X} from 'lucide-react';
 import {useKynexa} from '../context/KynexaContext';
 import {AcademyCoursePreview} from '../data/homePreviewData';
@@ -18,9 +18,11 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
   const isIt = state.language === 'it';
   const t = copy[state.language].home.v2.academy;
   const common = copy[state.language].common;
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (!course) return;
+    closeBtnRef.current?.focus();
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -51,6 +53,7 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
           <ImageWithFallback
             src={course.imageUrl}
             alt={isIt ? course.altIt : course.altEn}
+            sizes="(max-width: 640px) 100vw, 576px"
             className="w-full h-full object-cover"
           />
           <div
@@ -58,9 +61,10 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
             aria-hidden="true"
           />
           <button
+            ref={closeBtnRef}
             type="button"
             onClick={onClose}
-            className="absolute top-3 right-3 w-10 h-10 rounded-full bg-[#211710]/75 text-[#FFFCF7] hover:bg-[#211710] flex items-center justify-center cursor-pointer"
+            className="absolute top-3 right-3 w-11 h-11 rounded-full bg-[#211710]/80 text-[#FFFCF7] hover:bg-[#211710] flex items-center justify-center cursor-pointer"
             aria-label={common.close}
           >
             <X className="w-5 h-5" />
@@ -84,32 +88,32 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
             >
               {title}
             </h2>
-            <p className="text-sm text-[#68594F] leading-relaxed">{summary}</p>
+            <p className="text-sm text-[#5C4E44] leading-relaxed">{summary}</p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-5 text-xs text-[#68594F] py-3 border-y border-[#E9DFD2]">
+          <div className="flex flex-wrap items-center gap-5 text-xs text-[#5C4E44] py-3 border-y border-[#E9DFD2]">
             <span className="inline-flex items-center gap-1.5">
-              <User className="w-4 h-4 text-[#C25E04]" aria-hidden="true" />
+              <User className="w-4 h-4 text-[#9E4702]" aria-hidden="true" />
               <span>
                 {t.instructorLabel}:{' '}
                 <strong className="text-[#241A15]">{course.instructorName}</strong>
               </span>
             </span>
             <span className="inline-flex items-center gap-1.5 tabular-nums">
-              <Clock className="w-4 h-4 text-[#C25E04]" aria-hidden="true" />
+              <Clock className="w-4 h-4 text-[#9E4702]" aria-hidden="true" />
               <span>{duration}</span>
             </span>
           </div>
 
           <div className="space-y-2">
-            <p className="text-xs font-bold uppercase tracking-wider text-[#C25E04]">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#9E4702]">
               {t.modulesLabel}
             </p>
             <ul className="space-y-1.5 text-sm text-[#241A15]">
               {modules.map((mod) => (
                 <li key={mod} className="flex items-start gap-2.5">
                   <span
-                    className="w-1.5 h-1.5 rounded-full bg-[#E8750A] mt-2 shrink-0"
+                    className="w-1.5 h-1.5 rounded-full bg-[#9E4702] mt-2 shrink-0"
                     aria-hidden="true"
                   />
                   <span>{mod}</span>
@@ -120,7 +124,7 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
 
           <div className="rounded-xl bg-[#F3EBDD] border border-[#E9DFD2] p-4 space-y-1">
             <p className="text-xs font-bold text-[#241A15]">{t.comingSoonTitle}</p>
-            <p className="text-xs text-[#68594F] leading-relaxed">
+            <p className="text-xs text-[#4A3D34] leading-relaxed">
               {t.comingSoonBody}
             </p>
           </div>
@@ -129,7 +133,7 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2.5 rounded-full border border-[#E9DFD2] hover:bg-[#F3EBDD] text-xs font-semibold text-[#241A15] cursor-pointer min-h-[42px]"
+              className="px-5 py-2.5 rounded-full border border-[#E9DFD2] hover:bg-[#F3EBDD] text-xs font-semibold text-[#241A15] cursor-pointer min-h-[44px]"
             >
               {common.close}
             </button>
@@ -139,7 +143,7 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
                 onClose();
                 navigate('explore', undefined, {tab: 'all'});
               }}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#211710] hover:bg-[#3A2B20] text-[#FFFCF7] text-xs font-semibold cursor-pointer min-h-[42px]"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#211710] hover:bg-[#3A2B20] text-[#FFFCF7] text-xs font-semibold cursor-pointer min-h-[44px]"
             >
               <span>{t.goToExplore}</span>
               <ArrowRight className="w-3.5 h-3.5 text-[#FFB347]" aria-hidden="true" />

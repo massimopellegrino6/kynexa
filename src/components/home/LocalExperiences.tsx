@@ -1,11 +1,14 @@
-import React, {useState} from 'react';
-import {ArrowRight, Calendar, MapPin, PlusCircle, Users} from 'lucide-react';
+import React, {useMemo, useState} from 'react';
+import {ArrowRight, Calendar, MapPin, PlusCircle, User, Users} from 'lucide-react';
 import {useKynexa} from '../../context/KynexaContext';
-import {IMAGES} from '../../data/seedData';
+import {getActiveFeaturedDemandClusters} from '../../data/homePreviewData';
 import {copy} from '../../i18n/translations';
 import {formatLocalDate} from '../../utils/dateUtils';
-import {ANONYMIZATION_MIN_THRESHOLD} from '../../utils/matchingUtils';
-import {CollectiveDemandCard, DemandClusterCardData} from '../CollectiveDemandCard';
+import {
+  ANONYMIZATION_MIN_THRESHOLD,
+  buildDemandClusters,
+} from '../../utils/matchingUtils';
+import {CollectiveDemandCard} from '../CollectiveDemandCard';
 import {SectionHeading} from '../SectionHeading';
 
 type ExperienceTab = 'forming' | 'confirmed' | 'demands';
@@ -13,7 +16,7 @@ type ExperienceTab = 'forming' | 'confirmed' | 'demands';
 const CITY_FILTERS = ['Tutte', 'Bologna', 'Modena', 'Parigi', 'Chicago'] as const;
 
 export const LocalExperiences: React.FC = () => {
-  const {state, navigate, getAggregatedStats} = useKynexa();
+  const {state, navigate} = useKynexa();
   const isIt = state.language === 'it';
   const t = copy[state.language].home.v2.experiences;
   const cardCopy = copy[state.language].collectiveCard;
@@ -39,85 +42,21 @@ export const LocalExperiences: React.FC = () => {
     (p) => p.status === 'confirmed' && matchesCity(p.city)
   );
 
-  const bolognaProposalExists = state.stageProposals.some(
-    (p) =>
-      p.city.toLowerCase() === 'bologna' &&
-      p.discipline.toLowerCase() === 'mantrailing' &&
-      p.status !== 'completed' &&
-      p.status !== 'cancelled' &&
-      p.status !== 'archived'
+  const featuredDemandClusters = useMemo(
+    () =>
+      getActiveFeaturedDemandClusters(state.stageProposals).filter((c) =>
+        matchesCity(c.city)
+      ),
+    [state.stageProposals, cityFilter]
   );
 
-  const featuredDemandClusters: DemandClusterCardData[] = [
-    ...(!bolognaProposalExists
-      ? [
-          {
-            id: 'cluster_bologna_mantrailing',
-            discipline: 'Mantrailing',
-            titleIt: 'Mantrailing a Bologna — 15 maggio 2027',
-            titleEn: 'Mantrailing in Bologna — May 15, 2027',
-            city: 'Bologna',
-            targetDate: '2027-05-15',
-            periodLabelIt: '15 maggio 2027',
-            periodLabelEn: 'May 15, 2027',
-            language: 'IT',
-            imageUrl: IMAGES.heroMantrailing,
-            targetTrainerId: 'tr_salvatore',
-            targetTrainerName: 'Salvatore Pellegrino',
-            minThreshold: 8,
-            targetPriceEur: 120,
-          },
-        ]
-      : []),
-    {
-      id: 'cluster_chicago_mantrailing',
-      discipline: 'Mantrailing',
-      titleIt: 'Mantrailing Lakefront — Chicago',
-      titleEn: 'Lakefront Mantrailing — Chicago',
-      city: 'Chicago',
-      targetDate: '2027-06-15',
-      periodLabelIt: 'Giugno 2027',
-      periodLabelEn: 'June 2027',
-      language: 'EN',
-      imageUrl: IMAGES.chicagoPark,
-      targetTrainerId: 'tr_hannah',
-      targetTrainerName: 'Hannah Mercer',
-      minThreshold: 6,
-      targetPriceEur: 140,
-    },
-  ].filter((c) => matchesCity(c.city));
-
-  // Aggregate active stageDemands anonymously by discipline + primary city + dateWindowStart
-  const activeDemands = state.stageDemands.filter((d) => d.status === 'active');
-  const aggregatedDemandGroups = Object.values(
-    activeDemands.reduce<
-      Record<
-        string,
-        {
-          key: string;
-          discipline: string;
-          city: string;
-          date: string;
-          language: string;
-          targetTrainerId?: string;
-        }
-      >
-    >((acc, d) => {
-      const primaryCity = d.cities[0] || 'Bologna';
-      const key = `${d.discipline.toLowerCase()}__${primaryCity.toLowerCase()}__${d.dateWindowStart}`;
-      if (!acc[key]) {
-        acc[key] = {
-          key,
-          discipline: d.discipline,
-          city: primaryCity,
-          date: d.dateWindowStart,
-          language: d.language,
-          targetTrainerId: d.targetTrainerId,
-        };
-      }
-      return acc;
-    }, {})
-  ).filter((g) => matchesCity(g.city));
+  const aggregatedDemandGroups = useMemo(
+    () =>
+      buildDemandClusters(state.stageDemands, state.trainers).filter((g) =>
+        matchesCity(g.cities)
+      ),
+    [state.stageDemands, state.trainers, cityFilter]
+  );
 
   const cityDisplayLabel = (city: string) => {
     if (city === 'Tutte') return t.allCities;
@@ -125,9 +64,17 @@ export const LocalExperiences: React.FC = () => {
     return city;
   };
 
+  const handleRequestNewActivity = () => {
+    if (cityFilter !== 'Tutte') {
+      navigate('requests', undefined, {city: cityFilter});
+      return;
+    }
+    navigate('requests');
+  };
+
   return (
-    <section className="bg-[#FAF7F1] text-[#241A15] py-16 sm:py-22">
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-8 space-y-8 sm:space-y-10">
+    <section className="bg-[#FAF7F1] text-[#241A15] py-12 sm:py-16 lg:py-18">
+      <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-[5%] space-y-7 sm:space-y-9">
         <SectionHeading
           eyebrow={t.eyebrow}
           title={t.title}
@@ -137,7 +84,7 @@ export const LocalExperiences: React.FC = () => {
         />
 
         {/* Interactive Tabs + City Filter Row */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-2 border-b border-[#E9DFD2]">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 pb-3 border-b border-[#E9DFD2]">
           <div className="flex flex-wrap items-center gap-2" role="tablist">
             {(
               [
@@ -157,7 +104,7 @@ export const LocalExperiences: React.FC = () => {
                   className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold cursor-pointer min-h-[40px] transition-colors whitespace-nowrap ${
                     active
                       ? 'bg-[#211710] text-[#FFFCF7]'
-                      : 'bg-[#FFFCF7] border border-[#E9DFD2] text-[#68594F] hover:text-[#241A15] hover:border-[#C25E04]/50'
+                      : 'bg-[#FFFCF7] border border-[#E9DFD2] text-[#5C4E44] hover:text-[#241A15] hover:border-[#B85804]/50'
                   }`}
                 >
                   {label}
@@ -177,10 +124,11 @@ export const LocalExperiences: React.FC = () => {
                   key={city}
                   type="button"
                   onClick={() => setCityFilter(city)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer min-h-[34px] transition-colors ${
+                  aria-pressed={active}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer min-h-[36px] transition-colors ${
                     active
                       ? 'bg-[#FFB347] text-[#211710]'
-                      : 'text-[#68594F] hover:text-[#241A15] hover:bg-[#F3EBDD]'
+                      : 'text-[#5C4E44] hover:text-[#241A15] hover:bg-[#F3EBDD]'
                   }`}
                 >
                   {cityDisplayLabel(city)}
@@ -193,12 +141,17 @@ export const LocalExperiences: React.FC = () => {
         {/* Dynamic Tab Content */}
         {activeTab === 'forming' && (
           <>
-            {formingProposals.length === 0 && featuredDemandClusters.length === 0 ? (
-              <p className="text-sm text-[#68594F] py-4">{t.emptyTab}</p>
+            {formingProposals.length === 0 &&
+            featuredDemandClusters.length === 0 ? (
+              <p className="text-sm text-[#68594F] py-3">{t.emptyTab}</p>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
                 {formingProposals.map((prop) => (
-                  <CollectiveDemandCard key={prop.id} proposal={prop} surface="light" />
+                  <CollectiveDemandCard
+                    key={prop.id}
+                    proposal={prop}
+                    surface="light"
+                  />
                 ))}
                 {featuredDemandClusters.map((cluster) => (
                   <CollectiveDemandCard
@@ -215,11 +168,15 @@ export const LocalExperiences: React.FC = () => {
         {activeTab === 'confirmed' && (
           <>
             {confirmedProposals.length === 0 ? (
-              <p className="text-sm text-[#68594F] py-4">{t.emptyTab}</p>
+              <p className="text-sm text-[#68594F] py-3">{t.emptyTab}</p>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
                 {confirmedProposals.map((ev) => (
-                  <CollectiveDemandCard key={ev.id} proposal={ev} surface="light" />
+                  <CollectiveDemandCard
+                    key={ev.id}
+                    proposal={ev}
+                    surface="light"
+                  />
                 ))}
               </div>
             )}
@@ -229,88 +186,112 @@ export const LocalExperiences: React.FC = () => {
         {activeTab === 'demands' && (
           <>
             {aggregatedDemandGroups.length === 0 ? (
-              <p className="text-sm text-[#68594F] py-4">{t.emptyTab}</p>
+              <p className="text-sm text-[#68594F] py-3">{t.emptyTab}</p>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {aggregatedDemandGroups.map((grp) => {
-                  const stats = getAggregatedStats(
-                    grp.discipline,
-                    grp.city,
-                    grp.date,
-                    0,
-                    grp.language,
-                    grp.targetTrainerId
-                  );
-                  return (
-                    <article
-                      key={grp.key}
-                      className="kynexa-card-light p-6 flex flex-col justify-between gap-5"
-                    >
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold uppercase tracking-wider text-[#C25E04]">
-                            {grp.discipline} · {grp.language}
-                          </span>
-                          <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#F3EBDD] text-[#241A15]">
-                            {cardCopy.states.collecting_interest}
-                          </span>
-                        </div>
-
-                        <h3 className="text-lg font-bold text-[#241A15]">
-                          {grp.discipline} · {cityDisplayLabel(grp.city)}
-                        </h3>
-
-                        <div className="space-y-1.5 text-xs text-[#68594F]">
-                          <p className="flex items-center gap-1.5">
-                            <MapPin className="w-3.5 h-3.5 text-[#C25E04]" aria-hidden="true" />
-                            <span>{cityDisplayLabel(grp.city)}</span>
-                          </p>
-                          <p className="flex items-center gap-1.5 tabular-nums">
-                            <Calendar className="w-3.5 h-3.5 text-[#C25E04]" aria-hidden="true" />
-                            <span>{formatLocalDate(grp.date, state.language)}</span>
-                          </p>
-                          <p className="flex items-center gap-1.5">
-                            <Users className="w-3.5 h-3.5 text-[#C25E04]" aria-hidden="true" />
-                            <span className="tabular-nums">
-                              {stats.totalInterested >= ANONYMIZATION_MIN_THRESHOLD
-                                ? `${stats.totalInterested} ${
-                                    isIt ? 'interessati aggregati' : 'aggregated interested'
-                                  }`
-                                : isIt
-                                ? `Raccolta attiva (< ${ANONYMIZATION_MIN_THRESHOLD} interessati)`
-                                : `Active collection (< ${ANONYMIZATION_MIN_THRESHOLD} interested)`}
-                            </span>
-                          </p>
-                        </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+                {aggregatedDemandGroups.map((grp) => (
+                  <article
+                    key={grp.key}
+                    className="kynexa-card-light p-5 sm:p-6 flex flex-col justify-between gap-4"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold uppercase tracking-wider text-[#9E4702]">
+                          {grp.discipline} · {grp.language}
+                        </span>
+                        <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#F3EBDD] text-[#241A15]">
+                          {cardCopy.states.collecting_interest}
+                        </span>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          navigate('requests', undefined, {
-                            discipline: grp.discipline,
-                            city: grp.city,
-                            date: grp.date,
-                            language: grp.language,
-                          })
-                        }
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#211710] hover:bg-[#3A2B20] text-[#FFFCF7] text-xs font-semibold cursor-pointer min-h-[42px] transition-colors"
-                      >
-                        <span>{cardCopy.joinDemand}</span>
-                        <ArrowRight className="w-3.5 h-3.5 text-[#FFB347]" aria-hidden="true" />
-                      </button>
-                    </article>
-                  );
-                })}
+                      <h3 className="text-lg font-bold text-[#241A15]">
+                        {grp.discipline} · {cityDisplayLabel(grp.primaryCity)}
+                      </h3>
+
+                      <div className="space-y-1.5 text-xs text-[#5C4E44]">
+                        <p className="flex items-center gap-1.5">
+                          <User
+                            className="w-3.5 h-3.5 text-[#9E4702] shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">
+                            {grp.targetTrainerName ||
+                              (isIt
+                                ? 'Aperto a docenti verificati'
+                                : 'Open to verified trainers')}
+                          </span>
+                        </p>
+                        <p className="flex items-center gap-1.5">
+                          <MapPin
+                            className="w-3.5 h-3.5 text-[#9E4702] shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">
+                            {grp.cities.map(cityDisplayLabel).join(', ')}
+                          </span>
+                        </p>
+                        <p className="flex items-center gap-1.5 tabular-nums">
+                          <Calendar
+                            className="w-3.5 h-3.5 text-[#9E4702] shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>
+                            {formatLocalDate(
+                              grp.representativeDate,
+                              state.language
+                            )}
+                          </span>
+                        </p>
+                        <p className="flex items-center gap-1.5">
+                          <Users
+                            className="w-3.5 h-3.5 text-[#9E4702] shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="tabular-nums">
+                            {grp.visibleToTrainer
+                              ? `${grp.interestedCount} ${
+                                  isIt
+                                    ? 'interessati aggregati'
+                                    : 'aggregated interested'
+                                }`
+                              : isIt
+                              ? `Raccolta attiva (< ${ANONYMIZATION_MIN_THRESHOLD} interessati)`
+                              : `Active collection (< ${ANONYMIZATION_MIN_THRESHOLD} interested)`}
+                          </span>
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigate('requests', undefined, {
+                          discipline: grp.discipline,
+                          city: grp.primaryCity,
+                          date: grp.representativeDate,
+                          language: grp.language,
+                          targetTrainerId: grp.targetTrainerId,
+                        })
+                      }
+                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#211710] hover:bg-[#3A2B20] text-[#FFFCF7] text-xs font-semibold cursor-pointer min-h-[44px] transition-colors"
+                    >
+                      <span>{cardCopy.joinDemand}</span>
+                      <ArrowRight
+                        className="w-3.5 h-3.5 text-[#FFB347]"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </article>
+                ))}
               </div>
             )}
           </>
         )}
 
         {/* Demand Creation Callout */}
-        <div className="rounded-2xl bg-[#F3EBDD] border border-[#E9DFD2] p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-5">
-          <div className="max-w-2xl space-y-1.5">
-            <h3 className="text-xl font-bold text-[#241A15]">
+        <div className="rounded-2xl bg-[#F3EBDD] border border-[#E9DFD2] p-5 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-5">
+          <div className="max-w-2xl space-y-1">
+            <h3 className="text-lg sm:text-xl font-bold text-[#241A15]">
               {t.demandMissingTitle}
             </h3>
             <p className="text-sm text-[#4A3D34] leading-relaxed">
@@ -319,12 +300,8 @@ export const LocalExperiences: React.FC = () => {
           </div>
           <button
             type="button"
-            onClick={() =>
-              navigate('requests', undefined, {
-                city: cityFilter === 'Tutte' ? 'Bologna' : cityFilter,
-              })
-            }
-            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#FFB347] hover:bg-[#FFA424] text-[#211710] text-sm font-bold cursor-pointer min-h-[46px] whitespace-nowrap shrink-0 transition-colors"
+            onClick={handleRequestNewActivity}
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#FFB347] hover:bg-[#FFC166] text-[#211710] text-sm font-bold cursor-pointer min-h-[46px] whitespace-nowrap shrink-0 transition-colors"
           >
             <PlusCircle className="w-4 h-4" aria-hidden="true" />
             <span>{t.demandMissingCta}</span>

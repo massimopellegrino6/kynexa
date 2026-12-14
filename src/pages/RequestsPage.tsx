@@ -49,8 +49,11 @@ export const RequestsPage: React.FC = () => {
   const [selectedCities, setSelectedCities] = useState<string[]>(
     nav.prefilledFilters?.city && nav.prefilledFilters.city !== 'Tutte'
       ? [nav.prefilledFilters.city]
-      : [activeAccount.city || 'Bologna']
+      : activeAccount.city
+      ? [activeAccount.city]
+      : []
   );
+  const [cityError, setCityError] = useState(false);
   const [language, setLanguage] = useState(
     nav.prefilledFilters?.language && nav.prefilledFilters.language !== 'Tutte'
       ? nav.prefilledFilters.language
@@ -85,7 +88,11 @@ export const RequestsPage: React.FC = () => {
       ? 'Valutazione su pista urbana e gestione delle distrazioni.'
       : 'Urban scent evaluation and distraction handling.'
   );
-  const [indCity, setIndCity] = useState(activeAccount.city || 'Bologna');
+  const [indCity, setIndCity] = useState(
+    nav.prefilledFilters?.city && nav.prefilledFilters.city !== 'Tutte'
+      ? nav.prefilledFilters.city
+      : activeAccount.city || ''
+  );
   const [indDistance, setIndDistance] = useState(25);
   const [indDateWindow, setIndDateWindow] = useState(
     isIt ? 'Maggio 2027' : 'May 2027'
@@ -100,8 +107,8 @@ export const RequestsPage: React.FC = () => {
       if (nav.prefilledFilters.requestMode) {
         setMode(nav.prefilledFilters.requestMode);
       }
+      setTargetTrainerId(nav.prefilledFilters.targetTrainerId || '');
       if (nav.prefilledFilters.targetTrainerId) {
-        setTargetTrainerId(nav.prefilledFilters.targetTrainerId);
         setIndTrainerId(nav.prefilledFilters.targetTrainerId);
       }
       if (
@@ -113,6 +120,10 @@ export const RequestsPage: React.FC = () => {
       if (nav.prefilledFilters.city && nav.prefilledFilters.city !== 'Tutte') {
         setSelectedCities([nav.prefilledFilters.city]);
         setIndCity(nav.prefilledFilters.city);
+        setCityError(false);
+      } else {
+        setSelectedCities(activeAccount.city ? [activeAccount.city] : []);
+        setIndCity(activeAccount.city || '');
       }
       if (nav.prefilledFilters.date) {
         setDateStart(nav.prefilledFilters.date);
@@ -125,7 +136,7 @@ export const RequestsPage: React.FC = () => {
         setLanguage(nav.prefilledFilters.language);
       }
     }
-  }, [nav.prefilledFilters]);
+  }, [nav.prefilledFilters, activeAccount.city]);
 
   useEffect(() => {
     if (accountDogs.length === 0) {
@@ -137,6 +148,7 @@ export const RequestsPage: React.FC = () => {
   }, [activeAccount.id, accountDogs.length]);
 
   const toggleCity = (city: string) => {
+    setCityError(false);
     setSelectedCities((prev) =>
       prev.includes(city)
         ? prev.length > 1
@@ -151,6 +163,7 @@ export const RequestsPage: React.FC = () => {
     setDiscipline('Mantrailing');
     setTargetTrainerId('tr_salvatore');
     setSelectedCities(['Bologna']);
+    setCityError(false);
     setLanguage('IT');
     setDateStart('2027-05-15');
     setDateEnd('2027-05-15');
@@ -159,7 +172,7 @@ export const RequestsPage: React.FC = () => {
     setPrivateBudget(120);
   };
 
-  const primaryCity = selectedCities[0] || 'Bologna';
+  const primaryCity = selectedCities[0] || '';
   const liveStats = getAggregatedStats(
     discipline,
     primaryCity,
@@ -171,6 +184,10 @@ export const RequestsPage: React.FC = () => {
 
   const handleGroupSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (selectedCities.length === 0) {
+      setCityError(true);
+      return;
+    }
     submitStageDemand({
       discipline,
       targetTrainerId: targetTrainerId || undefined,
@@ -355,6 +372,13 @@ export const RequestsPage: React.FC = () => {
                   );
                 })}
               </div>
+              {cityError && (
+                <p className="text-xs font-semibold text-red-700 mt-1.5" role="alert">
+                  {isIt
+                    ? 'Seleziona almeno una città prima di inviare la richiesta.'
+                    : 'Please select at least one city before submitting.'}
+                </p>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -528,7 +552,8 @@ export const RequestsPage: React.FC = () => {
                 {isIt ? 'Stima compatibilità in tempo reale' : 'Live compatibility preview'}
               </p>
               <h3 className="text-xl font-bold text-[#FCF7EF]">
-                {discipline} · {primaryCity}
+                {discipline} ·{' '}
+                {primaryCity || (isIt ? 'Seleziona città' : 'Select city')}
               </h3>
               <p className="text-xs text-[#EFE5D6]/80 leading-relaxed">
                 {isIt
