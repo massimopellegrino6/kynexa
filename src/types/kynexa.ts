@@ -6,6 +6,7 @@ export type PageRoute =
   | 'home'
   | 'explore'
   | 'academy'
+  | 'academy_course_detail'
   | 'requests'
   | 'events'
   | 'breeders'

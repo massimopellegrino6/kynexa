@@ -36,6 +36,7 @@ import {
   countActiveAcademyFilters,
   countInstructorPublishedCourses,
   DEFAULT_ACADEMY_FILTERS,
+  detectAcademyPriceConflict,
   filterAndSortCourses,
   getApprovedInstructors,
   getCategoryById,
@@ -56,26 +57,23 @@ const FIELD_DISCIPLINE_SHORTCUTS = [
 ];
 
 export const AcademyPage: React.FC = () => {
-  const {state, nav, navigate} = useKynexa();
+  const {
+    state,
+    academyViewState,
+    setAcademyViewState,
+    pendingAcademyScrollRestore,
+    clearPendingAcademyScrollRestore,
+    navigate,
+    openCourseDetail,
+  } = useKynexa();
   const lang = state.language;
   const isIt = lang === 'it';
   const ac = academyCopy[lang];
 
-  const [filters, setFilters] = useState<AcademyCatalogFilters>(() => ({
-    ...DEFAULT_ACADEMY_FILTERS,
-    query: nav.prefilledFilters?.academyQuery || '',
-    categories: nav.prefilledFilters?.academyCategory
-      ? [nav.prefilledFilters.academyCategory as AcademyCategoryId]
-      : [],
-    instructorIds: nav.prefilledFilters?.academyInstructorId
-      ? [nav.prefilledFilters.academyInstructorId]
-      : [],
-  }));
-  const [forceCatalogMode, setForceCatalogMode] = useState<boolean>(false);
-  const [visibleCount, setVisibleCount] = useState<number>(CATALOG_PAGE_SIZE);
+  const {filters, forceCatalogMode, visibleCount} = academyViewState;
+
   const [filterPanelOpen, setFilterPanelOpen] = useState<boolean>(false);
   const [teachModalOpen, setTeachModalOpen] = useState<boolean>(false);
-  const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
   const [selectedOriginal, setSelectedOriginal] =
     useState<AcademyOriginal | null>(null);
 
@@ -85,27 +83,56 @@ export const AcademyPage: React.FC = () => {
   const teachButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    const pre = nav.prefilledFilters;
-    if (
-      pre?.academyCategory ||
-      pre?.academyInstructorId ||
-      pre?.academyQuery
-    ) {
-      setFilters({
-        ...DEFAULT_ACADEMY_FILTERS,
-        query: pre.academyQuery || '',
-        categories: pre.academyCategory
-          ? [pre.academyCategory as AcademyCategoryId]
-          : [],
-        instructorIds: pre.academyInstructorId ? [pre.academyInstructorId] : [],
+    if (pendingAcademyScrollRestore === null) return;
+    const targetY = pendingAcademyScrollRestore;
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        window.scrollTo({top: targetY, behavior: 'auto'});
+        clearPendingAcademyScrollRestore();
       });
-      setVisibleCount(CATALOG_PAGE_SIZE);
-    }
-  }, [nav.prefilledFilters]);
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
+  }, [pendingAcademyScrollRestore, clearPendingAcademyScrollRestore]);
+
+  const setFilters = (
+    updater:
+      | AcademyCatalogFilters
+      | ((prev: AcademyCatalogFilters) => AcademyCatalogFilters)
+  ) => {
+    setAcademyViewState((prev) => ({
+      ...prev,
+      filters:
+        typeof updater === 'function' ? updater(prev.filters) : updater,
+    }));
+  };
+
+  const setForceCatalogMode = (value: boolean) => {
+    setAcademyViewState((prev) => ({...prev, forceCatalogMode: value}));
+  };
+
+  const setVisibleCount = (
+    updater: number | ((prev: number) => number)
+  ) => {
+    setAcademyViewState((prev) => ({
+      ...prev,
+      visibleCount:
+        typeof updater === 'function' ? updater(prev.visibleCount) : updater,
+    }));
+  };
 
   const hasActiveSearchOrFilters = isAcademyCatalogModeActive(filters);
   const isCatalogMode = forceCatalogMode || hasActiveSearchOrFilters;
   const activeFilterCount = countActiveAcademyFilters(filters);
+  const hasPriceConflict = detectAcademyPriceConflict(filters);
+  const isAllCoursesBarActive =
+    isCatalogMode &&
+    filters.categories.length === 0 &&
+    activeFilterCount === 0 &&
+    !filters.query.trim();
 
   const discoveryData = useMemo(() => getDiscoverySectionsData(), []);
   const originals = useMemo(() => getPublishedOriginals(ACADEMY_ORIGINALS), []);
@@ -137,52 +164,65 @@ export const AcademyPage: React.FC = () => {
   };
 
   const applyFilters = (next: AcademyCatalogFilters, openCatalog = true) => {
-    setFilters(next);
-    setVisibleCount(CATALOG_PAGE_SIZE);
-    if (openCatalog) {
-      setForceCatalogMode(true);
-    }
+    setAcademyViewState((prev) => ({
+      ...prev,
+      filters: next,
+      visibleCount: CATALOG_PAGE_SIZE,
+      forceCatalogMode: openCatalog ? true : prev.forceCatalogMode,
+    }));
   };
 
   const clearAllFilters = (returnToDiscovery = false) => {
-    setFilters({...DEFAULT_ACADEMY_FILTERS});
-    setVisibleCount(CATALOG_PAGE_SIZE);
-    if (returnToDiscovery) {
-      setForceCatalogMode(false);
-    }
+    setAcademyViewState((prev) => ({
+      ...prev,
+      filters: {...DEFAULT_ACADEMY_FILTERS},
+      visibleCount: CATALOG_PAGE_SIZE,
+      forceCatalogMode: returnToDiscovery ? false : prev.forceCatalogMode,
+    }));
   };
 
-  const handleCategoryBarClick = (categoryId: AcademyCategoryId | 'all') => {
-    setVisibleCount(CATALOG_PAGE_SIZE);
-    if (categoryId === 'all') {
-      setFilters((prev) => ({...prev, categories: []}));
-      if (!hasActiveSearchOrFilters && !forceCatalogMode) {
-        setForceCatalogMode(false);
-      }
-      return;
-    }
+  const openDiscoverMode = () => {
+    setAcademyViewState({
+      filters: {...DEFAULT_ACADEMY_FILTERS},
+      forceCatalogMode: false,
+      visibleCount: CATALOG_PAGE_SIZE,
+      scrollY: 0,
+    });
+  };
+
+  const openFullCatalogMode = () => {
+    setAcademyViewState({
+      filters: {...DEFAULT_ACADEMY_FILTERS},
+      forceCatalogMode: true,
+      visibleCount: CATALOG_PAGE_SIZE,
+      scrollY: 0,
+    });
+    scrollToCatalog();
+  };
+
+  const handleCategoryPillClick = (categoryId: AcademyCategoryId) => {
     const alreadySingleSelected =
       filters.categories.length === 1 && filters.categories[0] === categoryId;
     if (alreadySingleSelected) {
-      setFilters((prev) => ({...prev, categories: []}));
+      setAcademyViewState((prev) => ({
+        ...prev,
+        filters: {...prev.filters, categories: []},
+        visibleCount: CATALOG_PAGE_SIZE,
+        forceCatalogMode: true,
+      }));
     } else {
-      setFilters((prev) => ({...prev, categories: [categoryId]}));
-      setForceCatalogMode(true);
+      setAcademyViewState((prev) => ({
+        ...prev,
+        filters: {...prev.filters, categories: [categoryId]},
+        visibleCount: CATALOG_PAGE_SIZE,
+        forceCatalogMode: true,
+      }));
       scrollToCatalog();
     }
   };
 
-  const handleOpenCourseModal = (
-    course: Course,
-    triggerEl?: HTMLElement | null
-  ) => {
-    lastModalTriggerRef.current =
-      triggerEl ||
-      (document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null);
-    setSelectedOriginal(null);
-    setSelectedCourse(course);
+  const handleOpenCourseDetail = (course: Course) => {
+    openCourseDetail(course.slug, 'academy');
   };
 
   const handleOpenOriginalModal = (
@@ -194,13 +234,11 @@ export const AcademyPage: React.FC = () => {
       (document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null);
-    setSelectedCourse(null);
     setSelectedOriginal(original);
   };
 
   const handleClosePreviewModal = () => {
     const opener = lastModalTriggerRef.current;
-    setSelectedCourse(null);
     setSelectedOriginal(null);
     window.requestAnimationFrame(() => {
       if (opener && opener.isConnected) {
@@ -341,24 +379,116 @@ export const AcademyPage: React.FC = () => {
     ? ac.catalog.resultsHeadingFiltered
     : ac.catalog.resultsHeadingAll;
 
+  const renderSearchForm = () => (
+    <form
+      onSubmit={handleHeroSearchSubmit}
+      role="search"
+      aria-label={ac.hero.eyebrow}
+      className="pt-1.5 max-w-[560px]"
+    >
+      <div className="flex items-center h-[54px] sm:h-[58px] rounded-full bg-[#FFFCF7] border border-[#E9DFD2] shadow-lg pl-4 sm:pl-5 pr-1.5 gap-2 focus-within:ring-2 focus-within:ring-[#FFB347]">
+        <Search
+          className="w-4 h-4 text-[#68594F] shrink-0"
+          aria-hidden="true"
+        />
+        <input
+          type="search"
+          value={filters.query}
+          onChange={(e) => {
+            const val = e.target.value;
+            setAcademyViewState((prev) => ({
+              ...prev,
+              filters: {...prev.filters, query: val},
+              visibleCount: CATALOG_PAGE_SIZE,
+            }));
+          }}
+          placeholder={ac.hero.searchPlaceholder}
+          aria-label={ac.hero.searchPlaceholder}
+          className="flex-1 min-w-0 bg-transparent text-[#241A15] placeholder:text-[#68594F] text-[15px] focus:outline-none"
+        />
+        {filters.query.length > 0 && (
+          <button
+            type="button"
+            onClick={() =>
+              setAcademyViewState((prev) => ({
+                ...prev,
+                filters: {...prev.filters, query: ''},
+                visibleCount: CATALOG_PAGE_SIZE,
+              }))
+            }
+            className="w-9 h-9 rounded-full hover:bg-[#F3EBDD] text-[#5C4E44] hover:text-[#241A15] flex items-center justify-center shrink-0 cursor-pointer"
+            aria-label={ac.hero.clearSearchLabel}
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+        <button
+          type="submit"
+          aria-label={ac.hero.searchButtonLabel}
+          className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#FFB347] hover:bg-[#FFC266] text-[#211710] flex items-center justify-center shrink-0 cursor-pointer transition-colors shadow-xs"
+        >
+          <Search className="w-4 h-4 stroke-[2.5]" />
+        </button>
+      </div>
+    </form>
+  );
+
   return (
     <div className="bg-[#FAF7F1] text-[#241A15] overflow-x-clip">
       {/* 1. HERO ACADEMY */}
       <section className="relative bg-[#211710] text-[#FFFCF7] overflow-hidden">
-        <div className="relative min-h-[380px] sm:min-h-[420px] lg:min-h-[450px] flex items-center">
+        {/* Mobile Hero: Top framed image band so dog + handler stay clear above white typography & search */}
+        <div className="md:hidden">
+          <div className="relative h-[225px] w-full overflow-hidden">
+            <ImageWithFallback
+              src={ACADEMY_IMAGES.academyHeroMalinois}
+              alt={ac.hero.heroAlt}
+              loading="eager"
+              fetchPriority="high"
+              sizes="100vw"
+              className="w-full h-full object-cover object-[72%_28%]"
+            />
+            <div
+              className="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-[#160E09]/65 to-transparent"
+              aria-hidden="true"
+            />
+            <div
+              className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#211710] via-[#211710]/70 to-transparent"
+              aria-hidden="true"
+            />
+          </div>
+          <div className="relative z-10 -mt-5 px-5 pb-7 space-y-3 bg-[#211710]">
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#FFB347]">
+              {ac.hero.eyebrow}
+            </p>
+            <h1
+              className="font-extrabold text-[32px] leading-[1.06] tracking-[-0.025em] text-[#FFFCF7]"
+              style={{fontFamily: 'var(--font-display)'}}
+            >
+              {ac.hero.title}
+            </h1>
+            <p className="text-[14.5px] text-[#F5EDE2] leading-[1.45]">
+              {ac.hero.subtitle}
+            </p>
+            {renderSearchForm()}
+          </div>
+        </div>
+
+        {/* Desktop Hero: Directional scrim keeping left copy solid & both dog + handler sharp on right */}
+        <div className="hidden md:flex relative min-h-[410px] lg:min-h-[435px] items-center">
           <ImageWithFallback
             src={ACADEMY_IMAGES.academyHeroMalinois}
             alt={ac.hero.heroAlt}
             loading="eager"
             fetchPriority="high"
             sizes="100vw"
-            className="absolute inset-0 w-full h-full object-cover object-[72%_35%]"
+            className="absolute inset-0 w-full h-full object-cover object-[80%_30%]"
           />
           <div
             className="absolute inset-0"
             style={{
               background:
-                'linear-gradient(90deg, rgba(22,14,9,0.84) 0%, rgba(22,14,9,0.58) 54%, rgba(22,14,9,0.22) 100%)',
+                'linear-gradient(90deg, rgba(22,14,9,0.92) 0%, rgba(22,14,9,0.74) 40%, rgba(22,14,9,0.24) 68%, rgba(22,14,9,0.06) 100%)',
             }}
             aria-hidden="true"
           />
@@ -367,14 +497,14 @@ export const AcademyPage: React.FC = () => {
             aria-hidden="true"
           />
 
-          <div className="relative z-10 max-w-[1440px] w-full mx-auto px-5 sm:px-8 lg:px-[5%] pt-24 pb-10 sm:pt-28 sm:pb-12">
-            <div className="max-w-[650px] space-y-4">
-              <p className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.18em] text-[#FFB347]">
+          <div className="relative z-10 max-w-[1440px] w-full mx-auto px-8 lg:px-[5%] pt-24 pb-11">
+            <div className="max-w-[540px] space-y-4">
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#FFB347]">
                 {ac.hero.eyebrow}
               </p>
 
               <h1
-                className="font-extrabold text-[34px] sm:text-[44px] lg:text-[52px] leading-[1.06] tracking-[-0.025em] text-[#FFFCF7]"
+                className="font-extrabold text-[42px] lg:text-[50px] leading-[1.06] tracking-[-0.025em] text-[#FFFCF7]"
                 style={{
                   fontFamily: 'var(--font-display)',
                   textShadow: '0 2px 18px rgba(22, 14, 9, 0.35)',
@@ -383,123 +513,101 @@ export const AcademyPage: React.FC = () => {
                 {ac.hero.title}
               </h1>
 
-              <p className="text-[15px] sm:text-[17px] text-[#F5EDE2] leading-[1.45] max-w-[52ch]">
+              <p className="text-[16px] lg:text-[17px] text-[#F5EDE2] leading-[1.45] max-w-[48ch]">
                 {ac.hero.subtitle}
               </p>
 
-              {/* Single Integrated Pill Search Bar */}
-              <form
-                onSubmit={handleHeroSearchSubmit}
-                role="search"
-                aria-label={ac.hero.eyebrow}
-                className="pt-2 max-w-[580px]"
-              >
-                <div className="flex items-center h-[58px] rounded-full bg-[#FFFCF7] border border-[#E9DFD2] shadow-lg pl-5 pr-1.5 gap-2 focus-within:ring-2 focus-within:ring-[#FFB347]">
-                  <Search
-                    className="w-4 h-4 text-[#68594F] shrink-0"
-                    aria-hidden="true"
-                  />
-                  <input
-                    type="search"
-                    value={filters.query}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setFilters((prev) => ({...prev, query: val}));
-                      setVisibleCount(CATALOG_PAGE_SIZE);
-                    }}
-                    placeholder={ac.hero.searchPlaceholder}
-                    aria-label={ac.hero.searchPlaceholder}
-                    className="flex-1 min-w-0 bg-transparent text-[#241A15] placeholder:text-[#68594F] text-[15px] focus:outline-none"
-                  />
-                  {filters.query.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFilters((prev) => ({...prev, query: ''}));
-                        setVisibleCount(CATALOG_PAGE_SIZE);
-                      }}
-                      className="w-9 h-9 rounded-full hover:bg-[#F3EBDD] text-[#5C4E44] hover:text-[#241A15] flex items-center justify-center shrink-0 cursor-pointer"
-                      aria-label={ac.hero.clearSearchLabel}
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  )}
-                  <button
-                    type="submit"
-                    aria-label={ac.hero.searchButtonLabel}
-                    className="w-11 h-11 rounded-full bg-[#FFB347] hover:bg-[#FFC266] text-[#211710] flex items-center justify-center shrink-0 cursor-pointer transition-colors shadow-xs"
-                  >
-                    <Search className="w-4 h-4 stroke-[2.5]" />
-                  </button>
-                </div>
-              </form>
+              {renderSearchForm()}
             </div>
           </div>
         </div>
       </section>
 
-      {/* 2. STICKY HORIZONTAL CATEGORY & FILTER BAR */}
+      {/* 2. STICKY HORIZONTAL NAVIGATION & CATEGORY BAR */}
       <div
         ref={catalogAnchorRef}
         className="sticky top-16 md:top-[74px] z-30 bg-[#FAF7F1]/96 backdrop-blur-md border-b border-[#E9DFD2] scroll-mt-16 md:scroll-mt-[74px]"
       >
-        <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-[5%] py-3 flex items-center justify-between gap-3">
-          <div
-            role="region"
-            aria-label={ac.categoriesBar.ariaLabel}
-            className="kynexa-hscroll flex items-center gap-2 overflow-x-auto py-0.5 flex-1 min-w-0"
-          >
-            <button
-              type="button"
-              onClick={() => handleCategoryBarClick('all')}
-              aria-pressed={filters.categories.length === 0}
-              className={`px-4 py-2 rounded-full text-xs sm:text-[13px] whitespace-nowrap shrink-0 min-h-[40px] transition-colors cursor-pointer ${
-                filters.categories.length === 0
-                  ? 'bg-[#FFB347] text-[#211710] font-bold shadow-xs'
-                  : 'bg-[#FFFCF7] border border-[#E9DFD2] text-[#241A15] font-medium hover:border-[#9E4702]'
-              }`}
+        <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-[5%] py-3 flex items-center gap-3">
+          <div className="relative flex-1 min-w-0">
+            <div
+              role="region"
+              aria-label={ac.categoriesBar.ariaLabel}
+              className="kynexa-hscroll flex items-center gap-2 overflow-x-auto py-0.5 pr-6"
             >
-              {ac.categoriesBar.allCourses}
-            </button>
+              {/* Scopri (Editorial Discovery Mode) */}
+              <button
+                type="button"
+                onClick={openDiscoverMode}
+                aria-pressed={!isCatalogMode}
+                className={`px-4 py-2 rounded-full text-xs sm:text-[13px] whitespace-nowrap shrink-0 min-h-[40px] transition-colors cursor-pointer ${
+                  !isCatalogMode
+                    ? 'bg-[#FFB347] text-[#211710] font-bold shadow-xs'
+                    : 'bg-[#FFFCF7] border border-[#E9DFD2] text-[#241A15] font-medium hover:border-[#9E4702]'
+                }`}
+              >
+                {ac.categoriesBar.discoverTab}
+              </button>
 
-            {ACADEMY_CATEGORIES.map((cat) => {
-              const active = filters.categories.includes(cat.id);
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => handleCategoryBarClick(cat.id)}
-                  aria-pressed={active}
-                  className={`px-4 py-2 rounded-full text-xs sm:text-[13px] whitespace-nowrap shrink-0 min-h-[40px] transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-[#FFB347] text-[#211710] font-bold shadow-xs'
-                      : 'bg-[#FFFCF7] border border-[#E9DFD2] text-[#241A15] font-medium hover:border-[#9E4702]'
-                  }`}
-                >
-                  {isIt ? cat.nameIt : cat.nameEn}
-                </button>
-              );
-            })}
+              {/* Tutti i corsi (Full Catalog Mode) */}
+              <button
+                type="button"
+                onClick={openFullCatalogMode}
+                aria-pressed={isAllCoursesBarActive}
+                className={`px-4 py-2 rounded-full text-xs sm:text-[13px] whitespace-nowrap shrink-0 min-h-[40px] transition-colors cursor-pointer ${
+                  isAllCoursesBarActive
+                    ? 'bg-[#211710] text-[#FFFCF7] font-bold shadow-xs'
+                    : 'bg-[#FFFCF7] border border-[#E9DFD2] text-[#241A15] font-medium hover:border-[#9E4702]'
+                }`}
+              >
+                {ac.categoriesBar.allCourses}
+              </button>
+
+              {ACADEMY_CATEGORIES.map((cat) => {
+                const active = filters.categories.includes(cat.id);
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => handleCategoryPillClick(cat.id)}
+                    aria-pressed={active}
+                    className={`px-4 py-2 rounded-full text-xs sm:text-[13px] whitespace-nowrap shrink-0 min-h-[40px] transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#FFB347] text-[#211710] font-bold shadow-xs'
+                        : 'bg-[#FFFCF7] border border-[#E9DFD2] text-[#241A15] font-medium hover:border-[#9E4702]'
+                    }`}
+                  >
+                    {ac.categoriesBar.shortCategoryLabels[cat.id]}
+                  </button>
+                );
+              })}
+            </div>
+            <div
+              className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-[#FAF7F1] to-transparent"
+              aria-hidden="true"
+            />
           </div>
 
-          <button
-            ref={filterButtonRef}
-            type="button"
-            onClick={() => setFilterPanelOpen(true)}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-xs sm:text-[13px] font-semibold whitespace-nowrap shrink-0 min-h-[40px] cursor-pointer transition-colors ${
-              activeFilterCount > 0
-                ? 'bg-[#211710] border-[#211710] text-[#FFFCF7]'
-                : 'bg-[#FFFCF7] border-[#E9DFD2] text-[#241A15] hover:border-[#9E4702]'
-            }`}
-          >
-            <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
-            <span>{ac.categoriesBar.filtersButton}</span>
-            {activeFilterCount > 0 && (
-              <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-[#FFB347] text-[#211710] text-[11px] font-extrabold tabular-nums">
-                {activeFilterCount}
-              </span>
-            )}
-          </button>
+          <div className="pl-2.5 border-l border-[#E9DFD2] shrink-0">
+            <button
+              ref={filterButtonRef}
+              type="button"
+              onClick={() => setFilterPanelOpen(true)}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-xs sm:text-[13px] font-semibold whitespace-nowrap shrink-0 min-h-[40px] cursor-pointer transition-colors ${
+                activeFilterCount > 0
+                  ? 'bg-[#211710] border-[#211710] text-[#FFFCF7]'
+                  : 'bg-[#FFFCF7] border-[#E9DFD2] text-[#241A15] hover:border-[#9E4702]'
+              }`}
+            >
+              <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
+              <span>{ac.categoriesBar.filtersButton}</span>
+              {activeFilterCount > 0 && (
+                <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-[#FFB347] text-[#211710] text-[11px] font-extrabold tabular-nums">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -510,7 +618,7 @@ export const AcademyPage: React.FC = () => {
             <div className="space-y-1.5">
               <button
                 type="button"
-                onClick={() => clearAllFilters(true)}
+                onClick={openDiscoverMode}
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#9E4702] hover:underline cursor-pointer mb-1"
               >
                 <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
@@ -582,7 +690,7 @@ export const AcademyPage: React.FC = () => {
             </div>
           )}
 
-          {/* Results Grid or Empty State */}
+          {/* Results Grid or Empty / Price Conflict State */}
           {filteredCourses.length === 0 ? (
             <div className="rounded-3xl bg-[#FFFCF7] border border-[#E9DFD2] p-8 sm:p-12 text-center max-w-2xl mx-auto space-y-5 my-6">
               <div className="w-12 h-12 rounded-full bg-[#F3EBDD] text-[#9E4702] flex items-center justify-center mx-auto">
@@ -590,30 +698,54 @@ export const AcademyPage: React.FC = () => {
               </div>
               <div className="space-y-2">
                 <h3 className="text-xl sm:text-2xl font-extrabold text-[#241A15]">
-                  {ac.catalog.emptyTitle}
+                  {hasPriceConflict
+                    ? ac.catalog.priceConflictTitle
+                    : ac.catalog.emptyTitle}
                 </h3>
                 <p className="text-sm text-[#5C4E44] leading-relaxed">
-                  {ac.catalog.emptyBody}
+                  {hasPriceConflict
+                    ? ac.catalog.priceConflictBody
+                    : ac.catalog.emptyBody}
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={() => clearAllFilters(false)}
-                  className="px-5 py-2.5 rounded-full border border-[#E9DFD2] hover:bg-[#F3EBDD] text-xs font-bold text-[#241A15] min-h-[44px] cursor-pointer"
-                >
-                  {ac.catalog.emptyClearFilters}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    clearAllFilters(false);
-                    setForceCatalogMode(true);
-                  }}
-                  className="px-5 py-2.5 rounded-full bg-[#FFB347] hover:bg-[#FFC266] text-[#211710] text-xs font-bold min-h-[44px] cursor-pointer"
-                >
-                  {ac.catalog.emptyExploreAll}
-                </button>
+                {hasPriceConflict ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        applyFilters({...filters, priceRanges: []}, true)
+                      }
+                      className="px-5 py-2.5 rounded-full bg-[#FFB347] hover:bg-[#FFC266] text-[#211710] text-xs font-bold min-h-[44px] cursor-pointer"
+                    >
+                      {ac.catalog.removePriceFilter}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => clearAllFilters(false)}
+                      className="px-5 py-2.5 rounded-full border border-[#E9DFD2] hover:bg-[#F3EBDD] text-xs font-bold text-[#241A15] min-h-[44px] cursor-pointer"
+                    >
+                      {ac.catalog.emptyClearFilters}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => clearAllFilters(false)}
+                      className="px-5 py-2.5 rounded-full border border-[#E9DFD2] hover:bg-[#F3EBDD] text-xs font-bold text-[#241A15] min-h-[44px] cursor-pointer"
+                    >
+                      {ac.catalog.emptyClearFilters}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={openFullCatalogMode}
+                      className="px-5 py-2.5 rounded-full bg-[#FFB347] hover:bg-[#FFC266] text-[#211710] text-xs font-bold min-h-[44px] cursor-pointer"
+                    >
+                      {ac.catalog.emptyExploreAll}
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           ) : (
@@ -624,7 +756,7 @@ export const AcademyPage: React.FC = () => {
                     key={course.id}
                     course={course}
                     variant="catalog"
-                    onSelect={handleOpenCourseModal}
+                    onSelect={handleOpenCourseDetail}
                   />
                 ))}
               </div>
@@ -662,10 +794,7 @@ export const AcademyPage: React.FC = () => {
                 title={ac.discovery.startTitle}
                 actionLabel={ac.discovery.startCta}
                 actionIcon="arrow-right"
-                onAction={() => {
-                  setForceCatalogMode(true);
-                  scrollToCatalog();
-                }}
+                onAction={openFullCatalogMode}
               />
 
               <div className="kynexa-hscroll flex md:grid md:grid-cols-3 gap-5 md:gap-6 overflow-x-auto md:overflow-visible snap-x snap-mandatory -mx-5 px-5 sm:-mx-8 sm:px-8 md:mx-0 md:px-0 pb-2 md:pb-0">
@@ -677,7 +806,7 @@ export const AcademyPage: React.FC = () => {
                     <CourseCard
                       course={course}
                       variant="editorial"
-                      onSelect={handleOpenCourseModal}
+                      onSelect={handleOpenCourseDetail}
                     />
                   </div>
                 ))}
@@ -712,7 +841,7 @@ export const AcademyPage: React.FC = () => {
                     <CourseCard
                       course={course}
                       variant="editorial"
-                      onSelect={handleOpenCourseModal}
+                      onSelect={handleOpenCourseDetail}
                     />
                   </div>
                 ))}
@@ -750,7 +879,7 @@ export const AcademyPage: React.FC = () => {
                     <CourseCard
                       course={course}
                       variant="editorial"
-                      onSelect={handleOpenCourseModal}
+                      onSelect={handleOpenCourseDetail}
                     />
                   </div>
                 ))}
@@ -1034,16 +1163,9 @@ export const AcademyPage: React.FC = () => {
       />
 
       <AcademyPreviewModal
-        course={selectedCourse}
+        course={null}
         original={selectedOriginal}
         onClose={handleClosePreviewModal}
-        onFilterByInstructor={(instId) => {
-          applyFilters(
-            {...DEFAULT_ACADEMY_FILTERS, instructorIds: [instId]},
-            true
-          );
-          scrollToCatalog();
-        }}
       />
 
       <TeachOnKynexaModal

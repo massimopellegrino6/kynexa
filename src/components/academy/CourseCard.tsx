@@ -16,7 +16,7 @@ import {ImageWithFallback} from '../ImageWithFallback';
 interface CourseCardProps {
   course: Course;
   variant?: 'home' | 'catalog' | 'editorial';
-  onSelect: (course: Course, triggerEl?: HTMLButtonElement | null) => void;
+  onSelect?: (course: Course, triggerEl?: HTMLButtonElement | null) => void;
   className?: string;
 }
 
@@ -26,7 +26,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({
   onSelect,
   className = '',
 }) => {
-  const {state} = useKynexa();
+  const {state, openCourseDetail} = useKynexa();
   const lang = state.language;
   const isIt = lang === 'it';
   const ac = academyCopy[lang];
@@ -43,10 +43,18 @@ export const CourseCard: React.FC<CourseCardProps> = ({
     ACADEMY_INSTRUCTORS
   );
 
+  const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (onSelect) {
+      onSelect(course, e.currentTarget);
+      return;
+    }
+    openCourseDetail(course.slug);
+  };
+
   return (
     <button
       type="button"
-      onClick={(e) => onSelect(course, e.currentTarget)}
+      onClick={handleClick}
       aria-label={`${title} — ${priceLabel} — ${instructor?.name ?? ''}`}
       className={`w-full text-left group cursor-pointer focus-visible:rounded-2xl pb-1 flex flex-col ${className}`}
     >

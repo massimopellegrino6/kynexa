@@ -8,7 +8,7 @@ import {SectionHeading} from '../SectionHeading';
 import {TopographicPattern} from '../TopographicPattern';
 
 interface AcademyPreviewProps {
-  onSelectCourse: (
+  onSelectCourse?: (
     course: AcademyCoursePreview,
     triggerEl?: HTMLButtonElement | null
   ) => void;
@@ -17,7 +17,7 @@ interface AcademyPreviewProps {
 export const AcademyPreview: React.FC<AcademyPreviewProps> = ({
   onSelectCourse,
 }) => {
-  const {state, navigate} = useKynexa();
+  const {state, navigate, openCourseDetail} = useKynexa();
   const isIt = state.language === 'it';
   const t = copy[state.language].home.v2.academy;
 
@@ -48,7 +48,13 @@ export const AcademyPreview: React.FC<AcademyPreviewProps> = ({
               <button
                 key={course.id}
                 type="button"
-                onClick={(e) => onSelectCourse(course, e.currentTarget)}
+                onClick={(e) => {
+                  if (onSelectCourse) {
+                    onSelectCourse(course, e.currentTarget);
+                  } else {
+                    openCourseDetail(course.courseRef.slug, 'home');
+                  }
+                }}
                 aria-label={`${title} — ${price}`}
                 className="w-[80%] sm:w-[60%] md:w-auto shrink-0 snap-start text-left group cursor-pointer focus-visible:rounded-2xl pb-1"
               >

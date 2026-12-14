@@ -10,16 +10,37 @@ import {
   AcademyCatalogFilters,
   AcademyCategory,
   AcademyCategoryId,
+  AcademyCourseLookupResult,
   AcademyDurationFilter,
   AcademyInstructor,
   AcademyOriginal,
   AcademyPriceFilter,
+  AcademySearchIntent,
   AcademySearchMatch,
   AcademySortOption,
+  AcademyTerritorialOpportunity,
   Course,
   CourseLevel,
 } from '../types/academy';
-import {Language} from '../types/kynexa';
+import {
+  Language,
+  SearchFilters,
+  StageDemand,
+  StageProposal,
+  TrainerProfile,
+} from '../types/kynexa';
+import {
+  formatLocalDate,
+  getCurrentIsoDate,
+  isIsoDateExpired,
+} from './dateUtils';
+import {
+  buildDemandClusters,
+  computeProposalCapacity,
+  isProposalOpenForJoining,
+  normalizeCityKey,
+  normalizeDisciplineKey,
+} from './matchingUtils';
 
 export const DEFAULT_ACADEMY_FILTERS: AcademyCatalogFilters = {
   query: '',
@@ -51,6 +72,126 @@ export const tokenizeAcademyQuery = (query: string): string[] => {
   const normalized = normalizeAcademySearchText(query);
   if (!normalized) return [];
   return normalized.split(' ').filter(Boolean);
+};
+
+const FREE_MULTIWORD_PHRASES: ReadonlyArray<ReadonlyArray<string>> = [
+  ['free', 'of', 'charge'],
+  ['corsi', 'gratuiti'],
+  ['corso', 'gratuito'],
+  ['corsi', 'gratis'],
+  ['corso', 'gratis'],
+  ['free', 'courses'],
+  ['free', 'course'],
+];
+
+const FREE_SINGLE_TOKENS = new Set<string>([
+  'gratis',
+  'gratuito',
+  'gratuita',
+  'gratuiti',
+  'gratuite',
+  'free',
+]);
+
+const FREE_INTENT_FILLER_TOKENS = new Set<string>([
+  'corso',
+  'corsi',
+  'course',
+  'courses',
+]);
+
+/**
+ * Deterministic free-intent parser over normalized token sequences.
+ * Strictly matches whole tokens/phrases so words like "freestyle", "freedom",
+ * or "freely" never trigger free-only filtering.
+ */
+export const parseAcademySearchIntent = (
+  rawQuery: string
+): AcademySearchIntent => {
+  const normalizedQuery = normalizeAcademySearchText(rawQuery);
+  const tokens = normalizedQuery ? normalizedQuery.split(' ').filter(Boolean) : [];
+  if (tokens.length === 0) {
+    return {
+      rawQuery,
+      normalizedQuery: '',
+      hasFreeIntent: false,
+      residualQuery: '',
+      residualTokens: [],
+      matchedFreeTerms: [],
+    };
+  }
+
+  const consumed = new Array<boolean>(tokens.length).fill(false);
+  const matchedFreeTerms: string[] = [];
+
+  // 1. Multi-word phrase matches (longest phrases ordered first)
+  for (const phrase of FREE_MULTIWORD_PHRASES) {
+    const len = phrase.length;
+    for (let i = 0; i <= tokens.length - len; i++) {
+      let alreadyConsumed = false;
+      for (let k = 0; k < len; k++) {
+        if (consumed[i + k]) {
+          alreadyConsumed = true;
+          break;
+        }
+      }
+      if (alreadyConsumed) continue;
+
+      let matches = true;
+      for (let k = 0; k < len; k++) {
+        if (tokens[i + k] !== phrase[k]) {
+          matches = false;
+          break;
+        }
+      }
+      if (matches) {
+        for (let k = 0; k < len; k++) {
+          consumed[i + k] = true;
+        }
+        matchedFreeTerms.push(phrase.join(' '));
+      }
+    }
+  }
+
+  // 2. Standalone single-token matches (strict equality -> no substring hits like "freestyle")
+  for (let i = 0; i < tokens.length; i++) {
+    if (consumed[i]) continue;
+    if (FREE_SINGLE_TOKENS.has(tokens[i])) {
+      consumed[i] = true;
+      matchedFreeTerms.push(tokens[i]);
+    }
+  }
+
+  const hasFreeIntent = matchedFreeTerms.length > 0;
+
+  // 3. Build residual keywords (stripping generic "corso/corsi/course/courses" filler ONLY when free intent was detected)
+  const residualTokens: string[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    if (consumed[i]) continue;
+    if (hasFreeIntent && FREE_INTENT_FILLER_TOKENS.has(tokens[i])) {
+      continue;
+    }
+    residualTokens.push(tokens[i]);
+  }
+
+  return {
+    rawQuery,
+    normalizedQuery,
+    hasFreeIntent,
+    residualQuery: residualTokens.join(' '),
+    residualTokens,
+    matchedFreeTerms,
+  };
+};
+
+export const detectAcademyPriceConflict = (
+  filters: Pick<AcademyCatalogFilters, 'query' | 'priceRanges'>
+): boolean => {
+  const intent = parseAcademySearchIntent(filters.query);
+  if (!intent.hasFreeIntent) return false;
+  if (filters.priceRanges.length === 0) return false;
+  // Paid buckets strictly require priceCents > 0, conflicting with free intent unless 'free' is also selected
+  return !filters.priceRanges.includes('free');
 };
 
 export const deriveIsFree = (course: Pick<Course, 'priceCents'>): boolean =>
@@ -85,6 +226,21 @@ export const formatCourseDuration = (
   return language === 'it' ? `${hours}h ${mins} min` : `${hours}h ${mins}m`;
 };
 
+export const formatLessonDuration = (
+  durationSeconds: number,
+  language: Language
+): string => {
+  const mins = Math.floor(durationSeconds / 60);
+  const secs = durationSeconds % 60;
+  if (mins === 0) {
+    return `${secs}s`;
+  }
+  if (secs === 0) {
+    return language === 'it' ? `${mins} min` : `${mins} min`;
+  }
+  return `${mins}m ${String(secs).padStart(2, '0')}s`;
+};
+
 export const formatCourseLessonSummary = (
   course: Pick<Course, 'lessonsCount' | 'durationMinutes'>,
   language: Language
@@ -114,6 +270,25 @@ export const getPublishedCourses = (
 export const getPublishedOriginals = (
   originals: AcademyOriginal[] = ACADEMY_ORIGINALS
 ): AcademyOriginal[] => originals.filter((o) => o.status === 'coming_soon');
+
+/**
+ * Resolves a single published course by exact id or slug for public detail view.
+ * Draft, pending_review, archived, coming_soon, or unknown entries strictly return unavailable.
+ */
+export const getCourseByIdOrSlug = (
+  idOrSlug: string | undefined | null,
+  courses: Course[] = ACADEMY_RAW_COURSES
+): AcademyCourseLookupResult => {
+  if (!idOrSlug || !idOrSlug.trim()) {
+    return {status: 'unavailable', course: null};
+  }
+  const target = idOrSlug.trim();
+  const match = courses.find((c) => c.id === target || c.slug === target);
+  if (!match || match.status !== 'published') {
+    return {status: 'unavailable', course: null};
+  }
+  return {status: 'available', course: match};
+};
 
 export const getApprovedInstructors = (
   instructors: AcademyInstructor[] = ACADEMY_INSTRUCTORS
@@ -392,6 +567,12 @@ export const filterAndSortCourses = (
     ...DEFAULT_ACADEMY_FILTERS,
     ...filters,
   };
+
+  if (detectAcademyPriceConflict(merged)) {
+    return [];
+  }
+
+  const intent = parseAcademySearchIntent(merged.query);
   const published = getPublishedCourses(options?.courses ?? ACADEMY_RAW_COURSES);
   const instructors = options?.instructors ?? ACADEMY_INSTRUCTORS;
   const categories = options?.categories ?? ACADEMY_CATEGORIES;
@@ -399,6 +580,11 @@ export const filterAndSortCourses = (
   const matched: AcademySearchMatch[] = [];
 
   for (const course of published) {
+    // Enforce free condition directly when user query expresses free intent
+    if (intent.hasFreeIntent && course.priceCents !== 0) {
+      continue;
+    }
+
     // AND across filter groups; OR inside each filter group
     if (
       merged.categories.length > 0 &&
@@ -441,12 +627,10 @@ export const filterAndSortCourses = (
       continue;
     }
 
-    const score = scoreCourseSearch(
-      course,
-      merged.query,
-      instructors,
-      categories
-    );
+    const searchInput = intent.hasFreeIntent
+      ? intent.residualQuery
+      : merged.query;
+    const score = scoreCourseSearch(course, searchInput, instructors, categories);
     if (score === null) {
       continue;
     }
@@ -504,4 +688,256 @@ export const getCourseLevelLabel = (
   if (level === 'beginner') return 'Beginner';
   if (level === 'intermediate') return 'Intermediate';
   return 'Advanced';
+};
+
+const LEVEL_RANK: Record<CourseLevel, number> = {
+  beginner: 0,
+  intermediate: 1,
+  advanced: 2,
+};
+
+/**
+ * Selects up to `limit` related published courses prioritized by:
+ * 1. Same discipline or coherent level progression
+ * 2. Same category
+ * 3. Same instructor
+ * 4. Shared normalized tags
+ * Strictly excludes the current course, duplicates, and any non-published courses.
+ */
+export const getRelatedAcademyCourses = (
+  currentCourse: Course,
+  limit = 3,
+  courses: Course[] = ACADEMY_RAW_COURSES
+): Course[] => {
+  const published = getPublishedCourses(courses).filter(
+    (c) => c.id !== currentCourse.id
+  );
+
+  const currentDisc = normalizeDisciplineKey(currentCourse.discipline);
+  const currentLinked = normalizeDisciplineKey(
+    currentCourse.linkedTerritorialDiscipline || ''
+  );
+  const currentTags = new Set(
+    currentCourse.tags.map((t) => normalizeAcademySearchText(t)).filter(Boolean)
+  );
+  const currentRank = LEVEL_RANK[currentCourse.level];
+
+  const scored = published
+    .map((candidate) => {
+      let score = 0;
+      const candDisc = normalizeDisciplineKey(candidate.discipline);
+      const candLinked = normalizeDisciplineKey(
+        candidate.linkedTerritorialDiscipline || ''
+      );
+
+      if (candDisc && candDisc === currentDisc) {
+        score += 120;
+      } else if (currentLinked && candLinked && currentLinked === candLinked) {
+        score += 60;
+      }
+
+      if (candidate.categoryId === currentCourse.categoryId) {
+        score += 80;
+      }
+
+      const candRank = LEVEL_RANK[candidate.level];
+      // Coherent progression (+1 step gets bonus over dropping backwards)
+      if (candRank === currentRank + 1) {
+        score += 45;
+      } else if (candRank === currentRank) {
+        score += 20;
+      }
+
+      if (candidate.instructorId === currentCourse.instructorId) {
+        score += 40;
+      }
+
+      let sharedTags = 0;
+      for (const tag of candidate.tags) {
+        if (currentTags.has(normalizeAcademySearchText(tag))) {
+          sharedTags += 1;
+        }
+      }
+      score += sharedTags * 12;
+
+      return {candidate, score};
+    })
+    .filter((item) => item.score > 0 || published.length <= limit)
+    .sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      return b.candidate.publishedAt.localeCompare(a.candidate.publishedAt);
+    });
+
+  return scored.slice(0, limit).map((s) => s.candidate);
+};
+
+/**
+ * Computes compatible local territorial opportunities (confirmed events, forming groups,
+ * or threshold-qualified demand clusters) for courses linked to a territorial discipline,
+ * strictly reusing Phase 1.3.1 matching logic without inventing a parallel algorithm or
+ * exposing sub-threshold (<5) clusters.
+ */
+export const getTerritorialOpportunitiesForCourse = (params: {
+  course: Course;
+  city?: string;
+  stageProposals: StageProposal[];
+  stageDemands: StageDemand[];
+  trainers: TrainerProfile[];
+  language: Language;
+  todayIso?: string;
+  limit?: number;
+}): AcademyTerritorialOpportunity[] => {
+  const {
+    course,
+    city = '',
+    stageProposals,
+    stageDemands,
+    trainers,
+    language,
+    todayIso = getCurrentIsoDate(),
+    limit = 3,
+  } = params;
+
+  const targetDiscipline = course.linkedTerritorialDiscipline;
+  if (!targetDiscipline) return [];
+
+  const targetDiscKey = normalizeDisciplineKey(targetDiscipline);
+  const targetCityKey = city.trim() ? normalizeCityKey(city) : '';
+  const isIt = language === 'it';
+
+  const opportunities: AcademyTerritorialOpportunity[] = [];
+  const usedKeys = new Set<string>();
+
+  // 1 & 2. Confirmed events first, then forming/proposed open groups
+  const matchingProposals = stageProposals
+    .filter((prop) => {
+      if (normalizeDisciplineKey(prop.discipline) !== targetDiscKey) {
+        return false;
+      }
+      if (targetCityKey && normalizeCityKey(prop.city) !== targetCityKey) {
+        return false;
+      }
+      return isProposalOpenForJoining(prop, todayIso);
+    })
+    .sort((a, b) => {
+      const rank = (p: StageProposal) => (p.status === 'confirmed' ? 0 : 1);
+      if (rank(a) !== rank(b)) return rank(a) - rank(b);
+      return a.date.localeCompare(b.date);
+    });
+
+  for (const prop of matchingProposals) {
+    const cap = computeProposalCapacity(prop);
+    const kind: AcademyTerritorialOpportunity['kind'] =
+      prop.status === 'confirmed' ? 'confirmed_event' : 'forming_group';
+
+    const spotSummaryIt =
+      prop.status === 'confirmed'
+        ? `${cap.dogRemaining} posti cane disponibili`
+        : `${cap.validAdheredCount}/${prop.minParticipants} adesioni raccolte`;
+    const spotSummaryEn =
+      prop.status === 'confirmed'
+        ? `${cap.dogRemaining} dog spots open`
+        : `${cap.validAdheredCount}/${prop.minParticipants} committed`;
+
+    opportunities.push({
+      id: prop.id,
+      kind,
+      discipline: prop.discipline,
+      city: prop.city,
+      dateLabelIt: formatLocalDate(prop.date, 'it'),
+      dateLabelEn: formatLocalDate(prop.date, 'en'),
+      trainerId: prop.trainerId,
+      trainerName: prop.trainerName,
+      proposalId: prop.id,
+      spotSummaryIt,
+      spotSummaryEn,
+    });
+    usedKeys.add(
+      `${normalizeCityKey(prop.city)}::${prop.date}::${prop.trainerId}`
+    );
+    if (opportunities.length >= limit) return opportunities;
+  }
+
+  // 3. Active demand clusters passing >= 5 visibility threshold via shared matchingUtils
+  const clusters = buildDemandClusters(stageDemands, trainers, todayIso).filter(
+    (cluster) => {
+      if (!cluster.visibleToTrainer || cluster.interestedCount === null) {
+        return false;
+      }
+      if (normalizeDisciplineKey(cluster.discipline) !== targetDiscKey) {
+        return false;
+      }
+      if (targetCityKey && normalizeCityKey(cluster.city) !== targetCityKey) {
+        return false;
+      }
+      if (isIsoDateExpired(cluster.dateWindowStart, todayIso)) {
+        return false;
+      }
+      const dedupeKey = `${normalizeCityKey(cluster.city)}::${cluster.dateWindowStart}::${cluster.targetTrainerId || 'open'}`;
+      if (usedKeys.has(dedupeKey)) return false;
+
+      // Avoid duplicating clusters already materialized as an open proposal on that exact city+discipline+trainer
+      const hasOpenProposal = stageProposals.some(
+        (p) =>
+          normalizeCityKey(p.city) === normalizeCityKey(cluster.city) &&
+          normalizeDisciplineKey(p.discipline) ===
+            normalizeDisciplineKey(cluster.discipline) &&
+          (!cluster.targetTrainerId || p.trainerId === cluster.targetTrainerId) &&
+          (p.status === 'proposed' ||
+            p.status === 'confirmed' ||
+            p.status === 'in_formation')
+      );
+      return !hasOpenProposal;
+    }
+  );
+
+  for (const cluster of clusters) {
+    const trainerLabel = cluster.targetTrainerId
+      ? trainers.find((t) => t.id === cluster.targetTrainerId)?.name ||
+        cluster.targetTrainerName
+      : isIt
+      ? 'Docente aperto su Kynexa'
+      : 'Open to Kynexa instructors';
+
+    opportunities.push({
+      id: cluster.key,
+      kind: 'demand_cluster',
+      discipline: cluster.discipline,
+      city: cluster.city,
+      dateLabelIt:
+        cluster.dateWindowStart === cluster.dateWindowEnd
+          ? formatLocalDate(cluster.dateWindowStart, 'it')
+          : `${formatLocalDate(cluster.dateWindowStart, 'it')} – ${formatLocalDate(cluster.dateWindowEnd, 'it')}`,
+      dateLabelEn:
+        cluster.dateWindowStart === cluster.dateWindowEnd
+          ? formatLocalDate(cluster.dateWindowStart, 'en')
+          : `${formatLocalDate(cluster.dateWindowStart, 'en')} – ${formatLocalDate(cluster.dateWindowEnd, 'en')}`,
+      trainerId: cluster.targetTrainerId,
+      trainerName: trainerLabel,
+      spotSummaryIt: `${cluster.interestedCount} interessati nella zona`,
+      spotSummaryEn: `${cluster.interestedCount} interested locally`,
+    });
+    if (opportunities.length >= limit) break;
+  }
+
+  return opportunities;
+};
+
+/**
+ * Builds clean prefill filters when converting from a course detail page
+ * into a territorial request. Intentionally preserves ONLY discipline and optional
+ * city — never forcing course instructor or course audio language.
+ */
+export const buildTerritorialRequestPrefill = (
+  discipline: string,
+  city?: string
+): Partial<SearchFilters> => {
+  const prefill: Partial<SearchFilters> = {
+    discipline,
+    requestMode: 'group',
+  };
+  if (city && city.trim()) {
+    prefill.city = city.trim();
+  }
+  return prefill;
 };

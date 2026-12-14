@@ -1,7 +1,9 @@
 import {
+  AcademyCategoryId,
   AcademyDurationFilter,
   AcademyPriceFilter,
   AcademySortOption,
+  CourseLessonType,
 } from '../types/academy';
 import {Language} from '../types/kynexa';
 
@@ -16,9 +18,11 @@ export interface AcademyCopyShape {
     heroAlt: string;
   };
   categoriesBar: {
+    discoverTab: string;
     allCourses: string;
     filtersButton: string;
     ariaLabel: string;
+    shortCategoryLabels: Record<AcademyCategoryId, string>;
   };
   card: {
     freeLabel: string;
@@ -78,6 +82,9 @@ export interface AcademyCopyShape {
     emptyBody: string;
     emptyClearFilters: string;
     emptyExploreAll: string;
+    priceConflictTitle: string;
+    priceConflictBody: string;
+    removePriceFilter: string;
   };
   filterPanel: {
     title: string;
@@ -147,6 +154,89 @@ export interface AcademyCopyShape {
     exploreTrainersCta: string;
     close: string;
   };
+  courseDetail: {
+    unavailableTitle: string;
+    unavailableBody: string;
+    backToAcademyCta: string;
+    backToResults: string;
+    backToHome: string;
+    breadcrumbAcademy: string;
+    loadingSyllabus: string;
+    instructorRoleLabel: string;
+    audioLabel: string;
+    subtitlesLabel: string;
+    modulesLabel: string;
+    lessonsSingular: string;
+    lessonsPlural: string;
+    modulesSingular: string;
+    modulesPlural: string;
+    buyCourseCta: string;
+    enrollFreeCta: string;
+    previewFirstLessonCta: string;
+    jumpToSyllabusCta: string;
+    trailerPreviewLink: string;
+    objectivesEyebrow: string;
+    objectivesTitle: string;
+    syllabusEyebrow: string;
+    syllabusTitle: string;
+    expandAll: string;
+    collapseAll: string;
+    freePreviewBadge: string;
+    lockedLessonTooltip: string;
+    lockedLessonNotice: string;
+    lessonTypes: Record<CourseLessonType, string>;
+    audienceEyebrow: string;
+    audienceTitle: string;
+    whoIsItForLabel: string;
+    experienceLabel: string;
+    prerequisitesLabel: string;
+    materialsLabel: string;
+    fieldworkNote: string;
+    instructorEyebrow: string;
+    instructorTitle: string;
+    instructorCourseSingular: string;
+    instructorCoursePlural: string;
+    seeAllInstructorCourses: string;
+    visitInstructorProfile: string;
+    territorialEyebrow: string;
+    territorialTitle: string;
+    territorialCityLabel: string;
+    territorialAllCitiesOption: string;
+    territorialKinds: {
+      confirmed_event: string;
+      forming_group: string;
+      demand_cluster: string;
+    };
+    territorialEmptyTitleTemplate: string;
+    territorialEmptyBody: string;
+    territorialRequestCta: string;
+    territorialViewEventCta: string;
+    territorialExploreClusterCta: string;
+    territorialOpenExploreFallback: string;
+    faqEyebrow: string;
+    faqTitle: string;
+    relatedEyebrow: string;
+    relatedTitle: string;
+  };
+  lessonPreview: {
+    eyebrow: string;
+    courseContextLabel: string;
+    topicsLabel: string;
+    objectiveLabel: string;
+    demoBoundaryNote: string;
+    close: string;
+  };
+  enrollmentNotice: {
+    eyebrow: string;
+    title: string;
+    body: string;
+    freeBody: string;
+    priceLabel: string;
+    instructorLabel: string;
+    previewLessonAction: string;
+    exploreFieldAction: string;
+    close: string;
+  };
 }
 
 export const academyCopy: Record<Language, AcademyCopyShape> = {
@@ -156,23 +246,34 @@ export const academyCopy: Record<Language, AcademyCopyShape> = {
       title: 'Cosa vuoi imparare insieme?',
       subtitle:
         'Percorsi online curati da educatori, addestratori, allevatori e veterinari della community.',
-      searchPlaceholder: 'Cerca un corso o un docente',
+      searchPlaceholder: 'Cerca un corso, una disciplina o "gratis"',
       searchButtonLabel: 'Avvia ricerca nel catalogo Academy',
       clearSearchLabel: 'Cancella ricerca',
       heroAlt:
         'Pastore Belga Malinois su pista nel bosco con il proprio conduttore alla luce del mattino',
     },
     categoriesBar: {
+      discoverTab: 'Scopri',
       allCourses: 'Tutti i corsi',
       filtersButton: 'Filtri',
-      ariaLabel: 'Categorie dei corsi Academy',
+      ariaLabel: 'Navigazione e categorie Academy',
+      shortCategoryLabels: {
+        puppies: 'Cuccioli',
+        education_behavior: 'Educazione',
+        scent_utility: 'Ricerca olfattiva',
+        dog_sports: 'Sport',
+        health_wellness: 'Benessere',
+        breeding: 'Allevamento',
+        outdoor_life: 'Outdoor',
+        pro_education: 'Professionisti',
+      },
     },
     card: {
       freeLabel: 'Gratis',
       modulesUnitSingular: 'modulo',
       modulesUnitPlural: 'moduli',
       audioLabel: 'Audio',
-      openCourseAria: 'Apri anteprima del corso',
+      openCourseAria: 'Apri dettagli del corso',
     },
     discovery: {
       startEyebrow: 'PERCORSO GUIDATO',
@@ -222,7 +323,7 @@ export const academyCopy: Record<Language, AcademyCopyShape> = {
       resultsHeadingFiltered: 'Corsi filtrati',
       resultsCountSingular: 'corso trovato',
       resultsCountPlural: 'corsi trovati',
-      backToDiscovery: 'Torna alla vista editoriale',
+      backToDiscovery: 'Torna a Scopri',
       clearAllFilters: 'Cancella filtri',
       sortLabel: 'Ordina per',
       sortOptions: {
@@ -239,6 +340,10 @@ export const academyCopy: Record<Language, AcademyCopyShape> = {
         'Nessun corso pubblicato corrisponde ai filtri o alle parole chiave selezionate. Prova a rimuovere un filtro o esplora l’intero catalogo.',
       emptyClearFilters: 'Rimuovi filtri',
       emptyExploreAll: 'Esplora tutti i corsi',
+      priceConflictTitle: 'La tua ricerca chiede corsi gratuiti, ma hai selezionato una fascia a pagamento',
+      priceConflictBody:
+        'Hai cercato corsi gratuiti mentre è attivo un filtro di prezzo a pagamento. Rimuovi il filtro prezzo per vedere i corsi gratuiti corrispondenti oppure modifica la ricerca.',
+      removePriceFilter: 'Rimuovi filtro prezzo',
     },
     filterPanel: {
       title: 'Filtra i corsi',
@@ -280,7 +385,7 @@ export const academyCopy: Record<Language, AcademyCopyShape> = {
       chipSearchPrefix: 'Ricerca',
     },
     previewModal: {
-      phaseBadge: 'Anteprima catalogo · Fase 2.1',
+      phaseBadge: 'Anteprima catalogo',
       originalBadge: 'Kynexa Original · Prossimamente',
       instructorLabel: 'Docente',
       levelLabel: 'Livello',
@@ -291,12 +396,12 @@ export const academyCopy: Record<Language, AcademyCopyShape> = {
       languagesLabel: 'Audio',
       subtitlesLabel: 'Sottotitoli',
       phaseTitle:
-        'Accesso completo e player video arriveranno nella prossima fase (2.2).',
+        'Scheda informativa del corso.',
       phaseBody:
-        'In questa fase di scoperta puoi consultare programma, obiettivi, livello, durata e docente. Acquisto, iscrizione e riproduzione video verranno attivati nella Fase 2.2.',
+        'Puoi consultare programma, obiettivi, livello, durata e docente direttamente dalla scheda dedicata.',
       originalPhaseTitle: 'Produzione originale Kynexa in arrivo.',
       originalPhaseBody:
-        'I Kynexa Originals sono serie documentarie e formative curate dalla redazione insieme agli esperti della piattaforma. Data di uscita e accesso verranno comunicati nelle fasi successive.',
+        'I Kynexa Originals sono serie documentarie e formative curate dalla redazione insieme agli esperti della piattaforma. Uscita e dettagli editoriali verranno pubblicati successivamente.',
       thematicFocusLabel: 'Focus editoriale',
       goToAcademy: 'Esplora tutti i corsi',
       goToExplore: 'Esplora stage sul campo',
@@ -341,10 +446,105 @@ export const academyCopy: Record<Language, AcademyCopyShape> = {
           desc: 'Produzioni originali co-sviluppate con la redazione con condizioni editoriali su misura.',
         },
       ],
-      phaseNoteTitle: 'Apertura candidature docenti nella prossima fase.',
+      phaseNoteTitle: 'Candidature docenti in apertura prossimamente.',
       phaseNoteBody:
-        'In questo prototipo (Fase 2.1) puoi consultare i criteri di ammissione e i principi di collaborazione. Il tuo account e i tuoi ruoli attuali non vengono modificati.',
+        'In questo prototipo puoi consultare i criteri di ammissione e i principi di collaborazione. Il tuo account e i tuoi ruoli attuali non vengono modificati.',
       exploreTrainersCta: 'Scopri i professionisti',
+      close: 'Chiudi',
+    },
+    courseDetail: {
+      unavailableTitle: 'Questo corso non è disponibile.',
+      unavailableBody:
+        'Il percorso richiesto non è attualmente pubblicato nel catalogo Academy oppure l’indirizzo non è più valido.',
+      backToAcademyCta: "Torna all'Academy",
+      backToResults: 'Torna ai risultati',
+      backToHome: 'Torna alla Home',
+      breadcrumbAcademy: 'Academy',
+      loadingSyllabus: 'Caricamento programma del corso…',
+      instructorRoleLabel: 'Docente del corso',
+      audioLabel: 'Audio',
+      subtitlesLabel: 'Sottotitoli',
+      modulesLabel: 'Moduli',
+      lessonsSingular: 'lezione',
+      lessonsPlural: 'lezioni',
+      modulesSingular: 'modulo',
+      modulesPlural: 'moduli',
+      buyCourseCta: 'Acquista il corso',
+      enrollFreeCta: 'Iscriviti gratuitamente',
+      previewFirstLessonCta: 'Prova la prima lezione',
+      jumpToSyllabusCta: 'Scopri il programma',
+      trailerPreviewLink: 'Guarda l’anteprima della prima lezione',
+      objectivesEyebrow: 'OBIETTIVI FORMATIVI',
+      objectivesTitle: 'Cosa imparerai',
+      syllabusEyebrow: 'STRUTTURA DEL PERCORSO',
+      syllabusTitle: 'Programma del corso',
+      expandAll: 'Espandi tutto',
+      collapseAll: 'Comprimi tutto',
+      freePreviewBadge: 'Anteprima gratuita',
+      lockedLessonTooltip: 'Disponibile con iscrizione completa',
+      lockedLessonNotice:
+        'Questa lezione fa parte del percorso completo e non è inclusa nell’anteprima libera.',
+      lessonTypes: {
+        video: 'Video',
+        text: 'Guida scritta',
+        quiz: 'Verifica',
+        practical_exercise: 'Esercizio pratico',
+      },
+      audienceEyebrow: 'ORIENTAMENTO E REQUISITI',
+      audienceTitle: 'Questo corso fa per te?',
+      whoIsItForLabel: 'A chi è rivolto',
+      experienceLabel: 'Esperienza richiesta',
+      prerequisitesLabel: 'Prerequisiti',
+      materialsLabel: 'Materiale consigliato',
+      fieldworkNote:
+        'Corso orientato a educatori, istruttori e professionisti con esperienza sul campo.',
+      instructorEyebrow: 'IL DOCENTE',
+      instructorTitle: 'Il tuo docente',
+      instructorCourseSingular: 'corso pubblicato in Academy',
+      instructorCoursePlural: 'corsi pubblicati in Academy',
+      seeAllInstructorCourses: 'Scopri tutti i suoi corsi',
+      visitInstructorProfile: 'Visita il profilo',
+      territorialEyebrow: 'DAL VIDEO AL CAMPO',
+      territorialTitle: 'Passa alla pratica vicino a te',
+      territorialCityLabel: 'Città di riferimento',
+      territorialAllCitiesOption: 'Tutte le città',
+      territorialKinds: {
+        confirmed_event: 'Evento confermato',
+        forming_group: 'Gruppo in formazione',
+        demand_cluster: 'Domanda attiva nella zona',
+      },
+      territorialEmptyTitleTemplate:
+        'Vorresti provare {discipline} nella tua zona?',
+      territorialEmptyBody:
+        'Manifesta il tuo interesse e contribuisci alla nascita di una nuova esperienza sul territorio.',
+      territorialRequestCta: "Richiedi un'attività",
+      territorialViewEventCta: 'Vedi attività',
+      territorialExploreClusterCta: 'Esplora su Kynexa',
+      territorialOpenExploreFallback: 'Esplora tutte le attività sul campo',
+      faqEyebrow: 'DOMANDE FREQUENTI',
+      faqTitle: 'Domande frequenti sul corso',
+      relatedEyebrow: 'PERCORSI CORRELATI',
+      relatedTitle: 'Continua a imparare',
+    },
+    lessonPreview: {
+      eyebrow: 'Anteprima della lezione',
+      courseContextLabel: 'Corso',
+      topicsLabel: 'Punti trattati nella lezione',
+      objectiveLabel: 'Obiettivo della lezione',
+      demoBoundaryNote:
+        'Anteprima editoriale di consultazione: il tracciamento dell’avanzamento e la riproduzione video completa saranno attivati in seguito.',
+      close: 'Chiudi anteprima',
+    },
+    enrollmentNotice: {
+      eyebrow: 'Kynexa Academy · Iscrizione',
+      title: 'Le iscrizioni a questo corso non sono ancora disponibili.',
+      body: 'In questa versione del prototipo puoi consultare l’intero programma, gli obiettivi, la prima lezione in anteprima e il collegamento alle attività territoriali. L’acquisto e l’accesso completo al corso non sono ancora attivi.',
+      freeBody:
+        'In questa versione del prototipo puoi consultare il programma completo, leggere l’anteprima della prima lezione ed esplorare le esperienze sul campo. L’iscrizione diretta non è ancora attiva.',
+      priceLabel: 'Prezzo previsto',
+      instructorLabel: 'Docente',
+      previewLessonAction: 'Leggi anteprima prima lezione',
+      exploreFieldAction: 'Esplora attività sul territorio',
       close: 'Chiudi',
     },
   },
@@ -354,23 +554,34 @@ export const academyCopy: Record<Language, AcademyCopyShape> = {
       title: 'What do you want to learn together?',
       subtitle:
         'Online courses curated by educators, trainers, ethical breeders, and veterinarians across the community.',
-      searchPlaceholder: 'Search a course or instructor',
+      searchPlaceholder: 'Search a course, discipline, or "free"',
       searchButtonLabel: 'Search Academy catalog',
       clearSearchLabel: 'Clear search',
       heroAlt:
         'Belgian Malinois working a sunlit forest scent trail with its handler',
     },
     categoriesBar: {
+      discoverTab: 'Discover',
       allCourses: 'All courses',
       filtersButton: 'Filters',
-      ariaLabel: 'Academy course categories',
+      ariaLabel: 'Academy navigation and categories',
+      shortCategoryLabels: {
+        puppies: 'Puppies',
+        education_behavior: 'Training',
+        scent_utility: 'Scent Work',
+        dog_sports: 'Dog Sports',
+        health_wellness: 'Wellness',
+        breeding: 'Breeding',
+        outdoor_life: 'Outdoor',
+        pro_education: 'Pro Education',
+      },
     },
     card: {
       freeLabel: 'Free',
       modulesUnitSingular: 'module',
       modulesUnitPlural: 'modules',
       audioLabel: 'Audio',
-      openCourseAria: 'Open course preview',
+      openCourseAria: 'Open course details',
     },
     discovery: {
       startEyebrow: 'GUIDED PATH',
@@ -420,7 +631,7 @@ export const academyCopy: Record<Language, AcademyCopyShape> = {
       resultsHeadingFiltered: 'Filtered courses',
       resultsCountSingular: 'course found',
       resultsCountPlural: 'courses found',
-      backToDiscovery: 'Back to editorial view',
+      backToDiscovery: 'Back to Discover',
       clearAllFilters: 'Clear filters',
       sortLabel: 'Sort by',
       sortOptions: {
@@ -437,6 +648,10 @@ export const academyCopy: Record<Language, AcademyCopyShape> = {
         'No published courses match your current search or filter combination. Try removing a filter or explore the full catalog.',
       emptyClearFilters: 'Remove filters',
       emptyExploreAll: 'Explore all courses',
+      priceConflictTitle: 'Your search asks for free courses, while a paid price filter is active',
+      priceConflictBody:
+        'Your search indicates free courses while a paid-only price bucket is applied. Remove the price filter to view matching free courses, or adjust your search.',
+      removePriceFilter: 'Remove price filter',
     },
     filterPanel: {
       title: 'Filter courses',
@@ -478,7 +693,7 @@ export const academyCopy: Record<Language, AcademyCopyShape> = {
       chipSearchPrefix: 'Search',
     },
     previewModal: {
-      phaseBadge: 'Catalog preview · Phase 2.1',
+      phaseBadge: 'Catalog overview',
       originalBadge: 'Kynexa Original · Coming soon',
       instructorLabel: 'Instructor',
       levelLabel: 'Level',
@@ -488,13 +703,12 @@ export const academyCopy: Record<Language, AcademyCopyShape> = {
       audienceLabel: 'Who this is for',
       languagesLabel: 'Audio',
       subtitlesLabel: 'Subtitles',
-      phaseTitle:
-        'Full enrollment and video playback arrive in the next phase (2.2).',
+      phaseTitle: 'Course overview card.',
       phaseBody:
-        'During this discovery phase you can inspect syllabus modules, learning goals, level, duration, and instructor details. Enrollment and streaming activate in Phase 2.2.',
+        'Inspect full syllabus modules, learning goals, level, duration, and instructor directly on the course page.',
       originalPhaseTitle: 'Upcoming Kynexa Original production.',
       originalPhaseBody:
-        'Kynexa Originals are editorial documentary series produced alongside field experts. Release schedule and access details will arrive in upcoming phases.',
+        'Kynexa Originals are editorial documentary series produced alongside field experts. Release dates and access details will arrive later.',
       thematicFocusLabel: 'Editorial focus',
       goToAcademy: 'Browse all courses',
       goToExplore: 'Explore field workshops',
@@ -539,10 +753,105 @@ export const academyCopy: Record<Language, AcademyCopyShape> = {
           desc: 'Co-produced editorial series governed by tailored production agreements.',
         },
       ],
-      phaseNoteTitle: 'Instructor applications open in a future phase.',
+      phaseNoteTitle: 'Instructor applications open later.',
       phaseNoteBody:
-        'In Phase 2.1 you can review admission criteria and future revenue principles. Your active account and roles remain completely unchanged.',
+        'In this prototype you can review admission criteria and future revenue principles. Your active account and roles remain unchanged.',
       exploreTrainersCta: 'Explore professionals',
+      close: 'Close',
+    },
+    courseDetail: {
+      unavailableTitle: 'This course is not available.',
+      unavailableBody:
+        'The requested course is not currently published in the Academy catalog or the link is no longer active.',
+      backToAcademyCta: 'Back to Academy',
+      backToResults: 'Back to results',
+      backToHome: 'Back to Home',
+      breadcrumbAcademy: 'Academy',
+      loadingSyllabus: 'Loading course curriculum…',
+      instructorRoleLabel: 'Course instructor',
+      audioLabel: 'Audio',
+      subtitlesLabel: 'Subtitles',
+      modulesLabel: 'Modules',
+      lessonsSingular: 'lesson',
+      lessonsPlural: 'lessons',
+      modulesSingular: 'module',
+      modulesPlural: 'modules',
+      buyCourseCta: 'Buy course',
+      enrollFreeCta: 'Enroll for free',
+      previewFirstLessonCta: 'Try the first lesson',
+      jumpToSyllabusCta: 'View syllabus',
+      trailerPreviewLink: 'Open first lesson preview',
+      objectivesEyebrow: 'LEARNING GOALS',
+      objectivesTitle: 'What you will learn',
+      syllabusEyebrow: 'CURRICULUM STRUCTURE',
+      syllabusTitle: 'Course syllabus',
+      expandAll: 'Expand all',
+      collapseAll: 'Collapse all',
+      freePreviewBadge: 'Free preview',
+      lockedLessonTooltip: 'Available with full enrollment',
+      lockedLessonNotice:
+        'This lesson is part of the full course and is not included in the open preview.',
+      lessonTypes: {
+        video: 'Video',
+        text: 'Written guide',
+        quiz: 'Knowledge check',
+        practical_exercise: 'Practical drill',
+      },
+      audienceEyebrow: 'FIT & REQUIREMENTS',
+      audienceTitle: 'Is this course right for you?',
+      whoIsItForLabel: 'Who it is for',
+      experienceLabel: 'Experience required',
+      prerequisitesLabel: 'Prerequisites',
+      materialsLabel: 'Recommended gear',
+      fieldworkNote:
+        'Designed for educators, trainers, and canine professionals actively guiding teams.',
+      instructorEyebrow: 'INSTRUCTOR',
+      instructorTitle: 'Your instructor',
+      instructorCourseSingular: 'published course on Academy',
+      instructorCoursePlural: 'published courses on Academy',
+      seeAllInstructorCourses: 'See all instructor courses',
+      visitInstructorProfile: 'Visit profile',
+      territorialEyebrow: 'FROM SCREEN TO FIELD',
+      territorialTitle: 'Take practice into the field near you',
+      territorialCityLabel: 'Local city',
+      territorialAllCitiesOption: 'All cities',
+      territorialKinds: {
+        confirmed_event: 'Confirmed event',
+        forming_group: 'Forming group',
+        demand_cluster: 'Active local demand',
+      },
+      territorialEmptyTitleTemplate:
+        'Would you like to try {discipline} in your area?',
+      territorialEmptyBody:
+        'Share your interest and help start a new hands-on experience locally.',
+      territorialRequestCta: 'Request an activity',
+      territorialViewEventCta: 'View event',
+      territorialExploreClusterCta: 'Explore on Kynexa',
+      territorialOpenExploreFallback: 'Explore all field experiences',
+      faqEyebrow: 'FAQ',
+      faqTitle: 'Frequently asked questions',
+      relatedEyebrow: 'NEXT STEPS',
+      relatedTitle: 'Continue learning',
+    },
+    lessonPreview: {
+      eyebrow: 'Lesson preview',
+      courseContextLabel: 'Course',
+      topicsLabel: 'Covered in this lesson',
+      objectiveLabel: 'Lesson objective',
+      demoBoundaryNote:
+        'Editorial reading preview: progress tracking and full video streaming are not enabled in this prototype.',
+      close: 'Close preview',
+    },
+    enrollmentNotice: {
+      eyebrow: 'Kynexa Academy · Enrollment',
+      title: 'Enrollment for this course is not available yet.',
+      body: 'In this prototype you can inspect the complete syllabus, learning objectives, first lesson preview, and connected local activities. Purchase and full enrollment are not active yet.',
+      freeBody:
+        'In this prototype you can review the full syllabus, read the first lesson preview, and discover local experiences. Direct enrollment is not active yet.',
+      priceLabel: 'Course price',
+      instructorLabel: 'Instructor',
+      previewLessonAction: 'Read first lesson preview',
+      exploreFieldAction: 'Explore local experiences',
       close: 'Close',
     },
   },

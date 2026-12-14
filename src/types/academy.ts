@@ -160,3 +160,97 @@ export interface AcademySearchMatch {
 export interface AcademyLocaleContext {
   language: Language;
 }
+
+export interface AcademySearchIntent {
+  rawQuery: string;
+  normalizedQuery: string;
+  hasFreeIntent: boolean;
+  residualQuery: string;
+  residualTokens: string[];
+  matchedFreeTerms: string[];
+}
+
+export interface AcademyCatalogViewState {
+  filters: AcademyCatalogFilters;
+  forceCatalogMode: boolean;
+  visibleCount: number;
+  scrollY: number;
+}
+
+export type CourseLessonType = 'video' | 'text' | 'quiz' | 'practical_exercise';
+
+export interface CourseLesson {
+  id: string;
+  moduleId: string;
+  order: number;
+  titleIt: string;
+  titleEn: string;
+  descriptionIt: string;
+  descriptionEn: string;
+  durationSeconds: number;
+  lessonType: CourseLessonType;
+  isPreview: boolean;
+  previewContentIt?: string;
+  previewContentEn?: string;
+  previewTopicsIt?: string[];
+  previewTopicsEn?: string[];
+  previewObjectiveIt?: string;
+  previewObjectiveEn?: string;
+  videoUrl?: string;
+}
+
+export interface CourseModule {
+  id: string;
+  courseId: string;
+  order: number;
+  titleIt: string;
+  titleEn: string;
+  descriptionIt?: string;
+  descriptionEn?: string;
+  lessons: CourseLesson[];
+}
+
+export interface CourseFaqItem {
+  id: string;
+  questionIt: string;
+  questionEn: string;
+  answerIt: string;
+  answerEn: string;
+}
+
+export interface CourseCurriculum {
+  courseId: string;
+  trailerUrl?: string;
+  trailerDurationSeconds?: number;
+  experienceRequiredIt: string;
+  experienceRequiredEn: string;
+  prerequisitesIt: string[];
+  prerequisitesEn: string[];
+  materialsIt: string[];
+  materialsEn: string[];
+  requiresProfessionalFieldwork?: boolean;
+  modules: CourseModule[];
+  faqs?: CourseFaqItem[];
+}
+
+export type AcademyCourseLookupStatus = 'available' | 'unavailable';
+
+export interface AcademyCourseLookupResult {
+  status: AcademyCourseLookupStatus;
+  course: Course | null;
+}
+
+export interface AcademyTerritorialOpportunity {
+  id: string;
+  kind: 'confirmed_event' | 'forming_group' | 'demand_cluster';
+  discipline: string;
+  city: string;
+  dateLabelIt: string;
+  dateLabelEn: string;
+  trainerId?: string;
+  trainerName?: string;
+  proposalId?: string;
+  spotSummaryIt: string;
+  spotSummaryEn: string;
+}
+

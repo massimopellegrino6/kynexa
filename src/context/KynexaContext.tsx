@@ -17,6 +17,15 @@ import {
   StageDemand,
   StageProposal,
 } from '../types/kynexa';
+import {
+  AcademyCatalogFilters,
+  AcademyCatalogViewState,
+  AcademyCategoryId,
+} from '../types/academy';
+import {
+  DEFAULT_ACADEMY_FILTERS,
+  isAcademyCatalogModeActive,
+} from '../utils/academyUtils';
 import {validateHandoverInvite} from '../utils/breederUtils';
 import {
   addDaysToIsoDate,
@@ -39,11 +48,13 @@ import {
 import {migrateKynexaState} from '../utils/storageMigration';
 
 const STORAGE_KEY = 'kynexa_prototype_state_v1';
+const ACADEMY_PAGE_SIZE = 9;
 
-interface NavigationState {
+export interface NavigationState {
   route: PageRoute;
   detailId?: string;
   prefilledFilters?: Partial<SearchFilters>;
+  previousRoute?: PageRoute;
 }
 
 interface ActionResult {
@@ -55,13 +66,26 @@ interface ActionResult {
 interface KynexaContextValue {
   state: KynexaState;
   nav: NavigationState;
+  academyViewState: AcademyCatalogViewState;
+  pendingAcademyScrollRestore: number | null;
+  clearPendingAcademyScrollRestore: () => void;
+  setAcademyViewState: React.Dispatch<
+    React.SetStateAction<AcademyCatalogViewState>
+  >;
   toast: {text: string; tone: 'success' | 'info' | 'warning'} | null;
   clearToast: () => void;
   navigate: (
     route: PageRoute,
     detailId?: string,
-    prefilledFilters?: Partial<SearchFilters>
+    prefilledFilters?: Partial<SearchFilters>,
+    options?: {preserveAcademyState?: boolean; restoreAcademyScroll?: boolean}
   ) => void;
+  openCourseDetail: (courseIdOrSlug: string, fromOrigin?: PageRoute) => void;
+  openAcademyCatalogFiltered: (
+    filtersPatch: Partial<AcademyCatalogFilters>,
+    forceCatalog?: boolean
+  ) => void;
+  returnFromCourseDetail: () => void;
   setLanguage: (lang: Language) => void;
   switchDemoAccount: (accountId: string) => void;
   switchActiveRole: (role: Role) => void;
@@ -267,6 +291,17 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
   });
 
   const [nav, setNav] = useState<NavigationState>({route: 'home'});
+  const [academyViewState, setAcademyViewState] =
+    useState<AcademyCatalogViewState>({
+      filters: {...DEFAULT_ACADEMY_FILTERS},
+      forceCatalogMode: false,
+      visibleCount: ACADEMY_PAGE_SIZE,
+      scrollY: 0,
+    });
+  const [pendingAcademyScrollRestore, setPendingAcademyScrollRestore] =
+    useState<number | null>(null);
+  const academyScrollRef = React.useRef<number>(0);
+
   const [toast, setToast] = useState<{
     text: string;
     tone: 'success' | 'info' | 'warning';
@@ -284,6 +319,32 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     document.documentElement.lang = state.language;
   }, [state.language]);
 
+  // Keep in-memory browser history synced so native Back/Forward works seamlessly
+  useEffect(() => {
+    try {
+      if (!window.history.state?.kynexaNav) {
+        window.history.replaceState({kynexaNav: {route: 'home'}}, '');
+      }
+    } catch {
+      // ignore sandbox history errors
+    }
+
+    const handlePopState = (event: PopStateEvent) => {
+      const targetNav = event.state?.kynexaNav as NavigationState | undefined;
+      if (!targetNav || !targetNav.route) return;
+      setNav(targetNav);
+      if (targetNav.route === 'academy') {
+        setPendingAcademyScrollRestore(academyScrollRef.current);
+      } else {
+        setPendingAcademyScrollRestore(null);
+        window.scrollTo({top: 0, behavior: 'auto'});
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
   const showToast = (
     messageIt: string,
     messageEn: string,
@@ -299,14 +360,139 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
   }, [toast]);
 
   const clearToast = () => setToast(null);
+  const clearPendingAcademyScrollRestore = () =>
+    setPendingAcademyScrollRestore(null);
 
-  const navigate = (
-    route: PageRoute,
-    detailId?: string,
-    prefilledFilters?: Partial<SearchFilters>
+  const pushNavState = (
+    nextNav: NavigationState,
+    options?: {skipScrollTop?: boolean}
   ) => {
-    setNav({route, detailId, prefilledFilters});
-    window.scrollTo({top: 0, behavior: 'smooth'});
+    setNav(nextNav);
+    try {
+      window.history.pushState({kynexaNav: nextNav}, '');
+    } catch {
+      // ignore sandbox history errors
+    }
+    if (!options?.skipScrollTop) {
+      window.scrollTo({top: 0, behavior: 'smooth'});
+    }
+  };
+
+  const navigate: KynexaContextValue['navigate'] = (
+    route,
+    detailId,
+    prefilledFilters,
+    options
+  ) => {
+    if (nav.route === 'academy') {
+      const currentY = window.scrollY;
+      academyScrollRef.current = currentY;
+      setAcademyViewState((prev) => ({...prev, scrollY: currentY}));
+    }
+
+    if (route === 'academy') {
+      if (
+        prefilledFilters?.academyCategory ||
+        prefilledFilters?.academyInstructorId ||
+        prefilledFilters?.academyQuery
+      ) {
+        const nextFilters: AcademyCatalogFilters = {
+          ...DEFAULT_ACADEMY_FILTERS,
+          query: prefilledFilters.academyQuery || '',
+          categories: prefilledFilters.academyCategory
+            ? [prefilledFilters.academyCategory as AcademyCategoryId]
+            : [],
+          instructorIds: prefilledFilters.academyInstructorId
+            ? [prefilledFilters.academyInstructorId]
+            : [],
+        };
+        academyScrollRef.current = 0;
+        setAcademyViewState({
+          filters: nextFilters,
+          forceCatalogMode: isAcademyCatalogModeActive(nextFilters),
+          visibleCount: ACADEMY_PAGE_SIZE,
+          scrollY: 0,
+        });
+        setPendingAcademyScrollRestore(null);
+      } else if (options?.restoreAcademyScroll) {
+        setPendingAcademyScrollRestore(academyScrollRef.current);
+      } else if (!options?.preserveAcademyState) {
+        academyScrollRef.current = 0;
+        setAcademyViewState((prev) => ({
+          ...prev,
+          scrollY: 0,
+        }));
+        setPendingAcademyScrollRestore(null);
+      }
+    } else {
+      setPendingAcademyScrollRestore(null);
+    }
+
+    const nextNav: NavigationState = {
+      route,
+      detailId,
+      prefilledFilters,
+      previousRoute: nav.route,
+    };
+    pushNavState(nextNav, {
+      skipScrollTop: route === 'academy' && Boolean(options?.restoreAcademyScroll),
+    });
+  };
+
+  const openCourseDetail = (
+    courseIdOrSlug: string,
+    fromOrigin?: PageRoute
+  ) => {
+    const origin = fromOrigin || nav.route;
+    if (nav.route === 'academy') {
+      const currentY = window.scrollY;
+      academyScrollRef.current = currentY;
+      setAcademyViewState((prev) => ({...prev, scrollY: currentY}));
+    }
+    setPendingAcademyScrollRestore(null);
+    const nextNav: NavigationState = {
+      route: 'academy_course_detail',
+      detailId: courseIdOrSlug,
+      previousRoute: origin,
+    };
+    pushNavState(nextNav);
+  };
+
+  const openAcademyCatalogFiltered = (
+    filtersPatch: Partial<AcademyCatalogFilters>,
+    forceCatalog = true
+  ) => {
+    const nextFilters: AcademyCatalogFilters = {
+      ...DEFAULT_ACADEMY_FILTERS,
+      ...filtersPatch,
+    };
+    academyScrollRef.current = 0;
+    setAcademyViewState({
+      filters: nextFilters,
+      forceCatalogMode: forceCatalog,
+      visibleCount: ACADEMY_PAGE_SIZE,
+      scrollY: 0,
+    });
+    setPendingAcademyScrollRestore(null);
+    pushNavState({
+      route: 'academy',
+      previousRoute: nav.route,
+    });
+  };
+
+  const returnFromCourseDetail = () => {
+    if (nav.previousRoute === 'home') {
+      pushNavState({route: 'home', previousRoute: 'academy_course_detail'});
+      return;
+    }
+    setPendingAcademyScrollRestore(academyScrollRef.current);
+    pushNavState(
+      {
+        route: 'academy',
+        previousRoute: 'academy_course_detail',
+      },
+      {skipScrollTop: true}
+    );
   };
 
   const activeAccount =
@@ -2327,9 +2513,16 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
       value={{
         state,
         nav,
+        academyViewState,
+        pendingAcademyScrollRestore,
+        clearPendingAcademyScrollRestore,
+        setAcademyViewState,
         toast,
         clearToast,
         navigate,
+        openCourseDetail,
+        openAcademyCatalogFiltered,
+        returnFromCourseDetail,
         setLanguage,
         switchDemoAccount,
         switchActiveRole,

@@ -32,7 +32,9 @@ export const MainHeader: React.FC = () => {
 
   const t = copy[state.language];
   const hasHeroHeader = nav.route === 'home' || nav.route === 'academy';
+  const isCourseDetailHeader = nav.route === 'academy_course_detail';
   const isTransparentHero = hasHeroHeader && !scrolled;
+  const isDarkSurface = isTransparentHero || isCourseDetailHeader;
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 36);
@@ -85,7 +87,8 @@ export const MainHeader: React.FC = () => {
     (nav.route === 'explore' && nav.prefilledFilters?.tab === 'trainers') ||
     nav.route === 'trainer_detail';
   const isExploreGeneral = nav.route === 'explore' && !isExploreProfessionals;
-  const isAcademyActive = nav.route === 'academy';
+  const isAcademyActive =
+    nav.route === 'academy' || nav.route === 'academy_course_detail';
   const isBreedersActive =
     nav.route === 'breeders' ||
     nav.route === 'breeder_detail' ||
@@ -98,10 +101,12 @@ export const MainHeader: React.FC = () => {
     ? scrolled
       ? 'fixed top-0 left-0 right-0 z-40 bg-[#FAF7F1]/96 backdrop-blur-md border-b border-[#E9DFD2] text-[#241A15] shadow-xs transition-all duration-300'
       : 'fixed top-0 left-0 right-0 z-40 bg-gradient-to-b from-[#160E09]/55 via-[#160E09]/18 to-transparent text-[#FFFCF7] transition-all duration-300'
+    : isCourseDetailHeader
+    ? 'sticky top-0 z-40 bg-[#211710] border-b border-[#FFB347]/20 text-[#FFFCF7]'
     : 'sticky top-0 z-40 bg-[#FAF7F1]/96 backdrop-blur-md border-b border-[#E9DFD2] text-[#241A15]';
 
   const linkClass = (active: boolean) => {
-    if (isTransparentHero) {
+    if (isDarkSurface) {
       return `inline-flex items-center gap-1 py-2 px-1 text-[15px] leading-none border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[42px] ${
         active
           ? 'border-[#FFB347] text-[#FFB347] font-semibold'
@@ -125,7 +130,7 @@ export const MainHeader: React.FC = () => {
           className="min-h-[44px] flex items-center whitespace-nowrap shrink-0 cursor-pointer"
           aria-label="Kynexa Home"
         >
-          <BrandMark variant={isTransparentHero ? 'light' : 'dark'} />
+          <BrandMark variant={isDarkSurface ? 'light' : 'dark'} />
         </button>
 
         {/* Center: Desktop Primary Navigation (clean >= 1160px so 1024/1100 never squeeze) */}
@@ -352,8 +357,8 @@ export const MainHeader: React.FC = () => {
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
           <div
             className={`inline-flex items-center rounded-full p-0.5 border ${
-              isTransparentHero
-                ? 'border-[#FFFCF7]/30 bg-[#160E09]/35'
+              isDarkSurface
+                ? 'border-[#FFFCF7]/30 bg-[#160E09]/40'
                 : 'border-[#E9DFD2] bg-[#FFFCF7]'
             }`}
             role="group"
@@ -368,10 +373,10 @@ export const MainHeader: React.FC = () => {
               onClick={() => setLanguage('it')}
               className={`px-2.5 py-1 text-[11px] font-bold rounded-full transition-colors cursor-pointer min-h-[30px] min-w-[32px] ${
                 state.language === 'it'
-                  ? isTransparentHero
+                  ? isDarkSurface
                     ? 'bg-[#FFB347] text-[#211710]'
                     : 'bg-[#211710] text-[#FFFCF7]'
-                  : isTransparentHero
+                  : isDarkSurface
                   ? 'text-[#FFFCF7]/90 hover:text-[#FFFCF7]'
                   : 'text-[#5C4E44] hover:text-[#241A15]'
               }`}
@@ -385,10 +390,10 @@ export const MainHeader: React.FC = () => {
               onClick={() => setLanguage('en')}
               className={`px-2.5 py-1 text-[11px] font-bold rounded-full transition-colors cursor-pointer min-h-[30px] min-w-[32px] ${
                 state.language === 'en'
-                  ? isTransparentHero
+                  ? isDarkSurface
                     ? 'bg-[#FFB347] text-[#211710]'
                     : 'bg-[#211710] text-[#FFFCF7]'
-                  : isTransparentHero
+                  : isDarkSurface
                   ? 'text-[#FFFCF7]/90 hover:text-[#FFFCF7]'
                   : 'text-[#5C4E44] hover:text-[#241A15]'
               }`}
@@ -399,7 +404,7 @@ export const MainHeader: React.FC = () => {
 
           <div className="hidden md:flex items-center gap-2">
             <DemoModeMenu
-              darkSurface={isTransparentHero}
+              darkSurface={isDarkSurface}
               triggerStyle="header_link"
             />
 
@@ -422,8 +427,8 @@ export const MainHeader: React.FC = () => {
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             className={`min-[1160px]:hidden inline-flex items-center justify-center p-2 rounded-full border cursor-pointer min-h-[44px] min-w-[44px] ${
-              isTransparentHero
-                ? 'border-[#FFFCF7]/35 bg-[#160E09]/40 text-[#FFFCF7] hover:bg-[#211710]'
+              isDarkSurface
+                ? 'border-[#FFFCF7]/35 bg-[#160E09]/40 text-[#FFFCF7] hover:bg-[#2E2118]'
                 : 'border-[#E9DFD2] bg-[#FFFCF7] text-[#241A15] hover:bg-[#F3EBDD]'
             }`}
             aria-label={t.nav.more}
