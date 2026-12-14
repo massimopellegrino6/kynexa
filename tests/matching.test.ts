@@ -536,3 +536,134 @@ test('TEST 15 — Schema migration preserves legacy localStorage payloads and IT
   assert.equal(migrated.dogs[0].publicVisible, false);
   assert.equal(migrated.stageDemands.length, initial.stageDemands.length);
 });
+
+test('TEST 16 — Temporally distinct strict-subset window (6 users May 15 vs 5 same users June 15) preserves both visible opportunities', () => {
+  const mayUsers = ['A', 'B', 'C', 'D', 'E', 'F'];
+  const juneUsers = ['A', 'B', 'C', 'D', 'E'];
+
+  const demands: StageDemand[] = [
+    ...mayUsers.map((u, idx) =>
+      makeDemand({
+        id: `may_${idx}`,
+        requesterId: u,
+        targetTrainerId: 'tr_salvatore',
+        dateWindowStart: '2027-05-15',
+        dateWindowEnd: '2027-05-15',
+      })
+    ),
+    ...juneUsers.map((u, idx) =>
+      makeDemand({
+        id: `jun_${idx}`,
+        requesterId: u,
+        targetTrainerId: 'tr_salvatore',
+        dateWindowStart: '2027-06-15',
+        dateWindowEnd: '2027-06-15',
+      })
+    ),
+  ];
+
+  const clusters = buildDemandClusters(demands, TRAINERS, REF_DATE);
+  assert.equal(clusters.length, 2);
+
+  const mayCluster = clusters.find((c) => c.dateWindowStart === '2027-05-15');
+  const juneCluster = clusters.find((c) => c.dateWindowStart === '2027-06-15');
+
+  assert.ok(mayCluster);
+  assert.equal(mayCluster.interestedCount, 6);
+  assert.equal(mayCluster.visibleToTrainer, true);
+
+  assert.ok(juneCluster);
+  assert.equal(juneCluster.interestedCount, 5);
+  assert.equal(juneCluster.visibleToTrainer, true);
+});
+
+test('TEST 17 — Disjoint dates with identical 5 users (May 15 and June 15) produce two distinct opportunities', () => {
+  const users = ['A', 'B', 'C', 'D', 'E'];
+
+  const demands: StageDemand[] = [
+    ...users.map((u, idx) =>
+      makeDemand({
+        id: `may5_${idx}`,
+        requesterId: u,
+        targetTrainerId: 'tr_salvatore',
+        dateWindowStart: '2027-05-15',
+        dateWindowEnd: '2027-05-15',
+      })
+    ),
+    ...users.map((u, idx) =>
+      makeDemand({
+        id: `jun5_${idx}`,
+        requesterId: u,
+        targetTrainerId: 'tr_salvatore',
+        dateWindowStart: '2027-06-15',
+        dateWindowEnd: '2027-06-15',
+      })
+    ),
+  ];
+
+  const clusters = buildDemandClusters(demands, TRAINERS, REF_DATE);
+  assert.equal(clusters.length, 2);
+  assert.equal(clusters[0].dateWindowStart, '2027-05-15');
+  assert.equal(clusters[0].interestedCount, 5);
+  assert.equal(clusters[0].visibleToTrainer, true);
+
+  assert.equal(clusters[1].dateWindowStart, '2027-06-15');
+  assert.equal(clusters[1].interestedCount, 5);
+  assert.equal(clusters[1].visibleToTrainer, true);
+});
+
+test('TEST 18 — Chained overlapping intervals (10-12, 12-15, 15-18) yield 2 on May 12 and 2 on May 15 without transitive 3-user merge', () => {
+  const demands: StageDemand[] = [
+    makeDemand({id: 'a', requesterId: 'A', dateWindowStart: '2027-05-10', dateWindowEnd: '2027-05-12'}),
+    makeDemand({id: 'b', requesterId: 'B', dateWindowStart: '2027-05-12', dateWindowEnd: '2027-05-15'}),
+    makeDemand({id: 'c', requesterId: 'C', dateWindowStart: '2027-05-15', dateWindowEnd: '2027-05-18'}),
+  ];
+
+  const internal = buildInternalDemandClusters(demands, TRAINERS, REF_DATE);
+  const may12 = internal.find((c) => c.dateWindowStart === '2027-05-12' && c.dateWindowEnd === '2027-05-12');
+  const may15 = internal.find((c) => c.dateWindowStart === '2027-05-15' && c.dateWindowEnd === '2027-05-15');
+
+  assert.ok(may12);
+  assert.equal(may12.uniqueParticipantsCount, 2);
+  assert.ok(may15);
+  assert.equal(may15.uniqueParticipantsCount, 2);
+  assert.ok(internal.every((c) => c.uniqueParticipantsCount <= 2));
+});
+
+test('TEST 19 — All 120 permutations of Bologna/Modena multi-city requests yield Bologna=3, Modena=3, and 5 unique users globally', () => {
+  const items: StageDemand[] = [
+    makeDemand({id: 'p_a', requesterId: 'A', cities: ['Bologna']}),
+    makeDemand({id: 'p_b', requesterId: 'B', cities: ['Bologna']}),
+    makeDemand({id: 'p_c', requesterId: 'C', cities: ['Bologna', 'Modena']}),
+    makeDemand({id: 'p_d', requesterId: 'D', cities: ['Modena']}),
+    makeDemand({id: 'p_e', requesterId: 'E', cities: ['Modena']}),
+  ];
+
+  const permute = <T,>(arr: T[]): T[][] => {
+    if (arr.length <= 1) return [arr];
+    const out: T[][] = [];
+    for (let i = 0; i < arr.length; i++) {
+      const rest = [...arr.slice(0, i), ...arr.slice(i + 1)];
+      for (const sub of permute(rest)) {
+        out.push([arr[i], ...sub]);
+      }
+    }
+    return out;
+  };
+
+  const allPerms = permute(items);
+  assert.equal(allPerms.length, 120);
+
+  const baseline = buildInternalDemandClusters(allPerms[0], TRAINERS, REF_DATE);
+
+  for (const perm of allPerms) {
+    const clusters = buildInternalDemandClusters(perm, TRAINERS, REF_DATE);
+    assert.deepEqual(clusters, baseline);
+
+    const bologna = clusters.find((c) => c.city === 'Bologna');
+    const modena = clusters.find((c) => c.city === 'Modena');
+    assert.equal(bologna?.uniqueParticipantsCount, 3);
+    assert.equal(modena?.uniqueParticipantsCount, 3);
+    assert.equal(countUniqueInterestedUsers(perm, REF_DATE), 5);
+  }
+});

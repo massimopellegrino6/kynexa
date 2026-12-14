@@ -236,25 +236,39 @@ const computeCompatibleDateWindows = (
     }
   }
 
-  // Prune redundant strict-subset intervals within the same partition
-  const maximalSegments = mergedSegments.filter((candidate, idx) => {
+  // Prune a segment ONLY when another segment already covers its entire date range
+  // AND includes all of its participants (so no real temporal availability is ever lost).
+  const nonRedundantSegments = mergedSegments.filter((candidate, idx) => {
     for (let j = 0; j < mergedSegments.length; j++) {
       if (idx === j) continue;
       const other = mergedSegments[j];
-      if (other.requesterIds.size <= candidate.requesterIds.size) continue;
-      let isStrictSubset = true;
+      const coversDates =
+        other.start <= candidate.start && candidate.end <= other.end;
+      if (!coversDates) continue;
+
+      let coversAllParticipants = true;
       for (const id of candidate.requesterIds) {
         if (!other.requesterIds.has(id)) {
-          isStrictSubset = false;
+          coversAllParticipants = false;
           break;
         }
       }
-      if (isStrictSubset) return false;
+      if (!coversAllParticipants) continue;
+
+      if (
+        other.start === candidate.start &&
+        other.end === candidate.end &&
+        other.requesterIds.size === candidate.requesterIds.size &&
+        j > idx
+      ) {
+        continue;
+      }
+      return false;
     }
     return true;
   });
 
-  return maximalSegments.map((seg) => ({
+  return nonRedundantSegments.map((seg) => ({
     start: seg.start,
     end: seg.end,
     uniqueCount: seg.requesterIds.size,
