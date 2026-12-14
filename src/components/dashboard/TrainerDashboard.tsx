@@ -47,8 +47,26 @@ export const TrainerDashboard: React.FC = () => {
     state.trainers.find((tr) => tr.id === activeAccount.linkedTrainerId) ||
     state.trainers[0];
 
-  const bolognaAgg = getAggregatedStats('Mantrailing', 'Bologna', propDate, propPrice);
-  const chicagoAgg = getAggregatedStats('Mantrailing', 'Chicago', '2027-06-15', 140);
+  const bolognaAgg = getAggregatedStats(
+    'Mantrailing',
+    'Bologna',
+    propDate,
+    propPrice,
+    'IT',
+    trainer.id,
+    undefined,
+    false
+  );
+  const chicagoAgg = getAggregatedStats(
+    'Mantrailing',
+    'Chicago',
+    '2027-06-15',
+    140,
+    'EN',
+    undefined,
+    undefined,
+    false
+  );
 
   const trainerProposals = state.stageProposals.filter(
     (p) => p.trainerId === trainer.id
@@ -178,7 +196,7 @@ export const TrainerDashboard: React.FC = () => {
                   <p className="text-sm font-bold text-[#21160F]">
                     {isIt ? 'Domanda territoriale attiva' : 'Active local demand'}
                   </p>
-                  {bolognaAgg.visibleToTrainer ? (
+                  {bolognaAgg.visibleToTrainer && bolognaAgg.totalInterested !== null ? (
                     <dl className="grid grid-cols-3 gap-2 text-center pt-2 border-t border-[#DFD3C3] text-xs">
                       <div>
                         <dt className="text-[#705F50]">
@@ -191,7 +209,9 @@ export const TrainerDashboard: React.FC = () => {
                       <div>
                         <dt className="text-[#705F50]">{isIt ? 'Data ok' : 'Date ok'}</dt>
                         <dd className="text-lg font-extrabold text-[#21160F] tabular-nums">
-                          {bolognaAgg.dateCompatible}
+                          {bolognaAgg.dateSegmentVisible && bolognaAgg.dateCompatible !== null
+                            ? bolognaAgg.dateCompatible
+                            : `<${ANONYMIZATION_MIN_THRESHOLD}`}
                         </dd>
                       </div>
                       <div>
@@ -199,7 +219,8 @@ export const TrainerDashboard: React.FC = () => {
                           {isIt ? `Accettano ${propPrice}€` : `Accept €${propPrice}`}
                         </dt>
                         <dd className="text-lg font-extrabold text-[#A74717] tabular-nums">
-                          {bolognaAgg.priceSegmentVisible
+                          {bolognaAgg.priceSegmentVisible &&
+                          bolognaAgg.priceAndDateCompatible !== null
                             ? bolognaAgg.priceAndDateCompatible
                             : `<${ANONYMIZATION_MIN_THRESHOLD}`}
                         </dd>
@@ -217,7 +238,7 @@ export const TrainerDashboard: React.FC = () => {
                 <div className="p-4 rounded-[16px] border border-[#DFD3C3] bg-[#FCF7EF] text-xs space-y-1">
                   <p className="font-bold text-[#21160F]">
                     Mantrailing · Chicago (
-                    {chicagoAgg.visibleToTrainer
+                    {chicagoAgg.visibleToTrainer && chicagoAgg.totalInterested !== null
                       ? `${chicagoAgg.totalInterested} ${isIt ? 'interessati' : 'interested'}`
                       : `<${ANONYMIZATION_MIN_THRESHOLD}`}
                     )

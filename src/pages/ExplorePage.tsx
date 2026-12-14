@@ -5,6 +5,7 @@ import {ImageWithFallback} from '../components/ImageWithFallback';
 import {useKynexa} from '../context/KynexaContext';
 import {copy} from '../i18n/translations';
 import {ExploreTab} from '../types/kynexa';
+import {resolveTargetCityForPrefill} from '../utils/matchingUtils';
 
 export const ExplorePage: React.FC = () => {
   const {state, nav, navigate, activeAccount} = useKynexa();
@@ -97,10 +98,17 @@ export const ExplorePage: React.FC = () => {
   );
 
   const convertEmptySearchToRequest = () => {
+    const resolvedCity = resolveTargetCityForPrefill(
+      city === 'Tutte' ? undefined : city,
+      [],
+      activeAccount.city
+    );
     navigate('requests', undefined, {
       discipline: discipline === 'Tutte' ? 'Mantrailing' : discipline,
-      city: city === 'Tutte' ? activeAccount.city || '' : city,
-      date: date || '2027-05-15',
+      city: resolvedCity,
+      date: date || undefined,
+      dateStart: date || undefined,
+      dateEnd: date || undefined,
       language: language === 'Tutte' ? (isIt ? 'IT' : 'EN') : language,
       query,
     });

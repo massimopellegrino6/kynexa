@@ -2,7 +2,11 @@ import React from 'react';
 import {ArrowRight} from 'lucide-react';
 import {useKynexa} from '../context/KynexaContext';
 import {copy} from '../i18n/translations';
-import {computeProposalCapacity} from '../utils/matchingUtils';
+import {
+  ANONYMIZATION_MIN_THRESHOLD,
+  computeAggregatedStats,
+  computeProposalCapacity,
+} from '../utils/matchingUtils';
 import {ImageWithFallback} from './ImageWithFallback';
 
 export const LiveOpportunityBar: React.FC = () => {
@@ -20,12 +24,12 @@ export const LiveOpportunityBar: React.FC = () => {
     activeProposals[0];
 
   if (!featured) {
-    // Fallback strictly to aggregated interest counts if no proposal is active yet
-    const bolognaInterest = state.stageDemands.filter(
-      (d) =>
-        d.status === 'active' &&
-        d.cities.some((c) => c.toLowerCase() === 'bologna')
-    ).length;
+    // Fallback strictly to privacy-guarded aggregated interest counts if no proposal is active yet
+    const bolognaStats = computeAggregatedStats(state.stageDemands, {
+      discipline: 'Mantrailing',
+      city: 'Bologna',
+      language: 'IT',
+    });
 
     return (
       <div className="bg-[#160E09]/95 backdrop-blur-md border-t border-[#FFD49A]/15 text-[#FCF7EF]">
@@ -37,7 +41,12 @@ export const LiveOpportunityBar: React.FC = () => {
                 MANTRAILING / BOLOGNA
               </p>
               <p className="text-sm font-bold text-[#FCF7EF] truncate">
-                {bolognaInterest} {t.home.liveBar.interestedSuffix}
+                {bolognaStats.visibleToTrainer &&
+                bolognaStats.totalInterested !== null
+                  ? `${bolognaStats.totalInterested} ${t.home.liveBar.interestedSuffix}`
+                  : isIt
+                  ? `Raccolta attiva (< ${ANONYMIZATION_MIN_THRESHOLD} interessati)`
+                  : `Active collection (< ${ANONYMIZATION_MIN_THRESHOLD} interested)`}
               </p>
             </div>
           </div>

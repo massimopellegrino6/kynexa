@@ -4,7 +4,11 @@ import {useKynexa} from '../context/KynexaContext';
 import {copy} from '../i18n/translations';
 import {CollectiveEventDisplayState, StageProposal} from '../types/kynexa';
 import {formatLocalDate} from '../utils/dateUtils';
-import {computeProposalCapacity} from '../utils/matchingUtils';
+import {
+  ANONYMIZATION_MIN_THRESHOLD,
+  buildJoinDemandPrefill,
+  computeProposalCapacity,
+} from '../utils/matchingUtils';
 import {ImageWithFallback} from './ImageWithFallback';
 
 export interface DemandClusterCardData {
@@ -28,6 +32,7 @@ interface CollectiveDemandCardProps {
   proposal?: StageProposal;
   demandCluster?: DemandClusterCardData;
   surface?: 'dark' | 'light';
+  explicitCityFilter?: string;
 }
 
 const stateBadgeDark: Record<CollectiveEventDisplayState, string> = {
@@ -56,6 +61,7 @@ export const CollectiveDemandCard: React.FC<CollectiveDemandCardProps> = ({
   proposal,
   demandCluster,
   surface = 'light',
+  explicitCityFilter,
 }) => {
   const {state, activeAccount, getAggregatedStats, navigate} = useKynexa();
   const t = copy[state.language];
@@ -82,7 +88,12 @@ export const CollectiveDemandCard: React.FC<CollectiveDemandCardProps> = ({
       proposal.language,
       proposal.trainerId
     );
-    const interestedCount = Math.max(stats.totalInterested, cap.validAdheredCount);
+    const interestedDisplay =
+      stats.visibleToTrainer && stats.totalInterested !== null
+        ? Math.max(stats.totalInterested, cap.validAdheredCount)
+        : cap.validAdheredCount >= ANONYMIZATION_MIN_THRESHOLD
+        ? cap.validAdheredCount
+        : `< ${ANONYMIZATION_MIN_THRESHOLD}`;
     const progressPct = Math.min(
       100,
       Math.round((cap.validAdheredCount / Math.max(1, proposal.minParticipants)) * 100)
@@ -143,7 +154,7 @@ export const CollectiveDemandCard: React.FC<CollectiveDemandCardProps> = ({
               <div>
                 <dt className={`text-[11px] ${bodyColor}`}>{t.collectiveCard.interested}</dt>
                 <dd className={`text-sm font-bold tabular-nums mt-0.5 ${titleColor}`}>
-                  {interestedCount}
+                  {interestedDisplay}
                 </dd>
               </div>
               <div>
@@ -276,7 +287,9 @@ export const CollectiveDemandCard: React.FC<CollectiveDemandCardProps> = ({
             <div>
               <dt className={`text-[11px] ${bodyColor}`}>{t.collectiveCard.interested}</dt>
               <dd className={`text-sm font-bold tabular-nums mt-0.5 ${titleColor}`}>
-                {stats.totalInterested}
+                {stats.visibleToTrainer && stats.totalInterested !== null
+                  ? stats.totalInterested
+                  : `< ${ANONYMIZATION_MIN_THRESHOLD}`}
               </dd>
             </div>
             <div>
@@ -315,13 +328,20 @@ export const CollectiveDemandCard: React.FC<CollectiveDemandCardProps> = ({
         <button
           type="button"
           onClick={() =>
-            navigate('requests', undefined, {
-              discipline: demandCluster.discipline,
-              city: demandCluster.city,
-              date: demandCluster.targetDate,
-              language: demandCluster.language,
-              targetTrainerId: demandCluster.targetTrainerId,
-            })
+            navigate(
+              'requests',
+              undefined,
+              buildJoinDemandPrefill({
+                discipline: demandCluster.discipline,
+                explicitCityFilter,
+                cardCities: [demandCluster.city],
+                profileCity: activeAccount.city,
+                dateWindowStart: demandCluster.targetDate,
+                dateWindowEnd: demandCluster.targetDate,
+                language: demandCluster.language,
+                targetTrainerId: demandCluster.targetTrainerId,
+              })
+            )
           }
           className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-xs font-semibold cursor-pointer min-h-[44px] transition-colors ${
             isDark

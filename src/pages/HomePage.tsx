@@ -13,21 +13,28 @@ import {AcademyCoursePreview} from '../data/homePreviewData';
 export const HomePage: React.FC = () => {
   const [selectedCourse, setSelectedCourse] =
     useState<AcademyCoursePreview | null>(null);
-  const lastCourseTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const lastCourseTriggerRef = useRef<HTMLElement | null>(null);
 
   const handleSelectCourse = (
     course: AcademyCoursePreview,
     triggerEl?: HTMLButtonElement | null
   ) => {
-    lastCourseTriggerRef.current = triggerEl || null;
+    lastCourseTriggerRef.current =
+      triggerEl ||
+      (document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null);
     setSelectedCourse(course);
   };
 
   const handleCloseCourse = () => {
+    const opener = lastCourseTriggerRef.current;
     setSelectedCourse(null);
-    window.setTimeout(() => {
-      lastCourseTriggerRef.current?.focus();
-    }, 0);
+    window.requestAnimationFrame(() => {
+      if (opener && opener.isConnected) {
+        opener.focus({preventScroll: true});
+      }
+    });
   };
 
   return (

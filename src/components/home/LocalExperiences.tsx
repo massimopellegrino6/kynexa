@@ -7,6 +7,8 @@ import {formatLocalDate} from '../../utils/dateUtils';
 import {
   ANONYMIZATION_MIN_THRESHOLD,
   buildDemandClusters,
+  buildJoinDemandPrefill,
+  normalizeCityKey,
 } from '../../utils/matchingUtils';
 import {CollectiveDemandCard} from '../CollectiveDemandCard';
 import {SectionHeading} from '../SectionHeading';
@@ -16,7 +18,7 @@ type ExperienceTab = 'forming' | 'confirmed' | 'demands';
 const CITY_FILTERS = ['Tutte', 'Bologna', 'Modena', 'Parigi', 'Chicago'] as const;
 
 export const LocalExperiences: React.FC = () => {
-  const {state, navigate} = useKynexa();
+  const {state, activeAccount, navigate} = useKynexa();
   const isIt = state.language === 'it';
   const t = copy[state.language].home.v2.experiences;
   const cardCopy = copy[state.language].collectiveCard;
@@ -26,10 +28,11 @@ export const LocalExperiences: React.FC = () => {
 
   const matchesCity = (cities: string[] | string) => {
     if (cityFilter === 'Tutte') return true;
+    const filterKey = normalizeCityKey(cityFilter);
     if (Array.isArray(cities)) {
-      return cities.some((c) => c.toLowerCase() === cityFilter.toLowerCase());
+      return cities.some((c) => normalizeCityKey(c) === filterKey);
     }
-    return cities.toLowerCase() === cityFilter.toLowerCase();
+    return normalizeCityKey(cities) === filterKey;
   };
 
   const formingProposals = state.stageProposals.filter(
@@ -151,6 +154,7 @@ export const LocalExperiences: React.FC = () => {
                     key={prop.id}
                     proposal={prop}
                     surface="light"
+                    explicitCityFilter={cityFilter}
                   />
                 ))}
                 {featuredDemandClusters.map((cluster) => (
@@ -158,6 +162,7 @@ export const LocalExperiences: React.FC = () => {
                     key={cluster.id}
                     demandCluster={cluster}
                     surface="light"
+                    explicitCityFilter={cityFilter}
                   />
                 ))}
               </div>
@@ -176,6 +181,7 @@ export const LocalExperiences: React.FC = () => {
                     key={ev.id}
                     proposal={ev}
                     surface="light"
+                    explicitCityFilter={cityFilter}
                   />
                 ))}
               </div>
@@ -236,10 +242,18 @@ export const LocalExperiences: React.FC = () => {
                             aria-hidden="true"
                           />
                           <span>
-                            {formatLocalDate(
-                              grp.representativeDate,
-                              state.language
-                            )}
+                            {grp.dateWindowEnd && grp.dateWindowEnd !== grp.dateWindowStart
+                              ? `${formatLocalDate(
+                                  grp.dateWindowStart,
+                                  state.language
+                                )} – ${formatLocalDate(
+                                  grp.dateWindowEnd,
+                                  state.language
+                                )}`
+                              : formatLocalDate(
+                                  grp.dateWindowStart,
+                                  state.language
+                                )}
                           </span>
                         </p>
                         <p className="flex items-center gap-1.5">
@@ -248,7 +262,7 @@ export const LocalExperiences: React.FC = () => {
                             aria-hidden="true"
                           />
                           <span className="tabular-nums">
-                            {grp.visibleToTrainer
+                            {grp.visibleToTrainer && grp.interestedCount !== null
                               ? `${grp.interestedCount} ${
                                   isIt
                                     ? 'interessati aggregati'
@@ -265,13 +279,20 @@ export const LocalExperiences: React.FC = () => {
                     <button
                       type="button"
                       onClick={() =>
-                        navigate('requests', undefined, {
-                          discipline: grp.discipline,
-                          city: grp.primaryCity,
-                          date: grp.representativeDate,
-                          language: grp.language,
-                          targetTrainerId: grp.targetTrainerId,
-                        })
+                        navigate(
+                          'requests',
+                          undefined,
+                          buildJoinDemandPrefill({
+                            discipline: grp.discipline,
+                            explicitCityFilter: cityFilter,
+                            cardCities: grp.cities,
+                            profileCity: activeAccount.city,
+                            dateWindowStart: grp.dateWindowStart,
+                            dateWindowEnd: grp.dateWindowEnd,
+                            language: grp.language,
+                            targetTrainerId: grp.targetTrainerId,
+                          })
+                        )
                       }
                       className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#211710] hover:bg-[#3A2B20] text-[#FFFCF7] text-xs font-semibold cursor-pointer min-h-[44px] transition-colors"
                     >

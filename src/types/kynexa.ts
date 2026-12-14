@@ -110,10 +110,16 @@ export interface StageDemand {
   dateWindowStart: string;
   dateWindowEnd: string;
   privateMaxBudgetEur: number;
-  status: 'active' | 'paused' | 'withdrawn' | 'expired';
+  status: 'active' | 'paused' | 'withdrawn' | 'expired' | 'fulfilled';
   expiresAt: string;
   createdAt: string;
   isSimulated?: boolean;
+  /** Explicit back-reference to the proposal that fulfilled this demand (history preserved). */
+  fulfilledByProposalId?: string;
+  /** Explicit back-reference to the individual participation confirming fulfillment. */
+  fulfilledByParticipationId?: string;
+  /** ISO date when individual participation was confirmed. */
+  fulfilledAt?: string;
 }
 
 export type ParticipationState =
@@ -137,6 +143,8 @@ export interface EventParticipation {
   organizerPaymentDeclared: boolean;
   lastConfirmedVersion: number;
   updatedAt: string;
+  /** Optional explicit link to the originating StageDemand fulfilled by this participation. */
+  originDemandId?: string;
 }
 
 export interface StageProposal {
@@ -398,6 +406,8 @@ export interface SearchFilters {
   discipline: string;
   city: string;
   date: string;
+  dateStart?: string;
+  dateEnd?: string;
   language: string;
   query: string;
   tab?: ExploreTab;

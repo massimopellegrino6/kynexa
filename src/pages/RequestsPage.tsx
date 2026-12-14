@@ -4,7 +4,11 @@ import {useKynexa} from '../context/KynexaContext';
 import {copy} from '../i18n/translations';
 import {SpotType} from '../types/kynexa';
 import {addDaysToIsoDate, formatLocalDate, getCurrentIsoDate} from '../utils/dateUtils';
-import {ANONYMIZATION_MIN_THRESHOLD} from '../utils/matchingUtils';
+import {
+  ANONYMIZATION_MIN_THRESHOLD,
+  normalizeLanguageKey,
+  resolveTargetCityForPrefill,
+} from '../utils/matchingUtils';
 
 const AVAILABLE_CITIES = [
   'Bologna',
@@ -46,26 +50,35 @@ export const RequestsPage: React.FC = () => {
   const [targetTrainerId, setTargetTrainerId] = useState(
     nav.prefilledFilters?.targetTrainerId || ''
   );
+  const initialResolvedCity = resolveTargetCityForPrefill(
+    nav.prefilledFilters?.city,
+    nav.prefilledFilters?.city ? [nav.prefilledFilters.city] : [],
+    activeAccount.city
+  );
+  const initialDateStart =
+    nav.prefilledFilters?.dateStart ||
+    nav.prefilledFilters?.date ||
+    defaultFutureDate;
+  const initialDateEnd =
+    nav.prefilledFilters?.dateEnd ||
+    nav.prefilledFilters?.dateStart ||
+    nav.prefilledFilters?.date ||
+    defaultFutureDate;
+
   const [selectedCities, setSelectedCities] = useState<string[]>(
-    nav.prefilledFilters?.city && nav.prefilledFilters.city !== 'Tutte'
-      ? [nav.prefilledFilters.city]
-      : activeAccount.city
-      ? [activeAccount.city]
-      : []
+    initialResolvedCity ? [initialResolvedCity] : []
   );
   const [cityError, setCityError] = useState(false);
   const [language, setLanguage] = useState(
     nav.prefilledFilters?.language && nav.prefilledFilters.language !== 'Tutte'
-      ? nav.prefilledFilters.language
+      ? normalizeLanguageKey(nav.prefilledFilters.language)
       : state.language === 'it'
       ? 'IT'
       : 'EN'
   );
-  const [dateStart, setDateStart] = useState(
-    nav.prefilledFilters?.date || defaultFutureDate
-  );
+  const [dateStart, setDateStart] = useState(initialDateStart);
   const [dateEnd, setDateEnd] = useState(
-    nav.prefilledFilters?.date || defaultFutureDate
+    initialDateEnd >= initialDateStart ? initialDateEnd : initialDateStart
   );
   const [spotType, setSpotType] = useState<SpotType>(
     activeAccount.activeRole === 'non_owner' ? 'auditor' : 'with_dog'
@@ -117,23 +130,30 @@ export const RequestsPage: React.FC = () => {
       ) {
         setDiscipline(nav.prefilledFilters.discipline);
       }
-      if (nav.prefilledFilters.city && nav.prefilledFilters.city !== 'Tutte') {
-        setSelectedCities([nav.prefilledFilters.city]);
-        setIndCity(nav.prefilledFilters.city);
-        setCityError(false);
-      } else {
-        setSelectedCities(activeAccount.city ? [activeAccount.city] : []);
-        setIndCity(activeAccount.city || '');
-      }
-      if (nav.prefilledFilters.date) {
-        setDateStart(nav.prefilledFilters.date);
-        setDateEnd(nav.prefilledFilters.date);
+      const nextCity = resolveTargetCityForPrefill(
+        nav.prefilledFilters.city,
+        nav.prefilledFilters.city ? [nav.prefilledFilters.city] : [],
+        activeAccount.city
+      );
+      setSelectedCities(nextCity ? [nextCity] : []);
+      setIndCity(nextCity);
+      setCityError(false);
+
+      const nextStart =
+        nav.prefilledFilters.dateStart || nav.prefilledFilters.date;
+      const nextEnd =
+        nav.prefilledFilters.dateEnd ||
+        nav.prefilledFilters.dateStart ||
+        nav.prefilledFilters.date;
+      if (nextStart) {
+        setDateStart(nextStart);
+        setDateEnd(nextEnd && nextEnd >= nextStart ? nextEnd : nextStart);
       }
       if (
         nav.prefilledFilters.language &&
         nav.prefilledFilters.language !== 'Tutte'
       ) {
-        setLanguage(nav.prefilledFilters.language);
+        setLanguage(normalizeLanguageKey(nav.prefilledFilters.language));
       }
     }
   }, [nav.prefilledFilters, activeAccount.city]);
@@ -354,7 +374,7 @@ export const RequestsPage: React.FC = () => {
                   : 'Reachable cities (include nearby cities)'}
               </span>
               <div className="flex flex-wrap gap-2">
-                {AVAILABLE_CITIES.map((c) => {
+                {Array.from(new Set([...AVAILABLE_CITIES, ...selectedCities])).map((c) => {
                   const active = selectedCities.includes(c);
                   return (
                     <button
@@ -567,7 +587,11 @@ export const RequestsPage: React.FC = () => {
                     {isIt ? 'Interessati nell’area' : 'Interested in area'}
                   </dt>
                   <dd className="font-bold text-[#FCF7EF] tabular-nums">
-                    {liveStats.totalInterested}
+                    {liveStats.visibleToTrainer && liveStats.totalInterested !== null
+                      ? liveStats.totalInterested
+                      : isIt
+                      ? `Sotto soglia (< ${ANONYMIZATION_MIN_THRESHOLD})`
+                      : `Below threshold (< ${ANONYMIZATION_MIN_THRESHOLD})`}
                   </dd>
                 </div>
                 <div className="flex items-center justify-between text-sm">
@@ -577,7 +601,11 @@ export const RequestsPage: React.FC = () => {
                       : `Compatible with date (${formatLocalDate(dateStart, state.language)})`}
                   </dt>
                   <dd className="font-bold text-[#FCF7EF] tabular-nums">
-                    {liveStats.dateCompatible}
+                    {liveStats.dateSegmentVisible && liveStats.dateCompatible !== null
+                      ? liveStats.dateCompatible
+                      : isIt
+                      ? `Sotto soglia (< ${ANONYMIZATION_MIN_THRESHOLD})`
+                      : `Below threshold (< ${ANONYMIZATION_MIN_THRESHOLD})`}
                   </dd>
                 </div>
                 <div className="flex items-center justify-between text-sm">
@@ -587,7 +615,8 @@ export const RequestsPage: React.FC = () => {
                       : `Accept at least €${privateBudget}`}
                   </dt>
                   <dd className="font-bold text-[#FFB563] tabular-nums">
-                    {liveStats.priceSegmentVisible
+                    {liveStats.priceSegmentVisible &&
+                    liveStats.priceAndDateCompatible !== null
                       ? liveStats.priceAndDateCompatible
                       : isIt
                       ? `Sotto soglia (< ${ANONYMIZATION_MIN_THRESHOLD})`
@@ -632,7 +661,13 @@ export const RequestsPage: React.FC = () => {
                             {d.discipline} · {d.cities.join(', ')}
                           </p>
                           <p className="text-xs text-[#705F50] tabular-nums">
-                            {formatLocalDate(d.dateWindowStart, state.language)} ·{' '}
+                            {d.dateWindowEnd && d.dateWindowEnd !== d.dateWindowStart
+                              ? `${formatLocalDate(d.dateWindowStart, state.language)} – ${formatLocalDate(
+                                  d.dateWindowEnd,
+                                  state.language
+                                )}`
+                              : formatLocalDate(d.dateWindowStart, state.language)}{' '}
+                            ·{' '}
                             {d.spotType === 'with_dog'
                               ? `${t.common.withDog} (${d.dogName || ''})`
                               : t.common.auditor}{' '}
@@ -643,35 +678,43 @@ export const RequestsPage: React.FC = () => {
                           {t.statuses[d.status]}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2 pt-1">
-                        {d.status === 'active' ? (
+                      {d.status === 'fulfilled' ? (
+                        <p className="text-[11px] text-[#705F50] pt-1">
+                          {isIt
+                            ? 'Soddisfatta da una tua adesione confermata.'
+                            : 'Fulfilled by your confirmed participation.'}
+                        </p>
+                      ) : d.status !== 'withdrawn' ? (
+                        <div className="flex items-center gap-2 pt-1">
+                          {d.status === 'active' ? (
+                            <button
+                              type="button"
+                              onClick={() => updateDemandStatus(d.id, 'paused')}
+                              className="inline-flex items-center gap-1 text-xs font-medium text-[#34291E] hover:text-[#21160F] cursor-pointer py-1 min-h-[36px]"
+                            >
+                              <PauseCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>{isIt ? 'Metti in pausa' : 'Pause'}</span>
+                            </button>
+                          ) : d.status === 'paused' ? (
+                            <button
+                              type="button"
+                              onClick={() => updateDemandStatus(d.id, 'active')}
+                              className="inline-flex items-center gap-1 text-xs font-medium text-[#A74717] hover:underline cursor-pointer py-1 min-h-[36px]"
+                            >
+                              <PlayCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>{isIt ? 'Riattiva' : 'Reactivate'}</span>
+                            </button>
+                          ) : null}
                           <button
                             type="button"
-                            onClick={() => updateDemandStatus(d.id, 'paused')}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-[#34291E] hover:text-[#21160F] cursor-pointer py-1 min-h-[36px]"
+                            onClick={() => updateDemandStatus(d.id, 'withdrawn')}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-red-700 hover:underline cursor-pointer py-1 ml-2 min-h-[36px]"
                           >
-                            <PauseCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>{isIt ? 'Metti in pausa' : 'Pause'}</span>
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>{t.common.withdraw}</span>
                           </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => updateDemandStatus(d.id, 'active')}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-[#A74717] hover:underline cursor-pointer py-1 min-h-[36px]"
-                          >
-                            <PlayCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>{isIt ? 'Riattiva' : 'Reactivate'}</span>
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => updateDemandStatus(d.id, 'withdrawn')}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-red-700 hover:underline cursor-pointer py-1 ml-2 min-h-[36px]"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>{t.common.withdraw}</span>
-                        </button>
-                      </div>
+                        </div>
+                      ) : null}
                     </div>
                   ))}
                 </div>

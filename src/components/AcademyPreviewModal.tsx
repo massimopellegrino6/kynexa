@@ -19,15 +19,56 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
   const t = copy[state.language].home.v2.academy;
   const common = copy[state.language].common;
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!course) return;
-    closeBtnRef.current?.focus();
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+    closeBtnRef.current?.focus({preventScroll: true});
+
+    const getFocusable = (): HTMLElement[] => {
+      if (!dialogRef.current) return [];
+      const selector = [
+        'a[href]',
+        'button:not([disabled])',
+        'input:not([disabled])',
+        'select:not([disabled])',
+        'textarea:not([disabled])',
+        '[tabindex]:not([tabindex="-1"])',
+      ].join(', ');
+      return Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(selector)
+      );
     };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (e.key === 'Tab') {
+        const focusables = getFocusable();
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+
+        if (e.shiftKey) {
+          if (!active || active === first || !dialogRef.current?.contains(active)) {
+            e.preventDefault();
+            last.focus({preventScroll: true});
+          }
+        } else {
+          if (!active || active === last || !dialogRef.current?.contains(active)) {
+            e.preventDefault();
+            first.focus({preventScroll: true});
+          }
+        }
+      }
+    };
+
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
   }, [course, onClose]);
 
   if (!course) return null;
@@ -48,7 +89,10 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-[#FFFCF7] border border-[#E9DFD2] rounded-t-2xl sm:rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto shadow-2xl text-[#241A15]">
+      <div
+        ref={dialogRef}
+        className="bg-[#FFFCF7] border border-[#E9DFD2] rounded-t-2xl sm:rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto shadow-2xl text-[#241A15]"
+      >
         <div className="relative aspect-video overflow-hidden rounded-t-2xl">
           <ImageWithFallback
             src={course.imageUrl}

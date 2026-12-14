@@ -27,9 +27,14 @@ import {
   AggregatedDemandStats,
   computeAggregatedStats,
   computeProposalCapacity,
+  deduplicateDemandCities,
+  fulfillDemandForConfirmedParticipation,
+  isDemandCompatibleWithProposal,
   isPromoterAccount,
   isProposalOpenForJoining,
+  normalizeLanguageKey,
   promoteNextWaitlisted,
+  reconcileDemandsAfterCancellation,
 } from '../utils/matchingUtils';
 import {migrateKynexaState} from '../utils/storageMigration';
 
@@ -82,7 +87,8 @@ interface KynexaContextValue {
     targetPriceEur: number,
     language?: string,
     targetTrainerId?: string,
-    spotType?: SpotType
+    spotType?: SpotType,
+    exactTrainerScope?: boolean
   ) => AggregatedDemandStats;
   createStageProposal: (input: {
     trainerId: string;
@@ -112,12 +118,14 @@ interface KynexaContextValue {
   joinOrConfirmProposal: (
     proposalId: string,
     spotType: SpotType,
-    dogId?: string
+    dogId?: string,
+    originDemandId?: string
   ) => ActionResult;
   withdrawFromProposal: (proposalId: string) => ActionResult;
   acceptWaitlistOffer: (proposalId: string) => ActionResult;
   declineWaitlistOffer: (proposalId: string) => ActionResult;
   confirmProposalAsTrainer: (proposalId: string) => ActionResult;
+  cancelProposalAsTrainer: (proposalId: string) => ActionResult;
   markProposalCompleted: (proposalId: string) => ActionResult;
   toggleParticipationAttendance: (
     proposalId: string,
@@ -475,7 +483,8 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     targetPriceEur,
     language,
     targetTrainerId,
-    spotType
+    spotType,
+    exactTrainerScope
   ) =>
     computeAggregatedStats(state.stageDemands, {
       discipline,
@@ -485,31 +494,47 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
       language,
       targetTrainerId,
       spotType,
+      exactTrainerScope,
     });
 
   const submitStageDemand: KynexaContextValue['submitStageDemand'] = (input) => {
     const today = getCurrentIsoDate();
-    const duplicate = state.stageDemands.find(
-      (d) =>
-        d.requesterId === activeAccount.id &&
-        d.status === 'active' &&
-        !isIsoDateExpired(d.expiresAt, today) &&
-        d.discipline.toLowerCase() === input.discipline.toLowerCase() &&
-        (d.targetTrainerId || '') === (input.targetTrainerId || '') &&
-        d.language.toLowerCase() === input.language.toLowerCase() &&
-        d.cities.some((c) =>
-          input.cities.map((x) => x.toLowerCase()).includes(c.toLowerCase())
-        ) &&
-        d.dateWindowStart === input.dateWindowStart
-    );
+    const cleanedCities = deduplicateDemandCities(input.cities);
+    const cityLabels = cleanedCities.map((c) => c.label);
+    const cityKeys = new Set(cleanedCities.map((c) => c.key));
+    const normLang = normalizeLanguageKey(input.language);
+    const start = input.dateWindowStart.slice(0, 10);
+    const end = (input.dateWindowEnd || start).slice(0, 10);
+    const normEnd = end < start ? start : end;
+
+    const duplicate = state.stageDemands.find((d) => {
+      if (d.requesterId !== activeAccount.id) return false;
+      if (d.status !== 'active' || isIsoDateExpired(d.expiresAt, today)) {
+        return false;
+      }
+      if (d.discipline.trim().toLowerCase() !== input.discipline.trim().toLowerCase()) {
+        return false;
+      }
+      if ((d.targetTrainerId || '') !== (input.targetTrainerId || '')) {
+        return false;
+      }
+      if (normalizeLanguageKey(d.language) !== normLang) return false;
+      const hasOverlappingCity = deduplicateDemandCities(d.cities).some((c) =>
+        cityKeys.has(c.key)
+      );
+      if (!hasOverlappingCity) return false;
+      const dStart = d.dateWindowStart.slice(0, 10);
+      const dEnd = (d.dateWindowEnd || dStart).slice(0, 10);
+      return dStart <= normEnd && start <= dEnd;
+    });
 
     if (duplicate) {
       const msg = {
         ok: false,
         messageIt:
-          'Richiesta già attiva per questa persona, disciplina, città e data: i duplicati non aggiungono posti.',
+          'Richiesta già attiva per questa persona, disciplina, città e periodo compatibile: i duplicati non aggiungono posti.',
         messageEn:
-          'You already have an active demand for this discipline, city, and date: duplicates do not add extra seats.',
+          'You already have an active demand for this discipline, city, and overlapping period: duplicates do not add extra seats.',
       };
       showToast(msg.messageIt, msg.messageEn, 'warning');
       return msg;
@@ -526,12 +551,12 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
       dogId: input.spotType === 'with_dog' ? dog?.id : undefined,
       dogName: input.spotType === 'with_dog' ? dog?.name : undefined,
       spotType: input.spotType,
-      discipline: input.discipline,
+      discipline: input.discipline.trim(),
       targetTrainerId: input.targetTrainerId || undefined,
-      cities: input.cities,
-      language: input.language,
-      dateWindowStart: input.dateWindowStart,
-      dateWindowEnd: input.dateWindowEnd || input.dateWindowStart,
+      cities: cityLabels,
+      language: normLang,
+      dateWindowStart: start,
+      dateWindowEnd: normEnd,
       privateMaxBudgetEur: input.privateMaxBudgetEur,
       status: 'active',
       expiresAt: addDaysToIsoDate(today, 60),
@@ -560,9 +585,21 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
   ) => {
     setState((prev) => ({
       ...prev,
-      stageDemands: prev.stageDemands.map((d) =>
-        d.id === demandId ? {...d, status} : d
-      ),
+      stageDemands: prev.stageDemands.map((d) => {
+        if (d.id !== demandId) return d;
+        if (d.status === 'fulfilled' && status === 'active') {
+          return d;
+        }
+        return {
+          ...d,
+          status,
+          fulfilledByProposalId:
+            status === 'withdrawn' ? undefined : d.fulfilledByProposalId,
+          fulfilledByParticipationId:
+            status === 'withdrawn' ? undefined : d.fulfilledByParticipationId,
+          fulfilledAt: status === 'withdrawn' ? undefined : d.fulfilledAt,
+        };
+      }),
     }));
     showToast(
       'Stato della richiesta aggiornato.',
@@ -580,16 +617,20 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
 
     const compatibleDemands = state.stageDemands.filter(
       (d) =>
-        d.status === 'active' &&
-        !isIsoDateExpired(d.expiresAt, today) &&
         d.isSimulated &&
-        d.discipline.toLowerCase() === input.discipline.toLowerCase() &&
-        (!d.targetTrainerId || d.targetTrainerId === input.trainerId) &&
-        d.language.toLowerCase() === input.language.toLowerCase() &&
-        d.cities.some((c) => c.toLowerCase() === input.city.toLowerCase()) &&
-        d.dateWindowStart <= input.date &&
-        input.date <= d.dateWindowEnd &&
-        d.privateMaxBudgetEur >= input.price
+        isDemandCompatibleWithProposal(
+          d,
+          {
+            trainerId: trainer.id,
+            discipline: input.discipline,
+            city: input.city,
+            language: normalizeLanguageKey(input.language),
+            date: input.date,
+            price: input.price,
+          },
+          today,
+          {checkBudget: true}
+        )
     );
 
     const initialAdherents = input.simulateSevenCompatible
@@ -603,6 +644,7 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
           organizerPaymentDeclared: false,
           lastConfirmedVersion: 1,
           updatedAt: today,
+          originDemandId: d.id,
         }))
       : [];
 
@@ -664,15 +706,9 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     const existingIds = new Set(proposal.participations.map((p) => p.accountId));
     const candidates = state.stageDemands.filter(
       (d) =>
-        d.status === 'active' &&
-        !isIsoDateExpired(d.expiresAt, today) &&
         d.isSimulated &&
         !existingIds.has(d.requesterId) &&
-        d.discipline.toLowerCase() === proposal.discipline.toLowerCase() &&
-        d.cities.some((c) => c.toLowerCase() === proposal.city.toLowerCase()) &&
-        d.dateWindowStart <= proposal.date &&
-        proposal.date <= d.dateWindowEnd &&
-        d.privateMaxBudgetEur >= proposal.price
+        isDemandCompatibleWithProposal(d, proposal, today, {checkBudget: true})
     );
 
     const toAdd = candidates.slice(0, count).map((d) => ({
@@ -685,6 +721,7 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
       organizerPaymentDeclared: false,
       lastConfirmedVersion: proposal.priceOrVenueVersion,
       updatedAt: today,
+      originDemandId: d.id,
     }));
 
     if (toAdd.length === 0) {
@@ -780,7 +817,8 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
   const joinOrConfirmProposal: KynexaContextValue['joinOrConfirmProposal'] = (
     proposalId,
     spotType,
-    dogId
+    dogId,
+    originDemandId
   ) => {
     const today = getCurrentIsoDate();
     const proposal = state.stageProposals.find((p) => p.id === proposalId);
@@ -864,6 +902,41 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     const nextState = isFull ? 'waitlist' : 'adhered';
     const dog = dogId ? state.dogs.find((d) => d.id === dogId) : undefined;
 
+    // Resolve explicit originDemandId without indiscriminately touching unrelated needs
+    let linkedOriginDemandId = originDemandId || existing?.originDemandId;
+    if (!linkedOriginDemandId) {
+      const matchingOwned = state.stageDemands.filter(
+        (d) =>
+          d.requesterId === activeAccount.id &&
+          isDemandCompatibleWithProposal(d, proposal, today)
+      );
+      if (matchingOwned.length === 1) {
+        linkedOriginDemandId = matchingOwned[0].id;
+      } else if (matchingOwned.length > 1) {
+        const nominalMatches = matchingOwned.filter(
+          (d) => d.targetTrainerId === proposal.trainerId
+        );
+        if (nominalMatches.length === 1) {
+          linkedOriginDemandId = nominalMatches[0].id;
+        }
+      }
+    }
+
+    const newParticipation = {
+      id: existing?.id || `part_${Date.now()}`,
+      accountId: activeAccount.id,
+      displayName: activeAccount.name,
+      spotType,
+      dogId: spotType === 'with_dog' ? dog?.id : undefined,
+      dogName: spotType === 'with_dog' ? dog?.name : undefined,
+      state: nextState as 'waitlist' | 'adhered',
+      attendance: 'pending' as const,
+      organizerPaymentDeclared: false,
+      lastConfirmedVersion: proposal.priceOrVenueVersion,
+      updatedAt: today,
+      originDemandId: linkedOriginDemandId,
+    };
+
     setState((prev) => ({
       ...prev,
       stageProposals: prev.stageProposals.map((p) => {
@@ -873,24 +946,18 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
         );
         return {
           ...p,
-          participations: [
-            ...filtered,
-            {
-              id: existing?.id || `part_${Date.now()}`,
-              accountId: activeAccount.id,
-              displayName: activeAccount.name,
-              spotType,
-              dogId: spotType === 'with_dog' ? dog?.id : undefined,
-              dogName: spotType === 'with_dog' ? dog?.name : undefined,
-              state: nextState,
-              attendance: 'pending',
-              organizerPaymentDeclared: false,
-              lastConfirmedVersion: p.priceOrVenueVersion,
-              updatedAt: today,
-            },
-          ],
+          participations: [...filtered, newParticipation],
         };
       }),
+      stageDemands:
+        nextState === 'adhered'
+          ? fulfillDemandForConfirmedParticipation(
+              prev.stageDemands,
+              newParticipation,
+              proposal,
+              today
+            )
+          : prev.stageDemands,
     }));
 
     const res = isFull
@@ -915,13 +982,14 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     const today = getCurrentIsoDate();
     let promotedPerson: string | undefined;
 
-    setState((prev) => ({
-      ...prev,
-      stageProposals: prev.stageProposals.map((p) => {
+    setState((prev) => {
+      let withdrawnOriginDemandId: string | undefined;
+      const updatedProposals = prev.stageProposals.map((p) => {
         if (p.id !== proposalId) return p;
         const targetPart = p.participations.find(
           (part) => part.accountId === activeAccount.id
         );
+        withdrawnOriginDemandId = targetPart?.originDemandId;
         const freedSpotType = targetPart?.spotType;
         const wasOccupying =
           targetPart &&
@@ -960,8 +1028,22 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
             : p.status;
 
         return {...p, status: nextStatus, participations: updatedParts};
-      }),
-    }));
+      });
+
+      const updatedDemands = reconcileDemandsAfterCancellation(
+        prev.stageDemands,
+        updatedProposals,
+        withdrawnOriginDemandId,
+        proposalId,
+        today
+      );
+
+      return {
+        ...prev,
+        stageProposals: updatedProposals,
+        stageDemands: updatedDemands,
+      };
+    });
 
     const res = promotedPerson
       ? {
@@ -1009,27 +1091,34 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
       return msg;
     }
 
-    setState((prev) => ({
-      ...prev,
-      stageProposals: prev.stageProposals.map((p) =>
-        p.id === proposalId
-          ? {
-              ...p,
-              participations: p.participations.map((part) =>
-                part.accountId === activeAccount.id
-                  ? {
-                      ...part,
-                      state: 'adhered',
-                      waitlistOfferExpiresAt: undefined,
-                      lastConfirmedVersion: p.priceOrVenueVersion,
-                      updatedAt: today,
-                    }
-                  : part
-              ),
-            }
-          : p
-      ),
-    }));
+    setState((prev) => {
+      const updatedOffer = {
+        ...offer,
+        state: 'adhered' as const,
+        waitlistOfferExpiresAt: undefined,
+        lastConfirmedVersion: proposal.priceOrVenueVersion,
+        updatedAt: today,
+      };
+      return {
+        ...prev,
+        stageProposals: prev.stageProposals.map((p) =>
+          p.id === proposalId
+            ? {
+                ...p,
+                participations: p.participations.map((part) =>
+                  part.accountId === activeAccount.id ? updatedOffer : part
+                ),
+              }
+            : p
+        ),
+        stageDemands: fulfillDemandForConfirmedParticipation(
+          prev.stageDemands,
+          updatedOffer,
+          proposal,
+          today
+        ),
+      };
+    });
 
     const res = {
       ok: true,
@@ -1046,13 +1135,14 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     const today = getCurrentIsoDate();
     let nextPromoted: string | undefined;
 
-    setState((prev) => ({
-      ...prev,
-      stageProposals: prev.stageProposals.map((p) => {
+    setState((prev) => {
+      let declinedOriginDemandId: string | undefined;
+      const updatedProposals = prev.stageProposals.map((p) => {
         if (p.id !== proposalId) return p;
         const current = p.participations.find(
           (x) => x.accountId === activeAccount.id
         );
+        declinedOriginDemandId = current?.originDemandId;
         const spotType = current?.spotType || 'with_dog';
         const cancelled = p.participations.map((part) =>
           part.accountId === activeAccount.id
@@ -1067,8 +1157,20 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
         const promotion = promoteNextWaitlisted(cancelled, spotType, today);
         nextPromoted = promotion.promotedName;
         return {...p, participations: promotion.updated};
-      }),
-    }));
+      });
+
+      return {
+        ...prev,
+        stageProposals: updatedProposals,
+        stageDemands: reconcileDemandsAfterCancellation(
+          prev.stageDemands,
+          updatedProposals,
+          declinedOriginDemandId,
+          proposalId,
+          today
+        ),
+      };
+    });
 
     const res = nextPromoted
       ? {
@@ -1122,6 +1224,71 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
       messageEn: 'Workshop confirmed! Minimum participant threshold reached.',
     };
     showToast(res.messageIt, res.messageEn, 'success');
+    return res;
+  };
+
+  const cancelProposalAsTrainer: KynexaContextValue['cancelProposalAsTrainer'] = (
+    proposalId
+  ) => {
+    const today = getCurrentIsoDate();
+    const proposal = state.stageProposals.find((p) => p.id === proposalId);
+    if (!proposal) {
+      return {
+        ok: false,
+        messageIt: 'Proposta non trovata.',
+        messageEn: 'Proposal not found.',
+      };
+    }
+
+    setState((prev) => {
+      const targetProp = prev.stageProposals.find((p) => p.id === proposalId);
+      const linkedDemandIds = new Set(
+        (targetProp?.participations || [])
+          .map((part) => part.originDemandId)
+          .filter((id): id is string => Boolean(id))
+      );
+
+      const updatedProposals = prev.stageProposals.map((p) =>
+        p.id === proposalId
+          ? {
+              ...p,
+              status: 'cancelled' as const,
+              participations: p.participations.map((part) => ({
+                ...part,
+                state: 'cancelled' as const,
+                waitlistOfferExpiresAt: undefined,
+                updatedAt: today,
+              })),
+            }
+          : p
+      );
+
+      let updatedDemands = prev.stageDemands;
+      for (const demandId of linkedDemandIds) {
+        updatedDemands = reconcileDemandsAfterCancellation(
+          updatedDemands,
+          updatedProposals,
+          demandId,
+          proposalId,
+          today
+        );
+      }
+
+      return {
+        ...prev,
+        stageProposals: updatedProposals,
+        stageDemands: updatedDemands,
+      };
+    });
+
+    const res = {
+      ok: true,
+      messageIt:
+        'Proposta annullata: le richieste originarie ancora valide sono state riattivate.',
+      messageEn:
+        'Proposal cancelled: eligible original demands have been reactivated.',
+    };
+    showToast(res.messageIt, res.messageEn, 'info');
     return res;
   };
 
@@ -2180,6 +2347,7 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
         acceptWaitlistOffer,
         declineWaitlistOffer,
         confirmProposalAsTrainer,
+        cancelProposalAsTrainer,
         markProposalCompleted,
         toggleParticipationAttendance,
         toggleParticipationPayment,

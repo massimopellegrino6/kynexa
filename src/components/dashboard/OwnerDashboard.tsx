@@ -519,7 +519,7 @@ export const OwnerDashboard: React.FC = () => {
                             {isIt ? 'Riattiva' : 'Resume'}
                           </button>
                         )}
-                        {d.status !== 'withdrawn' && (
+                        {d.status !== 'withdrawn' && d.status !== 'fulfilled' && (
                           <button
                             type="button"
                             onClick={() => updateDemandStatus(d.id, 'withdrawn')}

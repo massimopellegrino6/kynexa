@@ -34,7 +34,9 @@ export const AcademyPreview: React.FC<AcademyPreviewProps> = ({
           title={t.title}
           actionLabel={t.allCourses}
           actionIcon="arrow-up-right"
-          onAction={() => onSelectCourse(ACADEMY_COURSES_PREVIEW[0])}
+          onAction={(triggerEl) =>
+            onSelectCourse(ACADEMY_COURSES_PREVIEW[0], triggerEl)
+          }
         />
 
         {/* Desktop 3-column grid; Mobile horizontal scroll-snap with next card peek */}

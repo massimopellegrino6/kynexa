@@ -6,7 +6,7 @@ interface SectionHeadingProps {
   title: string;
   subtitle?: string;
   actionLabel?: string;
-  onAction?: () => void;
+  onAction?: (triggerEl?: HTMLButtonElement | null) => void;
   actionIcon?: 'arrow-right' | 'arrow-up-right';
   surface?: 'light' | 'dark';
   className?: string;
@@ -57,7 +57,7 @@ export const SectionHeading: React.FC<SectionHeadingProps> = ({
       {actionLabel && onAction && (
         <button
           type="button"
-          onClick={onAction}
+          onClick={(e) => onAction(e.currentTarget)}
           className={`inline-flex items-center gap-1.5 text-sm font-semibold cursor-pointer whitespace-nowrap min-h-[44px] self-start md:self-auto pb-0.5 border-b transition-colors ${
             isDark
               ? 'text-[#FFFCF7] border-[#FFB347]/65 hover:text-[#FFB347] hover:border-[#FFB347]'

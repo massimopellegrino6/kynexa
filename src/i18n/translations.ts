@@ -285,6 +285,7 @@ export const copy: Record<
       paused: string;
       withdrawn: string;
       expired: string;
+      fulfilled: string;
       open: string;
       accepted: string;
       closed: string;
@@ -678,6 +679,7 @@ export const copy: Record<
       paused: 'In pausa',
       withdrawn: 'Ritirata',
       expired: 'Scaduta',
+      fulfilled: 'Soddisfatta',
       open: 'Aperta',
       accepted: 'Accettata',
       closed: 'Chiusa',
@@ -1070,6 +1072,7 @@ export const copy: Record<
       paused: 'Paused',
       withdrawn: 'Withdrawn',
       expired: 'Expired',
+      fulfilled: 'Fulfilled',
       open: 'Open',
       accepted: 'Accepted',
       closed: 'Closed',
