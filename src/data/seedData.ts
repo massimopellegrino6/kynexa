@@ -4,6 +4,11 @@ import {CURRENT_SCHEMA_VERSION} from '../utils/storageMigration';
 
 export const IMAGES = {
   heroSunsetBond: '/src/assets/images/hero_sunset_bond_1797102311222.jpg',
+  academyPuppyHome: '/src/assets/images/academy_puppy_home_1797237297664.jpg',
+  academyMalinoisTrail: '/src/assets/images/academy_malinois_trail_1797237299248.jpg',
+  academyBorderCollie: '/src/assets/images/academy_border_collie_1797237302257.jpg',
+  breedersLagottoLitter: '/src/assets/images/breeders_lagotto_litter_1797237302561.jpg',
+  territorySunsetRidge: '/src/assets/images/territory_sunset_ridge_1797237300579.jpg',
   trailRunMountain: '/src/assets/images/trail_run_mountain_1797102313436.jpg',
   lagottoPuppyArms: '/src/assets/images/lagotto_puppy_arms_1797102314334.jpg',
   heroMantrailing: '/src/assets/images/hero_mantrailing_field_1797086311943.jpg',
@@ -478,7 +483,7 @@ export const createInitialState = (): KynexaState => {
             verifiedDate: '2026-11-04',
           },
         ],
-        photoUrl: IMAGES.heroMantrailing,
+        photoUrl: IMAGES.trailRunMountain,
         colleagueIds: ['tr_salvatore'],
       },
       {

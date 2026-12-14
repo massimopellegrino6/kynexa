@@ -10,41 +10,44 @@ export const BrandMark: React.FC<BrandMarkProps> = ({
   variant = 'dark',
 }) => {
   const isLight = variant === 'light';
-  const strokePrimary = isLight ? '#FCF7EF' : '#21160F';
-  const strokeAccent = isLight ? '#FFB563' : '#A74717';
-  const textClass = isLight ? 'text-[#FCF7EF]' : 'text-[#21160F]';
+  const strokeAccent = isLight ? '#FFB347' : '#D96B08';
+  const textClass = isLight ? 'text-[#FFFCF7]' : 'text-[#241A15]';
 
   return (
-    <span className={`inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 ${className}`}>
+    <span className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 ${className}`}>
+      {/* Linear editorial dog-profile & horizon mark matching the Kynexa header */}
       <svg
-        width="26"
-        height="26"
-        viewBox="0 0 24 24"
+        width="32"
+        height="22"
+        viewBox="0 0 36 24"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
         className="shrink-0"
       >
-        {/* Two converging paths forming the geometric K */}
         <path
-          d="M4.5 3.5V20.5M4.5 12L18.5 3.5"
-          stroke={strokePrimary}
-          strokeWidth="2.8"
-          strokeLinecap="square"
-          strokeLinejoin="miter"
-        />
-        <path
-          d="M10.5 10L19 20.5"
+          d="M2.5 16.5C5.2 15.2 8.1 13.9 10.6 11.4C12.1 9.9 13.7 5.2 16.2 4.3C17.6 3.8 18.8 5.4 18.8 7.6C18.8 8.3 18.6 9.1 18.3 9.7C20.4 9.1 22.8 8.9 25.1 9.6C27.4 10.3 29.8 12.6 32.5 16.8"
           stroke={strokeAccent}
-          strokeWidth="2.8"
-          strokeLinecap="square"
-          strokeLinejoin="miter"
+          strokeWidth="1.9"
+          strokeLinecap="round"
+          strokeLinejoin="round"
         />
-        <circle cx="4.5" cy="12" r="2" fill={strokeAccent} />
+        <path
+          d="M9.4 12.5C11.1 14.3 13.6 15.6 16.4 15.7C19.6 15.8 22.4 14.4 25.4 15.3"
+          stroke={strokeAccent}
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        />
+        <path
+          d="M14.2 6.8C13.6 8.3 13.2 9.8 13.5 11.2"
+          stroke={strokeAccent}
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
       </svg>
       <span
-        className={`text-[21px] leading-none font-extrabold tracking-tight ${textClass}`}
-        style={{fontFamily: "'Manrope', sans-serif", fontWeight: 800}}
+        className={`text-[21px] leading-none font-extrabold tracking-[-0.03em] ${textClass}`}
+        style={{fontFamily: "'Plus Jakarta Sans', 'Manrope', sans-serif", fontWeight: 800}}
       >
         Kynexa
       </span>

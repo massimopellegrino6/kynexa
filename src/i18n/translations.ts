@@ -11,8 +11,10 @@ export const copy: Record<
     nav: {
       home: string;
       explore: string;
+      academy: string;
       professionals: string;
       breeders: string;
+      community: string;
       events: string;
       magazine: string;
       publishRequest: string;
@@ -21,6 +23,28 @@ export const copy: Record<
       orientation: string;
       more: string;
       accountLogin: string;
+      signIn: string;
+      start: string;
+      exploreMenu: {
+        allLabel: string;
+        allDesc: string;
+        eventsLabel: string;
+        eventsDesc: string;
+        requestsLabel: string;
+        requestsDesc: string;
+      };
+      breedersMenu: {
+        kennelsLabel: string;
+        kennelsDesc: string;
+        orientationLabel: string;
+        orientationDesc: string;
+      };
+      communityMenu: {
+        formingLabel: string;
+        formingDesc: string;
+        requestLabel: string;
+        requestDesc: string;
+      };
     };
     demoMenu: {
       button: string;
@@ -131,6 +155,95 @@ export const copy: Record<
       forProsTitle: string;
       forProsBody: string;
       forProsCta: string;
+      v2: {
+        heroTitleLine1: string;
+        heroTitleLine2: string;
+        heroSubtitle: string;
+        heroCtaPrimary: string;
+        heroCtaSecondary: string;
+        academy: {
+          eyebrow: string;
+          title: string;
+          allCourses: string;
+          comingSoonBadge: string;
+          comingSoonTitle: string;
+          comingSoonBody: string;
+          instructorLabel: string;
+          modulesLabel: string;
+          goToExplore: string;
+        };
+        litters: {
+          eyebrow: string;
+          title: string;
+          body: string;
+          ctaPrimary: string;
+          ctaSecondary: string;
+        };
+        experiences: {
+          eyebrow: string;
+          title: string;
+          subtitle: string;
+          ctaAll: string;
+          cityFilterLabel: string;
+          allCities: string;
+          tabs: {
+            forming: string;
+            confirmed: string;
+            demands: string;
+          };
+          emptyTab: string;
+          demandMissingTitle: string;
+          demandMissingBody: string;
+          demandMissingCta: string;
+        };
+        professionals: {
+          eyebrow: string;
+          title: string;
+          subtitle: string;
+          ctaAll: string;
+          viewProfile: string;
+          requestCity: string;
+        };
+        territory: {
+          eyebrow: string;
+          title: string;
+          body: string;
+          cta: string;
+          nodes: string[];
+        };
+        magazine: {
+          eyebrow: string;
+          title: string;
+          subtitle: string;
+          ctaAll: string;
+        };
+        proCta: {
+          eyebrow: string;
+          title: string;
+          body: string;
+          ctaPrimary: string;
+          ctaSecondary: string;
+        };
+        footer: {
+          colExplore: string;
+          colCommunity: string;
+          colPros: string;
+          colKynexa: string;
+          linkTrainers: string;
+          linkBreeders: string;
+          linkEvents: string;
+          linkAcademy: string;
+          linkRequests: string;
+          linkForming: string;
+          linkOrientation: string;
+          linkMagazine: string;
+          linkProDashboard: string;
+          linkProRequests: string;
+          linkSwitchAccount: string;
+          linkResetDemo: string;
+          demoDisclaimer: string;
+        };
+      };
     };
     collectiveCard: {
       interested: string;
@@ -213,8 +326,10 @@ export const copy: Record<
     nav: {
       home: 'Home',
       explore: 'Esplora',
+      academy: 'Academy',
       professionals: 'Professionisti',
       breeders: 'Allevamenti',
+      community: 'Community',
       events: 'Eventi',
       magazine: 'Magazine',
       publishRequest: 'Pubblica richiesta',
@@ -223,6 +338,28 @@ export const copy: Record<
       orientation: 'Orientamento',
       more: 'Menu',
       accountLogin: 'Profilo',
+      signIn: 'Accedi',
+      start: 'Inizia',
+      exploreMenu: {
+        allLabel: 'Esplora tutto',
+        allDesc: 'Cerca esperienze, professionisti, allevamenti e schede pubbliche',
+        eventsLabel: 'Eventi e stage',
+        eventsDesc: 'Proposte in formazione e appuntamenti confermati',
+        requestsLabel: 'Chiedi un’attività',
+        requestsDesc: 'Avvia una nuova domanda collettiva o individuale',
+      },
+      breedersMenu: {
+        kennelsLabel: 'Allevamenti e cucciolate',
+        kennelsDesc: 'Selezione documentata e percorsi conoscitivi responsabili',
+        orientationLabel: 'Prima di accogliere un cane',
+        orientationDesc: 'Simulazione di routine quotidiana e tempi reali',
+      },
+      communityMenu: {
+        formingLabel: 'Gruppi in formazione',
+        formingDesc: 'Unisciti a chi sta raccogliendo adesioni nella tua città',
+        requestLabel: 'Proponi una domanda',
+        requestDesc: 'Se manca nella tua area, raccogli interesse locale',
+      },
     },
     demoMenu: {
       button: 'Demo',
@@ -374,6 +511,101 @@ export const copy: Record<
       forProsBody:
         'Visualizza l’interesse aggregato nella tua area senza esporre i budget privati dei partecipanti, proponi condizioni chiare e conferma l’evento solo al raggiungimento della soglia minima.',
       forProsCta: 'Scopri le opportunità',
+      v2: {
+        heroTitleLine1: 'Tutto un mondo,',
+        heroTitleLine2: 'intorno a loro.',
+        heroSubtitle:
+          'Dalla scelta del primo cane alle avventure insieme. Trova corsi, allevamenti e professionisti.',
+        heroCtaPrimary: 'Esplora Kynexa',
+        heroCtaSecondary: 'Scopri i corsi',
+        academy: {
+          eyebrow: 'ACADEMY',
+          title: 'Impara da chi vive la cinofilia.',
+          allCourses: 'Tutti i corsi',
+          comingSoonBadge: 'Funzionalità Academy in arrivo',
+          comingSoonTitle: 'I videocorsi completi arriveranno nella prossima fase.',
+          comingSoonBody:
+            'Questa è un’anteprima dei percorsi formativi curati dai docenti della community. Nel frattempo puoi già scoprire i professionisti sul campo e partecipare a stage ed eventi reali.',
+          instructorLabel: 'Docente di riferimento',
+          modulesLabel: 'Programma previsto',
+          goToExplore: 'Esplora eventi e docenti',
+        },
+        litters: {
+          eyebrow: 'ALLEVAMENTI E CUCCIOLATE',
+          title: 'Una storia che continua anche a casa.',
+          body: 'Segui la crescita dei cuccioli e resta in contatto con l’allevatore.',
+          ctaPrimary: 'Esplora le cucciolate',
+          ctaSecondary: 'Trova un allevamento',
+        },
+        experiences: {
+          eyebrow: 'ESPERIENZE',
+          title: 'Il prossimo passo, insieme.',
+          subtitle:
+            'Proposte sul territorio, gruppi in formazione al raggiungimento della soglia minima ed eventi già confermati.',
+          ctaAll: 'Esplora tutte le esperienze',
+          cityFilterLabel: 'Filtra per città',
+          allCities: 'Tutte le città',
+          tabs: {
+            forming: 'Gruppi in formazione',
+            confirmed: 'Eventi confermati',
+            demands: 'Richieste aperte',
+          },
+          emptyTab: 'Nessuna attività trovata per questo filtro territoriale.',
+          demandMissingTitle: 'Non trovi quello che cerchi nella tua città?',
+          demandMissingBody:
+            'Apri una richiesta attiva: conserviamo i tuoi criteri in forma privata e li aggreghiamo alle persone compatibili della tua zona.',
+          demandMissingCta: 'Richiedi un’attività',
+        },
+        professionals: {
+          eyebrow: 'PROFESSIONISTI',
+          title: 'Le persone giuste fanno la differenza.',
+          subtitle:
+            'Addestratori ed educatori indipendenti tra Italia, Francia e Stati Uniti con competenze e metodologie dichiarate.',
+          ctaAll: 'Trova un professionista',
+          viewProfile: 'Apri profilo',
+          requestCity: 'Richiedi nella tua città',
+        },
+        territory: {
+          eyebrow: 'RETE TERRITORIALE',
+          title: 'La cinofilia, connessa.',
+          body: 'Dall’Emilia-Romagna a Parigi e Chicago: interessi individuali che diventano esperienze reali vicino a te.',
+          cta: 'Esplora sulla mappa',
+          nodes: ['Bologna', 'Modena', 'Parigi', 'Chicago'],
+        },
+        magazine: {
+          eyebrow: 'KYNEXA MAGAZINE',
+          title: 'Conoscere per capirsi meglio.',
+          subtitle:
+            'Approfondimenti editoriali curati da istruttori e allevatori, collegati a esperienze reali sul territorio.',
+          ctaAll: 'Leggi il Magazine',
+        },
+        proCta: {
+          eyebrow: 'PER I PROFESSIONISTI',
+          title: 'Fai parte del mondo cinofilo?',
+          body: 'Porta le tue competenze su Kynexa, leggi l’interesse aggregato della tua area e trasforma la domanda locale in stage confermati.',
+          ctaPrimary: 'Entra come professionista',
+          ctaSecondary: 'Richiedi uno stage',
+        },
+        footer: {
+          colExplore: 'Esplora',
+          colCommunity: 'Community',
+          colPros: 'Per i professionisti',
+          colKynexa: 'Kynexa',
+          linkTrainers: 'Professionisti',
+          linkBreeders: 'Allevamenti e cucciolate',
+          linkEvents: 'Eventi ed esperienze',
+          linkAcademy: 'Academy (anteprima)',
+          linkRequests: 'Richiedi un’attività',
+          linkForming: 'Gruppi in formazione',
+          linkOrientation: 'Prima di accogliere un cane',
+          linkMagazine: 'Magazine',
+          linkProDashboard: 'Area professionista',
+          linkProRequests: 'Domanda territoriale',
+          linkSwitchAccount: 'Cambia profilo demo',
+          linkResetDemo: 'Ripristina dati demo',
+          demoDisclaimer: 'Prototipo interattivo con dati dimostrativi salvati localmente.',
+        },
+      },
     },
     collectiveCard: {
       interested: 'Interessati',
@@ -464,8 +696,10 @@ export const copy: Record<
     nav: {
       home: 'Home',
       explore: 'Explore',
+      academy: 'Academy',
       professionals: 'Professionals',
       breeders: 'Breeders',
+      community: 'Community',
       events: 'Events',
       magazine: 'Magazine',
       publishRequest: 'Post request',
@@ -474,6 +708,28 @@ export const copy: Record<
       orientation: 'Orientation',
       more: 'Menu',
       accountLogin: 'Profile',
+      signIn: 'Sign in',
+      start: 'Get started',
+      exploreMenu: {
+        allLabel: 'Explore everything',
+        allDesc: 'Search workshops, trainers, breeders, and public dog profiles',
+        eventsLabel: 'Events & workshops',
+        eventsDesc: 'Forming local groups and confirmed field sessions',
+        requestsLabel: 'Request an activity',
+        requestsDesc: 'Start a group demand or a 1-on-1 specialist request',
+      },
+      breedersMenu: {
+        kennelsLabel: 'Breeders & litters',
+        kennelsDesc: 'Documented selection and responsible matching conversations',
+        orientationLabel: 'Before welcoming a dog',
+        orientationDesc: 'Daily schedule readiness and routine planning',
+      },
+      communityMenu: {
+        formingLabel: 'Forming groups',
+        formingDesc: 'Join local enthusiasts collecting confirmations near you',
+        requestLabel: 'Open a new demand',
+        requestDesc: 'Turn missing local activities into active group interest',
+      },
     },
     demoMenu: {
       button: 'Demo',
@@ -625,6 +881,101 @@ export const copy: Record<
       forProsBody:
         'Review anonymized demand in your area without seeing individual budgets, set clear terms, and confirm events only once minimum enrollment is met.',
       forProsCta: 'Explore opportunities',
+      v2: {
+        heroTitleLine1: 'A whole world,',
+        heroTitleLine2: 'built around them.',
+        heroSubtitle:
+          'From welcoming your first puppy to adventures together. Discover courses, breeders, and trusted trainers.',
+        heroCtaPrimary: 'Explore Kynexa',
+        heroCtaSecondary: 'Browse courses',
+        academy: {
+          eyebrow: 'ACADEMY',
+          title: 'Learn from people who live dog culture.',
+          allCourses: 'All courses',
+          comingSoonBadge: 'Academy feature coming soon',
+          comingSoonTitle: 'Full video courses are arriving in the next phase.',
+          comingSoonBody:
+            'This is an editorial preview of upcoming guided courses led by community instructors. Meanwhile, you can explore field professionals and join real local events.',
+          instructorLabel: 'Lead instructor',
+          modulesLabel: 'Planned outline',
+          goToExplore: 'Explore events & trainers',
+        },
+        litters: {
+          eyebrow: 'BREEDERS & LITTERS',
+          title: 'A story that continues at home.',
+          body: 'Follow puppy growth transparently and stay connected with the breeder.',
+          ctaPrimary: 'Browse litters',
+          ctaSecondary: 'Find a breeder',
+        },
+        experiences: {
+          eyebrow: 'EXPERIENCES',
+          title: 'The next step, together.',
+          subtitle:
+            'Local field proposals, forming groups working toward minimum enrollment, and confirmed dates.',
+          ctaAll: 'Explore all experiences',
+          cityFilterLabel: 'Filter by city',
+          allCities: 'All cities',
+          tabs: {
+            forming: 'Forming groups',
+            confirmed: 'Confirmed events',
+            demands: 'Open demands',
+          },
+          emptyTab: 'No activities match this city filter right now.',
+          demandMissingTitle: 'Not seeing what you need in your city?',
+          demandMissingBody:
+            'Open an active demand: we keep your filters private and aggregate compatible local participants.',
+          demandMissingCta: 'Request an activity',
+        },
+        professionals: {
+          eyebrow: 'PROFESSIONALS',
+          title: 'The right people make all the difference.',
+          subtitle:
+            'Independent trainers and educators across Italy, France, and the US with declared specializations and methodology.',
+          ctaAll: 'Find a professional',
+          viewProfile: 'Open profile',
+          requestCity: 'Request in your city',
+        },
+        territory: {
+          eyebrow: 'CONNECTED TERRITORY',
+          title: 'The canine world, connected.',
+          body: 'From Emilia-Romagna to Paris and Chicago: shared interests turning into real field experiences near you.',
+          cta: 'Explore on the map',
+          nodes: ['Bologna', 'Modena', 'Paris', 'Chicago'],
+        },
+        magazine: {
+          eyebrow: 'KYNEXA MAGAZINE',
+          title: 'Understanding builds better bonds.',
+          subtitle:
+            'Practical essays curated by instructors and breeders, connected directly to local field opportunities.',
+          ctaAll: 'Read the Magazine',
+        },
+        proCta: {
+          eyebrow: 'FOR PROFESSIONALS',
+          title: 'Part of the canine community?',
+          body: 'Bring your expertise to Kynexa, read aggregated local interest, and turn shared demand into confirmed workshops.',
+          ctaPrimary: 'Join as a professional',
+          ctaSecondary: 'Propose a workshop',
+        },
+        footer: {
+          colExplore: 'Explore',
+          colCommunity: 'Community',
+          colPros: 'For professionals',
+          colKynexa: 'Kynexa',
+          linkTrainers: 'Professionals',
+          linkBreeders: 'Breeders & litters',
+          linkEvents: 'Events & experiences',
+          linkAcademy: 'Academy (preview)',
+          linkRequests: 'Request an activity',
+          linkForming: 'Forming groups',
+          linkOrientation: 'Before welcoming a dog',
+          linkMagazine: 'Magazine',
+          linkProDashboard: 'Professional area',
+          linkProRequests: 'Territorial demand',
+          linkSwitchAccount: 'Switch demo profile',
+          linkResetDemo: 'Reset demo data',
+          demoDisclaimer: 'Interactive prototype with locally stored simulated data.',
+        },
+      },
     },
     collectiveCard: {
       interested: 'Interested',
