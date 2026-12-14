@@ -5,6 +5,7 @@ export type Role = 'owner' | 'non_owner' | 'trainer' | 'breeder';
 export type PageRoute =
   | 'home'
   | 'explore'
+  | 'academy'
   | 'requests'
   | 'events'
   | 'breeders'
@@ -413,6 +414,9 @@ export interface SearchFilters {
   tab?: ExploreTab;
   targetTrainerId?: string;
   requestMode?: 'group' | 'individual';
+  academyCategory?: string;
+  academyInstructorId?: string;
+  academyQuery?: string;
 }
 
 export interface KynexaState {

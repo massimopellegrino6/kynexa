@@ -31,8 +31,8 @@ export const MainHeader: React.FC = () => {
   const firstMobileLinkRef = useRef<HTMLButtonElement | null>(null);
 
   const t = copy[state.language];
-  const isHome = nav.route === 'home';
-  const isTransparentHero = isHome && !scrolled;
+  const hasHeroHeader = nav.route === 'home' || nav.route === 'academy';
+  const isTransparentHero = hasHeroHeader && !scrolled;
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 36);
@@ -73,29 +73,19 @@ export const MainHeader: React.FC = () => {
     }
   }, [mobileMenuOpen]);
 
-  const scrollToAcademy = () => {
-    setOpenDropdown(null);
-    setMobileMenuOpen(false);
-    if (nav.route !== 'home') {
-      navigate('home');
-      window.setTimeout(() => {
-        document.getElementById('academy')?.scrollIntoView({behavior: 'smooth'});
-      }, 150);
-      return;
-    }
-    document.getElementById('academy')?.scrollIntoView({behavior: 'smooth'});
-  };
-
   const runNav = (fn: () => void) => {
     setOpenDropdown(null);
     setMobileMenuOpen(false);
     fn();
   };
 
+  const goToAcademy = () => runNav(() => navigate('academy'));
+
   const isExploreProfessionals =
     (nav.route === 'explore' && nav.prefilledFilters?.tab === 'trainers') ||
     nav.route === 'trainer_detail';
   const isExploreGeneral = nav.route === 'explore' && !isExploreProfessionals;
+  const isAcademyActive = nav.route === 'academy';
   const isBreedersActive =
     nav.route === 'breeders' ||
     nav.route === 'breeder_detail' ||
@@ -104,7 +94,7 @@ export const MainHeader: React.FC = () => {
   const isMagazineActive =
     nav.route === 'magazine' || nav.route === 'article_detail';
 
-  const headerShellClass = isHome
+  const headerShellClass = hasHeroHeader
     ? scrolled
       ? 'fixed top-0 left-0 right-0 z-40 bg-[#FAF7F1]/96 backdrop-blur-md border-b border-[#E9DFD2] text-[#241A15] shadow-xs transition-all duration-300'
       : 'fixed top-0 left-0 right-0 z-40 bg-gradient-to-b from-[#160E09]/55 via-[#160E09]/18 to-transparent text-[#FFFCF7] transition-all duration-300'
@@ -216,8 +206,9 @@ export const MainHeader: React.FC = () => {
           {/* Academy */}
           <button
             type="button"
-            onClick={scrollToAcademy}
-            className={linkClass(false)}
+            onClick={goToAcademy}
+            className={linkClass(isAcademyActive)}
+            aria-current={isAcademyActive ? 'page' : undefined}
           >
             {t.nav.academy}
           </button>
@@ -476,8 +467,13 @@ export const MainHeader: React.FC = () => {
 
                 <button
                   type="button"
-                  onClick={scrollToAcademy}
-                  className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-[#E9DFD2] bg-[#FFFCF7] hover:border-[#9E4702] text-left min-h-[48px] cursor-pointer"
+                  onClick={goToAcademy}
+                  aria-current={isAcademyActive ? 'page' : undefined}
+                  className={`flex items-center justify-between gap-3 px-4 py-3 rounded-xl border text-left min-h-[48px] cursor-pointer ${
+                    isAcademyActive
+                      ? 'border-[#9E4702] bg-[#FFB347]/15'
+                      : 'border-[#E9DFD2] bg-[#FFFCF7] hover:border-[#9E4702]'
+                  }`}
                 >
                   <span className="inline-flex items-center gap-2.5 text-sm font-bold text-[#241A15]">
                     <GraduationCap className="w-4 h-4 text-[#9E4702]" aria-hidden="true" />

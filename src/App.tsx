@@ -6,6 +6,9 @@ import {HomePage} from './pages/HomePage';
 const ExplorePage = lazy(() =>
   import('./pages/ExplorePage').then((m) => ({default: m.ExplorePage}))
 );
+const AcademyPage = lazy(() =>
+  import('./pages/AcademyPage').then((m) => ({default: m.AcademyPage}))
+);
 const RequestsPage = lazy(() =>
   import('./pages/RequestsPage').then((m) => ({default: m.RequestsPage}))
 );
@@ -55,6 +58,8 @@ const AppContent: React.FC = () => {
         return <HomePage />;
       case 'explore':
         return <ExplorePage />;
+      case 'academy':
+        return <AcademyPage />;
       case 'requests':
         return <RequestsPage />;
       case 'events':

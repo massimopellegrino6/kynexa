@@ -96,5 +96,47 @@
     "webp800": "/src/assets/images/optimized/trainer_field_workshop_1797086312493_800w.webp",
     "webpFull": "/src/assets/images/optimized/trainer_field_workshop_1797086312493_full.webp",
     "fullWidth": 1200
+  },
+  "/src/assets/images/academy_hero_malinois_1797260474812.jpg": {
+    "width": 1376,
+    "height": 768,
+    "webp800": "/src/assets/images/optimized/academy_hero_malinois_1797260474812_800w.webp",
+    "webpFull": "/src/assets/images/optimized/academy_hero_malinois_1797260474812_full.webp",
+    "fullWidth": 1376
+  },
+  "/src/assets/images/original_malinois_mind_1797260472846.jpg": {
+    "width": 1376,
+    "height": 768,
+    "webp800": "/src/assets/images/optimized/original_malinois_mind_1797260472846_800w.webp",
+    "webpFull": "/src/assets/images/optimized/original_malinois_mind_1797260472846_full.webp",
+    "fullWidth": 1376
+  },
+  "/src/assets/images/original_invisible_scent_1797260473315.jpg": {
+    "width": 1376,
+    "height": 768,
+    "webp800": "/src/assets/images/optimized/original_invisible_scent_1797260473315_800w.webp",
+    "webpFull": "/src/assets/images/optimized/original_invisible_scent_1797260473315_full.webp",
+    "fullWidth": 1376
+  },
+  "/src/assets/images/original_first_365_1797260474091.jpg": {
+    "width": 1376,
+    "height": 768,
+    "webp800": "/src/assets/images/optimized/original_first_365_1797260474091_800w.webp",
+    "webpFull": "/src/assets/images/optimized/original_first_365_1797260474091_full.webp",
+    "fullWidth": 1376
+  },
+  "/src/assets/images/academy_agility_sport_1797260473412.jpg": {
+    "width": 1376,
+    "height": 768,
+    "webp800": "/src/assets/images/optimized/academy_agility_sport_1797260473412_800w.webp",
+    "webpFull": "/src/assets/images/optimized/academy_agility_sport_1797260473412_full.webp",
+    "fullWidth": 1376
+  },
+  "/src/assets/images/academy_recall_outdoor_1797260473965.jpg": {
+    "width": 1376,
+    "height": 768,
+    "webp800": "/src/assets/images/optimized/academy_recall_outdoor_1797260473965_800w.webp",
+    "webpFull": "/src/assets/images/optimized/academy_recall_outdoor_1797260473965_full.webp",
+    "fullWidth": 1376
   }
 }

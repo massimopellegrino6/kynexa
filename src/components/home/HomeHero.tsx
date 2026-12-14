@@ -10,8 +10,8 @@ export const HomeHero: React.FC = () => {
   const isIt = state.language === 'it';
   const v2 = copy[state.language].home.v2;
 
-  const scrollToAcademy = () => {
-    document.getElementById('academy')?.scrollIntoView({behavior: 'smooth'});
+  const openAcademy = () => {
+    navigate('academy');
   };
 
   const heroAlt = isIt
@@ -68,7 +68,7 @@ export const HomeHero: React.FC = () => {
 
             <button
               type="button"
-              onClick={scrollToAcademy}
+              onClick={openAcademy}
               className="inline-flex items-center justify-center px-5 py-3 rounded-full border border-[#FFFCF7]/85 bg-[#211710]/30 hover:bg-[#FFFCF7]/14 text-[#FFFCF7] text-[15px] font-semibold cursor-pointer min-h-[46px] transition-colors whitespace-nowrap"
             >
               {v2.heroCtaSecondary}
@@ -143,7 +143,7 @@ export const HomeHero: React.FC = () => {
 
               <button
                 type="button"
-                onClick={scrollToAcademy}
+                onClick={openAcademy}
                 className="inline-flex items-center justify-center px-7 lg:px-8 py-3.5 rounded-full border border-[#FFFCF7]/90 bg-[#211710]/20 hover:bg-[#FFFCF7]/18 text-[#FFFCF7] text-[16px] font-semibold cursor-pointer min-h-[52px] transition-colors whitespace-nowrap backdrop-blur-xs"
               >
                 {v2.heroCtaSecondary}

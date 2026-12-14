@@ -6,7 +6,6 @@ import {BrandMark} from './BrandMark';
 export const MainFooter: React.FC = () => {
   const {
     state,
-    nav,
     navigate,
     setLanguage,
     resetDemo,
@@ -19,14 +18,7 @@ export const MainFooter: React.FC = () => {
   const f = t.home.v2.footer;
 
   const goAcademy = () => {
-    if (nav.route !== 'home') {
-      navigate('home');
-      window.setTimeout(() => {
-        document.getElementById('academy')?.scrollIntoView({behavior: 'smooth'});
-      }, 120);
-      return;
-    }
-    document.getElementById('academy')?.scrollIntoView({behavior: 'smooth'});
+    navigate('academy');
   };
 
   const openProArea = () => {

@@ -17,7 +17,7 @@ interface AcademyPreviewProps {
 export const AcademyPreview: React.FC<AcademyPreviewProps> = ({
   onSelectCourse,
 }) => {
-  const {state} = useKynexa();
+  const {state, navigate} = useKynexa();
   const isIt = state.language === 'it';
   const t = copy[state.language].home.v2.academy;
 
@@ -34,9 +34,7 @@ export const AcademyPreview: React.FC<AcademyPreviewProps> = ({
           title={t.title}
           actionLabel={t.allCourses}
           actionIcon="arrow-up-right"
-          onAction={(triggerEl) =>
-            onSelectCourse(ACADEMY_COURSES_PREVIEW[0], triggerEl)
-          }
+          onAction={() => navigate('academy')}
         />
 
         {/* Desktop 3-column grid; Mobile horizontal scroll-snap with next card peek */}
