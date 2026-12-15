@@ -113,7 +113,6 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
 
   if (!isOpen) return null;
 
-  // 1. Kynexa Original Editorial Synopsis Mode (Coming Soon — no price, no buy CTA, no fake player)
   if (original) {
     const title = isIt ? original.titleIt : original.titleEn;
     const subtitle = isIt ? original.subtitleIt : original.subtitleEn;
@@ -130,7 +129,7 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
 
     return (
       <div
-        className="fixed inset-0 z-50 bg-[#211710]/75 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4"
+        className="dark-focus-surface fixed inset-0 z-50 bg-[#0C1017]/75 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4"
         role="dialog"
         aria-modal="true"
         aria-labelledby="academy-modal-title"
@@ -140,7 +139,7 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
       >
         <div
           ref={dialogRef}
-          className="bg-[#211710] border border-[#FFB347]/25 rounded-t-2xl sm:rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto shadow-2xl text-[#FFFCF7]"
+          className="bg-[#171D26] border border-[#343D49] rounded-t-2xl sm:rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto shadow-2xl text-[#F8F8F4]"
         >
           <div className="relative aspect-video overflow-hidden rounded-t-2xl">
             <ImageWithFallback
@@ -150,25 +149,25 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
               className="w-full h-full object-cover"
             />
             <div
-              className="absolute inset-0 bg-gradient-to-t from-[#211710] via-[#211710]/25 to-transparent"
+              className="absolute inset-0 bg-gradient-to-t from-[#171D26] via-[#171D26]/25 to-transparent"
               aria-hidden="true"
             />
             <button
               ref={closeBtnRef}
               type="button"
               onClick={onClose}
-              className="absolute top-3 right-3 w-11 h-11 rounded-full bg-[#160E09]/85 text-[#FFFCF7] hover:bg-[#160E09] flex items-center justify-center cursor-pointer"
+              className="absolute top-3 right-3 w-11 h-11 rounded-full bg-[#0C1017]/85 text-[#F8F8F4] hover:bg-[#0C1017] flex items-center justify-center cursor-pointer"
               aria-label={common.close}
             >
               <X className="w-5 h-5" />
             </button>
             <div className="absolute bottom-4 left-5 right-5 flex items-center justify-between gap-3">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFB347] text-[#211710] text-xs font-bold">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[4px] bg-[#D5E86C] text-[#171D26] text-xs font-semibold">
                 <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{ac.originalBadge}</span>
               </span>
               {category && (
-                <span className="text-xs font-medium text-[#EAE0D3]">
+                <span className="text-xs font-medium text-[#E8EBEF]">
                   {isIt ? category.nameIt : category.nameEn}
                 </span>
               )}
@@ -179,23 +178,23 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
             <div className="space-y-2">
               <h2
                 id="academy-modal-title"
-                className="text-2xl font-extrabold text-[#FFFCF7] tracking-tight"
+                className="text-2xl font-bold text-[#F8F8F4] tracking-tight"
               >
                 {title}
               </h2>
-              <p className="text-sm font-medium text-[#FFB347]">{subtitle}</p>
-              <p className="text-sm text-[#EAE0D3] leading-relaxed pt-1">
+              <p className="text-sm font-medium text-[#FF6B35]">{subtitle}</p>
+              <p className="text-sm text-[#E8EBEF] leading-relaxed pt-1">
                 {synopsis}
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-5 text-xs text-[#DDD1C2] py-3 border-y border-[#FFB347]/15">
+            <div className="flex flex-wrap items-center gap-5 text-xs text-[#D9DEE5] py-3 border-y border-[#343D49]">
               {instructor && (
                 <span className="inline-flex items-center gap-2">
-                  <User className="w-4 h-4 text-[#FFB347]" aria-hidden="true" />
+                  <User className="w-4 h-4 text-[#FF6B35]" aria-hidden="true" />
                   <span>
                     {ac.instructorLabel}:{' '}
-                    <strong className="text-[#FFFCF7]">
+                    <strong className="text-[#F8F8F4]">
                       {instructor.name}
                     </strong>
                   </span>
@@ -203,21 +202,21 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
               )}
               <span className="inline-flex items-center gap-2">
                 <BookOpen
-                  className="w-4 h-4 text-[#FFB347]"
+                  className="w-4 h-4 text-[#FF6B35]"
                   aria-hidden="true"
                 />
                 <span>
                   {ac.thematicFocusLabel}:{' '}
-                  <strong className="text-[#FFFCF7]">{thematic}</strong>
+                  <strong className="text-[#F8F8F4]">{thematic}</strong>
                 </span>
               </span>
             </div>
 
-            <div className="rounded-xl bg-[#2E2118] border border-[#FFB347]/20 p-4 space-y-1">
-              <p className="text-xs font-bold text-[#FFB347]">
+            <div className="rounded-xl bg-[#252D38] border border-[#343D49] p-4 space-y-1">
+              <p className="text-xs font-semibold text-[#D5E86C]">
                 {ac.originalPhaseTitle}
               </p>
-              <p className="text-xs text-[#DDD1C2] leading-relaxed">
+              <p className="text-xs text-[#D9DEE5] leading-relaxed">
                 {ac.originalPhaseBody}
               </p>
             </div>
@@ -226,7 +225,7 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-5 py-2.5 rounded-full border border-[#FFB347]/35 hover:bg-[#2E2118] text-xs font-semibold text-[#FFFCF7] cursor-pointer min-h-[44px]"
+                className="px-5 py-2.5 rounded-[12px] border border-[#485361] hover:bg-[#252D38] text-xs font-semibold text-[#F8F8F4] cursor-pointer min-h-[44px]"
               >
                 {ac.close}
               </button>
@@ -239,7 +238,7 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
                     tab: 'all',
                   });
                 }}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#FFB347] hover:bg-[#FFC266] text-[#211710] text-xs font-bold cursor-pointer min-h-[44px]"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-semibold cursor-pointer min-h-[44px]"
               >
                 <span>{ac.goToExplore}</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -251,7 +250,6 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
     );
   }
 
-  // 2. Published Course Preview Mode (supports both AcademyCoursePreview from Home and full Course)
   if (!course) return null;
   const resolvedCourse: Course = isFullCourse(course)
     ? course
@@ -283,7 +281,7 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#211710]/70 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4"
+      className="fixed inset-0 z-50 bg-[#0C1017]/70 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="academy-modal-title"
@@ -293,7 +291,7 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
     >
       <div
         ref={dialogRef}
-        className="bg-[#FFFCF7] border border-[#E9DFD2] rounded-t-2xl sm:rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl text-[#241A15]"
+        className="bg-[#FFFFFF] border border-[#D9DEE5] rounded-t-2xl sm:rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl text-[#171D26]"
       >
         <div className="relative aspect-video overflow-hidden rounded-t-2xl">
           <ImageWithFallback
@@ -303,24 +301,24 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
             className="w-full h-full object-cover"
           />
           <div
-            className="absolute inset-0 bg-gradient-to-t from-[#211710]/80 via-[#211710]/15 to-transparent"
+            className="absolute inset-0 bg-gradient-to-t from-[#171D26]/80 via-[#171D26]/18 to-transparent"
             aria-hidden="true"
           />
           <button
             ref={closeBtnRef}
             type="button"
             onClick={onClose}
-            className="absolute top-3 right-3 w-11 h-11 rounded-full bg-[#211710]/80 text-[#FFFCF7] hover:bg-[#211710] flex items-center justify-center cursor-pointer"
+            className="absolute top-3 right-3 w-11 h-11 rounded-full bg-[#171D26]/85 text-[#F8F8F4] hover:bg-[#171D26] flex items-center justify-center cursor-pointer"
             aria-label={common.close}
           >
             <X className="w-5 h-5" />
           </button>
           <div className="absolute bottom-4 left-5 right-5 flex items-end justify-between gap-4">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFB347] text-[#211710] text-xs font-bold">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[4px] bg-[#D5E86C] text-[#171D26] text-xs font-semibold">
               <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
               <span>{ac.phaseBadge}</span>
             </span>
-            <span className="text-lg font-extrabold text-[#FFFCF7] tabular-nums">
+            <span className="text-lg font-bold text-[#F8F8F4] tabular-nums">
               {price}
             </span>
           </div>
@@ -329,50 +327,50 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
         <div className="p-6 sm:p-7 space-y-5">
           <div className="space-y-1.5">
             {category && (
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#9E4702]">
+              <p className="kynexa-eyebrow text-[#BD431A]">
                 {isIt ? category.nameIt : category.nameEn} · {levelLabel}
               </p>
             )}
             <h2
               id="academy-modal-title"
-              className="text-2xl font-extrabold text-[#241A15] tracking-tight"
+              className="text-2xl font-bold text-[#171D26] tracking-tight"
             >
               {title}
             </h2>
-            <p className="text-sm text-[#5C4E44] leading-relaxed">{summary}</p>
+            <p className="text-sm text-[#485361] leading-relaxed">{summary}</p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#5C4E44] py-3 border-y border-[#E9DFD2]">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#485361] py-3 border-y border-[#D9DEE5]">
             {instructor && (
               <span className="inline-flex items-center gap-2">
                 <ImageWithFallback
                   src={instructor.avatarUrl}
                   alt={instructor.name}
                   sizes="24px"
-                  className="w-6 h-6 rounded-full object-cover border border-[#E9DFD2]"
+                  className="w-6 h-6 rounded-full object-cover border border-[#D9DEE5]"
                 />
                 <span>
                   {ac.instructorLabel}:{' '}
-                  <strong className="text-[#241A15]">{instructor.name}</strong>
+                  <strong className="text-[#171D26]">{instructor.name}</strong>
                 </span>
               </span>
             )}
             <span className="inline-flex items-center gap-1.5 tabular-nums">
-              <Clock className="w-4 h-4 text-[#9E4702]" aria-hidden="true" />
+              <Clock className="w-4 h-4 text-[#BD431A]" aria-hidden="true" />
               <span>{duration}</span>
             </span>
             <span className="inline-flex items-center gap-1.5 tabular-nums">
-              <Layers className="w-4 h-4 text-[#9E4702]" aria-hidden="true" />
+              <Layers className="w-4 h-4 text-[#BD431A]" aria-hidden="true" />
               <span>
                 {resolvedCourse.modulesCount}{' '}
                 {isIt ? 'moduli' : 'modules'}
               </span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <Globe className="w-4 h-4 text-[#9E4702]" aria-hidden="true" />
+              <Globe className="w-4 h-4 text-[#BD431A]" aria-hidden="true" />
               <span>
                 {ac.languagesLabel}:{' '}
-                <strong className="text-[#241A15]">
+                <strong className="text-[#171D26]">
                   {resolvedCourse.audioLanguage}
                 </strong>{' '}
                 · {ac.subtitlesLabel}:{' '}
@@ -383,14 +381,14 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div className="space-y-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#9E4702]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#BD431A]">
                 {ac.modulesLabel}
               </p>
-              <ul className="space-y-1.5 text-sm text-[#241A15]">
+              <ul className="space-y-1.5 text-sm text-[#171D26]">
                 {modules.map((mod) => (
                   <li key={mod} className="flex items-start gap-2.5">
                     <span
-                      className="w-1.5 h-1.5 rounded-full bg-[#9E4702] mt-2 shrink-0"
+                      className="w-1.5 h-1.5 rounded-full bg-[#BD431A] mt-2 shrink-0"
                       aria-hidden="true"
                     />
                     <span>{mod}</span>
@@ -400,14 +398,14 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
             </div>
 
             <div className="space-y-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#9E4702]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#BD431A]">
                 {ac.objectivesLabel}
               </p>
-              <ul className="space-y-1.5 text-sm text-[#241A15]">
+              <ul className="space-y-1.5 text-sm text-[#171D26]">
                 {objectives.map((obj) => (
                   <li key={obj} className="flex items-start gap-2">
                     <Check
-                      className="w-4 h-4 text-[#9E4702] mt-0.5 shrink-0"
+                      className="w-4 h-4 text-[#BD431A] mt-0.5 shrink-0"
                       aria-hidden="true"
                     />
                     <span>{obj}</span>
@@ -417,14 +415,14 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
             </div>
           </div>
 
-          <div className="text-xs text-[#5C4E44]">
-            <strong className="text-[#241A15]">{ac.audienceLabel}:</strong>{' '}
+          <div className="text-xs text-[#485361]">
+            <strong className="text-[#171D26]">{ac.audienceLabel}:</strong>{' '}
             {targetAudience}
           </div>
 
-          <div className="rounded-xl bg-[#F3EBDD] border border-[#E9DFD2] p-4 space-y-1">
-            <p className="text-xs font-bold text-[#241A15]">{ac.phaseTitle}</p>
-            <p className="text-xs text-[#4A3D34] leading-relaxed">
+          <div className="rounded-xl bg-[#E8EBEF] border border-[#D9DEE5] p-4 space-y-1">
+            <p className="text-xs font-semibold text-[#171D26]">{ac.phaseTitle}</p>
+            <p className="text-xs text-[#343D49] leading-relaxed">
               {ac.phaseBody}
             </p>
           </div>
@@ -433,7 +431,7 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2.5 rounded-full border border-[#E9DFD2] hover:bg-[#F3EBDD] text-xs font-semibold text-[#241A15] cursor-pointer min-h-[44px]"
+              className="px-5 py-2.5 rounded-[12px] border border-[#626D7B] hover:bg-[#E8EBEF] text-xs font-semibold text-[#171D26] cursor-pointer min-h-[44px]"
             >
               {ac.close}
             </button>
@@ -445,7 +443,7 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
                   onClose();
                   onFilterByInstructor(instructor.id);
                 }}
-                className="px-5 py-2.5 rounded-full border border-[#241A15]/25 hover:border-[#9E4702] hover:text-[#9E4702] text-xs font-semibold text-[#241A15] cursor-pointer min-h-[44px]"
+                className="px-5 py-2.5 rounded-[12px] border border-[#171D26]/30 hover:border-[#BD431A] hover:text-[#BD431A] text-xs font-semibold text-[#171D26] cursor-pointer min-h-[44px]"
               >
                 {ac.openInstructorCourses}
               </button>
@@ -458,11 +456,11 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
                   onClose();
                   navigate('academy');
                 }}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#211710] hover:bg-[#3A2B20] text-[#FFFCF7] text-xs font-semibold cursor-pointer min-h-[44px]"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[12px] bg-[#171D26] hover:bg-[#252D38] text-[#F8F8F4] text-xs font-semibold cursor-pointer min-h-[44px]"
               >
                 <span>{ac.goToAcademy}</span>
                 <ArrowRight
-                  className="w-3.5 h-3.5 text-[#FFB347]"
+                  className="w-3.5 h-3.5 text-[#FF6B35]"
                   aria-hidden="true"
                 />
               </button>
@@ -476,11 +474,11 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
                     tab: 'all',
                   });
                 }}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#211710] hover:bg-[#3A2B20] text-[#FFFCF7] text-xs font-semibold cursor-pointer min-h-[44px]"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[12px] bg-[#171D26] hover:bg-[#252D38] text-[#F8F8F4] text-xs font-semibold cursor-pointer min-h-[44px]"
               >
                 <span>{ac.goToExplore}</span>
                 <ArrowRight
-                  className="w-3.5 h-3.5 text-[#FFB347]"
+                  className="w-3.5 h-3.5 text-[#FF6B35]"
                   aria-hidden="true"
                 />
               </button>

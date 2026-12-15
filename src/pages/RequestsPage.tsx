@@ -249,11 +249,11 @@ export const RequestsPage: React.FC = () => {
     <div className="max-w-[1440px] mx-auto px-4 sm:px-8 py-10 space-y-8">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-1.5">
-          <p className="kynexa-eyebrow text-[#A74717]">
+          <p className="kynexa-eyebrow text-[#BD431A]">
             {isIt ? 'Domanda territoriale attiva' : 'Active territorial demand'}
           </p>
-          <h1 className="kynexa-h2 text-[#21160F]">{t.nav.publishRequest}</h1>
-          <p className="text-base text-[#705F50] max-w-2xl">
+          <h1 className="kynexa-h2 text-[#171D26]">{t.nav.publishRequest}</h1>
+          <p className="text-base text-[#485361] max-w-2xl">
             {isIt
               ? 'Parti da una domanda concreta: unisci richieste compatibili per uno stage nella tua città oppure chiedi un esperto per un incarico individuale.'
               : 'Start from concrete local demand: combine compatible requests for a workshop in your city or request a 1-on-1 specialist.'}
@@ -263,9 +263,9 @@ export const RequestsPage: React.FC = () => {
         <button
           type="button"
           onClick={fillAnakinCase}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#FFB563] text-[#21160F] hover:bg-[#FFD49A] text-xs font-bold cursor-pointer min-h-[44px] self-start md:self-auto shadow-sm"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-[#FF6B35] text-[#171D26] hover:bg-[#E65320] text-xs font-bold cursor-pointer min-h-[44px] self-start md:self-auto shadow-sm transition-colors"
         >
-          <Sparkles className="w-3.5 h-3.5 text-[#21160F]" aria-hidden="true" />
+          <Sparkles className="w-3.5 h-3.5 text-[#171D26]" aria-hidden="true" />
           <span>
             {isIt
               ? 'Precompila scenario demo: Anakin (Bologna · 15 mag 2027)'
@@ -275,14 +275,14 @@ export const RequestsPage: React.FC = () => {
       </div>
 
       {/* Mode Switcher */}
-      <div className="inline-flex flex-wrap bg-white border border-[#DFD3C3] rounded-full p-1 gap-1 shadow-xs">
+      <div className="inline-flex flex-wrap bg-white border border-[#CDD2D9] rounded-[12px] p-1 gap-1 shadow-xs">
         <button
           type="button"
           onClick={() => setMode('group')}
-          className={`px-5 py-2 rounded-full text-xs sm:text-sm font-semibold cursor-pointer min-h-[42px] transition-colors ${
+          className={`px-5 py-2 rounded-[10px] text-xs sm:text-sm font-semibold cursor-pointer min-h-[42px] transition-colors ${
             mode === 'group'
-              ? 'bg-[#21160F] text-[#FCF7EF]'
-              : 'text-[#34291E] hover:bg-[#EFE5D6]/60'
+              ? 'bg-[#171D26] text-[#F8F8F4] dark-focus-surface'
+              : 'text-[#343D49] hover:bg-[#E8EBEF]'
           }`}
         >
           {isIt ? 'Richiedi stage di gruppo' : 'Request group workshop'}
@@ -290,10 +290,10 @@ export const RequestsPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setMode('individual')}
-          className={`px-5 py-2 rounded-full text-xs sm:text-sm font-semibold cursor-pointer min-h-[42px] transition-colors ${
+          className={`px-5 py-2 rounded-[10px] text-xs sm:text-sm font-semibold cursor-pointer min-h-[42px] transition-colors ${
             mode === 'individual'
-              ? 'bg-[#21160F] text-[#FCF7EF]'
-              : 'text-[#34291E] hover:bg-[#EFE5D6]/60'
+              ? 'bg-[#171D26] text-[#F8F8F4] dark-focus-surface'
+              : 'text-[#343D49] hover:bg-[#E8EBEF]'
           }`}
         >
           {isIt ? 'Chiedi esperto nella tua città' : 'Request expert in your city'}
@@ -307,12 +307,12 @@ export const RequestsPage: React.FC = () => {
             onSubmit={handleGroupSubmit}
             className="lg:col-span-7 kynexa-card-light p-6 sm:p-8 space-y-6"
           >
-            <div className="flex items-center justify-between gap-2 pb-4 border-b border-[#EFE5D6]">
+            <div className="flex items-center justify-between gap-2 pb-4 border-b border-[#E8EBEF]">
               <div>
-                <p className="kynexa-eyebrow text-[#A74717]">
+                <p className="kynexa-eyebrow text-[#BD431A]">
                   {isIt ? 'Passo 1 · 2 · 3' : 'Step 1 · 2 · 3'}
                 </p>
-                <h2 className="text-xl font-bold text-[#21160F] mt-1">
+                <h2 className="text-xl font-display font-bold text-[#171D26] mt-1">
                   {isIt
                     ? 'Nuova richiesta di stage territoriale'
                     : 'New local workshop demand'}
@@ -324,7 +324,7 @@ export const RequestsPage: React.FC = () => {
               <div>
                 <label
                   htmlFor="req-disc"
-                  className="block text-xs font-semibold text-[#34291E] mb-1.5"
+                  className="block text-xs font-semibold text-[#171D26] mb-1.5"
                 >
                   {t.home.searchDiscipline}
                 </label>
@@ -332,7 +332,7 @@ export const RequestsPage: React.FC = () => {
                   id="req-disc"
                   value={discipline}
                   onChange={(e) => setDiscipline(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl border border-[#DFD3C3] text-sm bg-[#FCF7EF]"
+                  className="w-full h-11 px-3 rounded-[8px] border border-[#626D7B] text-sm bg-white text-[#171D26]"
                 >
                   <option value="Mantrailing">Mantrailing</option>
                   <option value="Nosework">Nosework</option>
@@ -345,7 +345,7 @@ export const RequestsPage: React.FC = () => {
               <div>
                 <label
                   htmlFor="req-trainer"
-                  className="block text-xs font-semibold text-[#34291E] mb-1.5"
+                  className="block text-xs font-semibold text-[#171D26] mb-1.5"
                 >
                   {isIt ? 'Docente desiderato (facoltativo)' : 'Preferred trainer (optional)'}
                 </label>
@@ -353,7 +353,7 @@ export const RequestsPage: React.FC = () => {
                   id="req-trainer"
                   value={targetTrainerId}
                   onChange={(e) => setTargetTrainerId(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl border border-[#DFD3C3] text-sm bg-[#FCF7EF]"
+                  className="w-full h-11 px-3 rounded-[8px] border border-[#626D7B] text-sm bg-white text-[#171D26]"
                 >
                   <option value="">
                     {isIt ? 'Aperto a docenti verificati' : 'Open to verified trainers'}
@@ -368,7 +368,7 @@ export const RequestsPage: React.FC = () => {
             </div>
 
             <div>
-              <span className="block text-xs font-semibold text-[#34291E] mb-2">
+              <span className="block text-xs font-semibold text-[#171D26] mb-2">
                 {isIt
                   ? 'Città raggiungibili (puoi includere aree vicine, es. Reggio Emilia)'
                   : 'Reachable cities (include nearby cities)'}
@@ -381,10 +381,10 @@ export const RequestsPage: React.FC = () => {
                       key={c}
                       type="button"
                       onClick={() => toggleCity(c)}
-                      className={`px-3.5 py-2 rounded-full text-xs font-semibold border cursor-pointer min-h-[40px] transition-colors ${
+                      className={`px-3.5 py-2 rounded-[10px] text-xs font-semibold border cursor-pointer min-h-[40px] transition-colors ${
                         active
-                          ? 'bg-[#21160F] text-[#FCF7EF] border-[#21160F]'
-                          : 'bg-[#FCF7EF] text-[#34291E] border-[#DFD3C3] hover:bg-[#EFE5D6]'
+                          ? 'bg-[#171D26] text-[#F8F8F4] border-[#171D26] dark-focus-surface'
+                          : 'bg-[#F8F8F4] text-[#343D49] border-[#CDD2D9] hover:bg-[#E8EBEF]'
                       }`}
                     >
                       {c}
@@ -393,7 +393,7 @@ export const RequestsPage: React.FC = () => {
                 })}
               </div>
               {cityError && (
-                <p className="text-xs font-semibold text-red-700 mt-1.5" role="alert">
+                <p className="text-xs font-semibold text-[#B91C1C] mt-1.5" role="alert">
                   {isIt
                     ? 'Seleziona almeno una città prima di inviare la richiesta.'
                     : 'Please select at least one city before submitting.'}
@@ -405,7 +405,7 @@ export const RequestsPage: React.FC = () => {
               <div>
                 <label
                   htmlFor="req-date-start"
-                  className="block text-xs font-semibold text-[#34291E] mb-1.5"
+                  className="block text-xs font-semibold text-[#171D26] mb-1.5"
                 >
                   {isIt ? 'Data disponibile (dal)' : 'Available from'}
                 </label>
@@ -418,13 +418,13 @@ export const RequestsPage: React.FC = () => {
                     setDateStart(e.target.value);
                     if (e.target.value > dateEnd) setDateEnd(e.target.value);
                   }}
-                  className="w-full h-11 px-3 rounded-xl border border-[#DFD3C3] text-sm bg-[#FCF7EF] tabular-nums"
+                  className="w-full h-11 px-3 rounded-[8px] border border-[#626D7B] text-sm bg-white text-[#171D26] tabular-nums"
                 />
               </div>
               <div>
                 <label
                   htmlFor="req-date-end"
-                  className="block text-xs font-semibold text-[#34291E] mb-1.5"
+                  className="block text-xs font-semibold text-[#171D26] mb-1.5"
                 >
                   {isIt ? 'Fino al' : 'Until'}
                 </label>
@@ -434,13 +434,13 @@ export const RequestsPage: React.FC = () => {
                   required
                   value={dateEnd}
                   onChange={(e) => setDateEnd(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl border border-[#DFD3C3] text-sm bg-[#FCF7EF] tabular-nums"
+                  className="w-full h-11 px-3 rounded-[8px] border border-[#626D7B] text-sm bg-white text-[#171D26] tabular-nums"
                 />
               </div>
               <div>
                 <label
                   htmlFor="req-lang"
-                  className="block text-xs font-semibold text-[#34291E] mb-1.5"
+                  className="block text-xs font-semibold text-[#171D26] mb-1.5"
                 >
                   {t.home.searchLanguage}
                 </label>
@@ -448,7 +448,7 @@ export const RequestsPage: React.FC = () => {
                   id="req-lang"
                   value={language}
                   onChange={(e) => setLanguage(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl border border-[#DFD3C3] text-sm bg-[#FCF7EF]"
+                  className="w-full h-11 px-3 rounded-[8px] border border-[#626D7B] text-sm bg-white text-[#171D26]"
                 >
                   <option value="IT">Italiano (IT)</option>
                   <option value="EN">English (EN)</option>
@@ -458,9 +458,9 @@ export const RequestsPage: React.FC = () => {
             </div>
 
             {/* Spot Type & Dog Selector */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[#EFE5D6]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[#E8EBEF]">
               <div>
-                <span className="block text-xs font-semibold text-[#34291E] mb-2">
+                <span className="block text-xs font-semibold text-[#171D26] mb-2">
                   {isIt ? 'Tipo di partecipazione' : 'Participation type'}
                 </span>
                 <div className="grid grid-cols-2 gap-2">
@@ -468,10 +468,10 @@ export const RequestsPage: React.FC = () => {
                     type="button"
                     disabled={accountDogs.length === 0}
                     onClick={() => setSpotType('with_dog')}
-                    className={`px-3 py-2.5 rounded-full text-xs font-semibold border cursor-pointer min-h-[44px] disabled:opacity-45 disabled:cursor-not-allowed ${
+                    className={`px-3 py-2.5 rounded-[12px] text-xs font-semibold border cursor-pointer min-h-[44px] disabled:opacity-45 disabled:cursor-not-allowed transition-colors ${
                       spotType === 'with_dog'
-                        ? 'bg-[#21160F] text-[#FCF7EF] border-[#21160F]'
-                        : 'bg-[#FCF7EF] text-[#34291E] border-[#DFD3C3]'
+                        ? 'bg-[#171D26] text-[#F8F8F4] border-[#171D26] dark-focus-surface'
+                        : 'bg-[#F8F8F4] text-[#343D49] border-[#CDD2D9] hover:bg-[#E8EBEF]'
                     }`}
                   >
                     {t.common.withDog}
@@ -479,17 +479,17 @@ export const RequestsPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setSpotType('auditor')}
-                    className={`px-3 py-2.5 rounded-full text-xs font-semibold border cursor-pointer min-h-[44px] ${
+                    className={`px-3 py-2.5 rounded-[12px] text-xs font-semibold border cursor-pointer min-h-[44px] transition-colors ${
                       spotType === 'auditor'
-                        ? 'bg-[#21160F] text-[#FCF7EF] border-[#21160F]'
-                        : 'bg-[#FCF7EF] text-[#34291E] border-[#DFD3C3]'
+                        ? 'bg-[#171D26] text-[#F8F8F4] border-[#171D26] dark-focus-surface'
+                        : 'bg-[#F8F8F4] text-[#343D49] border-[#CDD2D9] hover:bg-[#E8EBEF]'
                     }`}
                   >
                     {t.common.auditor}
                   </button>
                 </div>
                 {accountDogs.length === 0 && (
-                  <p className="text-[11px] text-[#705F50] mt-1.5">
+                  <p className="text-[11px] text-[#485361] mt-1.5">
                     {isIt
                       ? 'Senza un cane registrato partecipi automaticamente da uditore.'
                       : 'Without a registered dog you automatically join as an auditor.'}
@@ -501,7 +501,7 @@ export const RequestsPage: React.FC = () => {
                 <div>
                   <label
                     htmlFor="req-dog"
-                    className="block text-xs font-semibold text-[#34291E] mb-1.5"
+                    className="block text-xs font-semibold text-[#171D26] mb-1.5"
                   >
                     {isIt ? 'Cane partecipante' : 'Participating dog'}
                   </label>
@@ -509,7 +509,7 @@ export const RequestsPage: React.FC = () => {
                     id="req-dog"
                     value={selectedDogId}
                     onChange={(e) => setSelectedDogId(e.target.value)}
-                    className="w-full h-11 px-3 rounded-xl border border-[#DFD3C3] text-sm bg-[#FCF7EF]"
+                    className="w-full h-11 px-3 rounded-[8px] border border-[#626D7B] text-sm bg-white text-[#171D26]"
                   >
                     {accountDogs.map((d) => (
                       <option key={d.id} value={d.id}>
@@ -517,7 +517,7 @@ export const RequestsPage: React.FC = () => {
                       </option>
                     ))}
                   </select>
-                  <p className="text-[11px] text-[#705F50] mt-1.5">
+                  <p className="text-[11px] text-[#485361] mt-1.5">
                     {isIt
                       ? 'Condivide solo esperienza e disponibilità; diario privato escluso.'
                       : 'Shares only experience & availability; private diary stays excluded.'}
@@ -527,20 +527,20 @@ export const RequestsPage: React.FC = () => {
             </div>
 
             {/* Private Budget */}
-            <div className="bg-[#FFF9EF] border border-[#DFD3C3] rounded-2xl p-4 sm:p-5">
+            <div className="bg-[#E8EBEF] border border-[#CDD2D9] rounded-2xl p-4 sm:p-5">
               <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor="req-budget"
-                  className="text-xs font-bold text-[#21160F] flex items-center gap-1.5"
+                  className="text-xs font-bold text-[#171D26] flex items-center gap-1.5"
                 >
-                  <Lock className="w-3.5 h-3.5 text-[#A74717]" aria-hidden="true" />
+                  <Lock className="w-3.5 h-3.5 text-[#963818]" aria-hidden="true" />
                   <span>
                     {isIt
                       ? 'Budget massimo privato (€)'
                       : 'Private maximum budget (€)'}
                   </span>
                 </label>
-                <span className="text-lg font-extrabold text-[#A74717] tabular-nums">
+                <span className="text-lg font-extrabold text-[#963818] tabular-nums">
                   {privateBudget} €
                 </span>
               </div>
@@ -552,14 +552,14 @@ export const RequestsPage: React.FC = () => {
                 step={5}
                 value={privateBudget}
                 onChange={(e) => setPrivateBudget(Number(e.target.value))}
-                className="w-full mt-2 accent-[#A74717]"
+                className="w-full mt-2 accent-[#963818]"
               />
-              <p className="text-xs text-[#705F50] mt-1.5">{t.common.privateNotice}</p>
+              <p className="text-xs text-[#343D49] mt-1.5">{t.common.privateNotice}</p>
             </div>
 
             <button
               type="submit"
-              className="w-full px-6 py-3.5 rounded-full bg-[#FFB563] hover:bg-[#FFD49A] text-[#21160F] text-sm font-bold cursor-pointer min-h-[48px] transition-colors"
+              className="w-full px-6 py-3.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-sm font-bold cursor-pointer min-h-[48px] transition-colors"
             >
               {isIt ? 'Pubblica richiesta attiva (60 gg)' : 'Submit active demand (60 days)'}
             </button>
@@ -567,26 +567,26 @@ export const RequestsPage: React.FC = () => {
 
           {/* Live Compatibility Preview */}
           <aside className="lg:col-span-5 space-y-5">
-            <div className="bg-[#21160F] text-[#FCF7EF] border border-[#FFD49A]/18 rounded-[20px] p-6 space-y-4">
-              <p className="kynexa-eyebrow text-[#FFB563]">
+            <div className="bg-[#171D26] text-[#F8F8F4] border border-[#343D49] rounded-2xl p-6 space-y-4 dark-focus-surface">
+              <p className="kynexa-eyebrow text-[#FF6B35]">
                 {isIt ? 'Stima compatibilità in tempo reale' : 'Live compatibility preview'}
               </p>
-              <h3 className="text-xl font-bold text-[#FCF7EF]">
+              <h3 className="text-xl font-display font-bold text-[#F8F8F4]">
                 {discipline} ·{' '}
                 {primaryCity || (isIt ? 'Seleziona città' : 'Select city')}
               </h3>
-              <p className="text-xs text-[#EFE5D6]/80 leading-relaxed">
+              <p className="text-xs text-[#D9DEE5] leading-relaxed">
                 {isIt
                   ? 'Cambiando città, data o budget massimo, il conteggio aggregato si aggiorna subito senza esporre dati individuali.'
                   : 'Changing city, date, or max budget updates the aggregated match count without exposing individual data.'}
               </p>
 
-              <dl className="mt-4 space-y-3 border-t border-[#FFD49A]/15 pt-4">
+              <dl className="mt-4 space-y-3 border-t border-[#343D49] pt-4">
                 <div className="flex items-center justify-between text-sm">
-                  <dt className="text-[#EFE5D6]/80">
+                  <dt className="text-[#D9DEE5]">
                     {isIt ? 'Interessati nell’area' : 'Interested in area'}
                   </dt>
-                  <dd className="font-bold text-[#FCF7EF] tabular-nums">
+                  <dd className="font-bold text-[#F8F8F4] tabular-nums">
                     {liveStats.visibleToTrainer && liveStats.totalInterested !== null
                       ? liveStats.totalInterested
                       : isIt
@@ -595,12 +595,12 @@ export const RequestsPage: React.FC = () => {
                   </dd>
                 </div>
                 <div className="flex items-center justify-between text-sm">
-                  <dt className="text-[#EFE5D6]/80">
+                  <dt className="text-[#D9DEE5]">
                     {isIt
                       ? `Compatibili con la data (${formatLocalDate(dateStart, state.language)})`
                       : `Compatible with date (${formatLocalDate(dateStart, state.language)})`}
                   </dt>
-                  <dd className="font-bold text-[#FCF7EF] tabular-nums">
+                  <dd className="font-bold text-[#F8F8F4] tabular-nums">
                     {liveStats.dateSegmentVisible && liveStats.dateCompatible !== null
                       ? liveStats.dateCompatible
                       : isIt
@@ -609,12 +609,12 @@ export const RequestsPage: React.FC = () => {
                   </dd>
                 </div>
                 <div className="flex items-center justify-between text-sm">
-                  <dt className="text-[#EFE5D6]/80">
+                  <dt className="text-[#D9DEE5]">
                     {isIt
                       ? `Accettano almeno ${privateBudget} €`
                       : `Accept at least €${privateBudget}`}
                   </dt>
-                  <dd className="font-bold text-[#FFB563] tabular-nums">
+                  <dd className="font-bold text-[#D5E86C] tabular-nums">
                     {liveStats.priceSegmentVisible &&
                     liveStats.priceAndDateCompatible !== null
                       ? liveStats.priceAndDateCompatible
@@ -625,7 +625,7 @@ export const RequestsPage: React.FC = () => {
                 </div>
               </dl>
 
-              <div className="mt-4 pt-4 border-t border-[#FFD49A]/15 text-xs text-[#EFE5D6]/80 leading-relaxed">
+              <div className="mt-4 pt-4 border-t border-[#343D49] text-xs text-[#D9DEE5] leading-relaxed">
                 {liveStats.visibleToTrainer
                   ? isIt
                     ? 'Soglia minima di visibilità docenti (5+) superata: il professionista vede il numero aggregato e può proporre date e sede.'
@@ -638,12 +638,12 @@ export const RequestsPage: React.FC = () => {
 
             {/* Active demands of current user */}
             <div className="kynexa-card-light p-6 space-y-3">
-              <h3 className="text-base font-bold text-[#21160F]">
+              <h3 className="text-base font-display font-bold text-[#171D26]">
                 {isIt ? 'Le tue richieste stage attive' : 'Your active workshop demands'} (
                 {myDemands.length})
               </h3>
               {myDemands.length === 0 ? (
-                <p className="text-xs text-[#705F50]">
+                <p className="text-xs text-[#485361]">
                   {isIt
                     ? 'Nessuna richiesta stage inviata da questo account. Compila il modulo a fianco per iniziare.'
                     : 'No workshop demands submitted from this account yet. Use the form to create one.'}
@@ -653,14 +653,14 @@ export const RequestsPage: React.FC = () => {
                   {myDemands.map((d) => (
                     <div
                       key={d.id}
-                      className="p-3.5 rounded-2xl border border-[#DFD3C3] bg-[#FCF7EF] space-y-2"
+                      className="p-3.5 rounded-2xl border border-[#CDD2D9] bg-[#F8F8F4] space-y-2"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <p className="text-sm font-bold text-[#21160F]">
+                          <p className="text-sm font-bold text-[#171D26]">
                             {d.discipline} · {d.cities.join(', ')}
                           </p>
-                          <p className="text-xs text-[#705F50] tabular-nums">
+                          <p className="text-xs text-[#485361] tabular-nums">
                             {d.dateWindowEnd && d.dateWindowEnd !== d.dateWindowStart
                               ? `${formatLocalDate(d.dateWindowStart, state.language)} – ${formatLocalDate(
                                   d.dateWindowEnd,
@@ -674,12 +674,12 @@ export const RequestsPage: React.FC = () => {
                             · {isIt ? 'Max privato' : 'Private max'} {d.privateMaxBudgetEur} €
                           </p>
                         </div>
-                        <span className="text-[11px] font-semibold text-[#A74717]">
+                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-[4px] bg-[#E8EBEF] text-[#171D26] border border-[#CDD2D9]">
                           {t.statuses[d.status]}
                         </span>
                       </div>
                       {d.status === 'fulfilled' ? (
-                        <p className="text-[11px] text-[#705F50] pt-1">
+                        <p className="text-[11px] text-[#166534] font-semibold pt-1">
                           {isIt
                             ? 'Soddisfatta da una tua adesione confermata.'
                             : 'Fulfilled by your confirmed participation.'}
@@ -690,7 +690,7 @@ export const RequestsPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => updateDemandStatus(d.id, 'paused')}
-                              className="inline-flex items-center gap-1 text-xs font-medium text-[#34291E] hover:text-[#21160F] cursor-pointer py-1 min-h-[36px]"
+                              className="inline-flex items-center gap-1 text-xs font-medium text-[#343D49] hover:text-[#171D26] cursor-pointer py-1 min-h-[36px]"
                             >
                               <PauseCircle className="w-3.5 h-3.5" aria-hidden="true" />
                               <span>{isIt ? 'Metti in pausa' : 'Pause'}</span>
@@ -699,7 +699,7 @@ export const RequestsPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => updateDemandStatus(d.id, 'active')}
-                              className="inline-flex items-center gap-1 text-xs font-medium text-[#A74717] hover:underline cursor-pointer py-1 min-h-[36px]"
+                              className="inline-flex items-center gap-1 text-xs font-medium text-[#BD431A] hover:underline cursor-pointer py-1 min-h-[36px]"
                             >
                               <PlayCircle className="w-3.5 h-3.5" aria-hidden="true" />
                               <span>{isIt ? 'Riattiva' : 'Reactivate'}</span>
@@ -708,7 +708,7 @@ export const RequestsPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => updateDemandStatus(d.id, 'withdrawn')}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-red-700 hover:underline cursor-pointer py-1 ml-2 min-h-[36px]"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-[#B91C1C] hover:underline cursor-pointer py-1 ml-2 min-h-[36px]"
                           >
                             <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>{t.common.withdraw}</span>
@@ -729,12 +729,12 @@ export const RequestsPage: React.FC = () => {
             onSubmit={handleIndividualSubmit}
             className="lg:col-span-7 kynexa-card-light p-6 sm:p-8 space-y-5"
           >
-            <h2 className="text-xl font-bold text-[#21160F]">
+            <h2 className="text-xl font-display font-bold text-[#171D26]">
               {isIt
                 ? 'Richiesta individuale — esperto nella tua città'
                 : 'Individual request — specialist in your city'}
             </h2>
-            <p className="text-xs text-[#705F50] leading-relaxed">
+            <p className="text-xs text-[#485361] leading-relaxed">
               {isIt
                 ? 'Il professionista riceve solo una sintesi anonima senza recapiti. Se non è disponibile, può proporti un collega solo previa tua autorizzazione esplicita.'
                 : 'The specialist sees only an anonymized summary without contact details. Referrals to colleagues require your explicit consent.'}
@@ -743,7 +743,7 @@ export const RequestsPage: React.FC = () => {
             <div>
               <label
                 htmlFor="ind-trainer"
-                className="block text-xs font-semibold text-[#34291E] mb-1.5"
+                className="block text-xs font-semibold text-[#171D26] mb-1.5"
               >
                 {isIt ? 'Professionista destinatario' : 'Target specialist'}
               </label>
@@ -751,7 +751,7 @@ export const RequestsPage: React.FC = () => {
                 id="ind-trainer"
                 value={indTrainerId}
                 onChange={(e) => setIndTrainerId(e.target.value)}
-                className="w-full h-11 px-3 rounded-xl border border-[#DFD3C3] text-sm bg-[#FCF7EF]"
+                className="w-full h-11 px-3 rounded-[8px] border border-[#626D7B] text-sm bg-white text-[#171D26]"
               >
                 {state.trainers.map((tr) => (
                   <option key={tr.id} value={tr.id}>
@@ -764,7 +764,7 @@ export const RequestsPage: React.FC = () => {
             <div>
               <label
                 htmlFor="ind-service"
-                className="block text-xs font-semibold text-[#34291E] mb-1.5"
+                className="block text-xs font-semibold text-[#171D26] mb-1.5"
               >
                 {isIt ? 'Servizio richiesto' : 'Requested service'}
               </label>
@@ -774,14 +774,14 @@ export const RequestsPage: React.FC = () => {
                 value={indService}
                 onChange={(e) => setIndService(e.target.value)}
                 required
-                className="w-full h-11 px-3 rounded-xl border border-[#DFD3C3] text-sm bg-[#FCF7EF]"
+                className="w-full h-11 px-3 rounded-[8px] border border-[#626D7B] text-sm bg-white text-[#171D26]"
               />
             </div>
 
             <div>
               <label
                 htmlFor="ind-obj"
-                className="block text-xs font-semibold text-[#34291E] mb-1.5"
+                className="block text-xs font-semibold text-[#171D26] mb-1.5"
               >
                 {isIt ? 'Obiettivo e contesto' : 'Goal & context'}
               </label>
@@ -791,7 +791,7 @@ export const RequestsPage: React.FC = () => {
                 value={indObjective}
                 onChange={(e) => setIndObjective(e.target.value)}
                 required
-                className="w-full p-3 rounded-xl border border-[#DFD3C3] text-sm bg-[#FCF7EF]"
+                className="w-full p-3 rounded-[8px] border border-[#626D7B] text-sm bg-white text-[#171D26]"
               />
             </div>
 
@@ -799,7 +799,7 @@ export const RequestsPage: React.FC = () => {
               <div>
                 <label
                   htmlFor="ind-city"
-                  className="block text-xs font-semibold text-[#34291E] mb-1.5"
+                  className="block text-xs font-semibold text-[#171D26] mb-1.5"
                 >
                   {isIt ? 'Città' : 'City'}
                 </label>
@@ -808,13 +808,13 @@ export const RequestsPage: React.FC = () => {
                   type="text"
                   value={indCity}
                   onChange={(e) => setIndCity(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl border border-[#DFD3C3] text-sm bg-[#FCF7EF]"
+                  className="w-full h-11 px-3 rounded-[8px] border border-[#626D7B] text-sm bg-white text-[#171D26]"
                 />
               </div>
               <div>
                 <label
                   htmlFor="ind-dist"
-                  className="block text-xs font-semibold text-[#34291E] mb-1.5"
+                  className="block text-xs font-semibold text-[#171D26] mb-1.5"
                 >
                   {isIt ? 'Raggio max (km)' : 'Max distance (km)'}
                 </label>
@@ -823,13 +823,13 @@ export const RequestsPage: React.FC = () => {
                   type="number"
                   value={indDistance}
                   onChange={(e) => setIndDistance(Number(e.target.value))}
-                  className="w-full h-11 px-3 rounded-xl border border-[#DFD3C3] text-sm bg-[#FCF7EF] tabular-nums"
+                  className="w-full h-11 px-3 rounded-[8px] border border-[#626D7B] text-sm bg-white text-[#171D26] tabular-nums"
                 />
               </div>
               <div>
                 <label
                   htmlFor="ind-spend"
-                  className="block text-xs font-semibold text-[#34291E] mb-1.5"
+                  className="block text-xs font-semibold text-[#171D26] mb-1.5"
                 >
                   {isIt ? 'Fascia di spesa privata' : 'Private budget range'}
                 </label>
@@ -838,35 +838,35 @@ export const RequestsPage: React.FC = () => {
                   type="text"
                   value={indSpendRange}
                   onChange={(e) => setIndSpendRange(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl border border-[#DFD3C3] text-sm bg-[#FCF7EF]"
+                  className="w-full h-11 px-3 rounded-[8px] border border-[#626D7B] text-sm bg-white text-[#171D26]"
                 />
               </div>
             </div>
 
             <button
               type="submit"
-              className="w-full px-6 py-3.5 rounded-full bg-[#21160F] hover:bg-[#34291E] text-[#FCF7EF] text-sm font-bold cursor-pointer min-h-[48px] transition-colors"
+              className="w-full px-6 py-3.5 rounded-[12px] bg-[#171D26] hover:bg-[#252D38] text-[#F8F8F4] text-sm font-bold cursor-pointer min-h-[48px] dark-focus-surface transition-colors"
             >
               {isIt ? 'Invia richiesta individuale' : 'Send individual request'}
             </button>
           </form>
 
           <aside className="lg:col-span-5 kynexa-card-light p-6 space-y-4">
-            <h3 className="text-base font-bold text-[#21160F]">
+            <h3 className="text-base font-display font-bold text-[#171D26]">
               {isIt ? 'Le tue richieste individuali' : 'Your individual requests'} (
               {myIndRequests.length})
             </h3>
             {myIndRequests.map((req) => (
               <div
                 key={req.id}
-                className="p-4 rounded-2xl border border-[#DFD3C3] bg-[#FCF7EF] space-y-2.5"
+                className="p-4 rounded-2xl border border-[#CDD2D9] bg-[#F8F8F4] space-y-2.5"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="text-sm font-bold text-[#21160F]">
+                    <p className="text-sm font-bold text-[#171D26]">
                       {isIt ? req.serviceIt : req.serviceEn}
                     </p>
-                    <p className="text-xs text-[#705F50]">
+                    <p className="text-xs text-[#485361]">
                       {req.city} · {req.dateWindow} ·{' '}
                       {req.dogName ? `${req.dogName} · ` : ''}
                       {t.statuses[req.status]}
@@ -876,7 +876,7 @@ export const RequestsPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => updateIndividualRequestStatus(req.id, 'withdrawn')}
-                      className="text-xs font-semibold text-red-700 hover:underline cursor-pointer"
+                      className="text-xs font-semibold text-[#B91C1C] hover:underline cursor-pointer"
                     >
                       {t.common.withdraw}
                     </button>
@@ -887,9 +887,9 @@ export const RequestsPage: React.FC = () => {
                 {req.referrals.map((ref) => (
                   <div
                     key={ref.id}
-                    className="p-3.5 rounded-xl bg-white border border-[#FFB563] space-y-2"
+                    className="p-3.5 rounded-xl bg-white border border-[#FF6B35] space-y-2"
                   >
-                    <p className="text-xs font-bold text-[#A74717] flex items-center gap-1.5">
+                    <p className="text-xs font-bold text-[#BD431A] flex items-center gap-1.5">
                       <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>
                         {isIt
@@ -897,10 +897,10 @@ export const RequestsPage: React.FC = () => {
                           : `Referral proposed to ${ref.toColleagueName} (${ref.toColleagueCity})`}
                       </span>
                     </p>
-                    <p className="text-xs text-[#34291E]">
+                    <p className="text-xs text-[#343D49]">
                       {isIt ? ref.reasonIt : ref.reasonEn}
                     </p>
-                    <p className="text-[11px] text-[#705F50]">
+                    <p className="text-[11px] text-[#485361]">
                       {isIt ? ref.financialDisclosureIt : ref.financialDisclosureEn}
                     </p>
                     {ref.clientConsent === 'pending' ? (
@@ -910,7 +910,7 @@ export const RequestsPage: React.FC = () => {
                           onClick={() =>
                             respondClientReferralConsent(req.id, ref.id, 'authorized')
                           }
-                          className="px-4 py-2 rounded-full bg-[#FFB563] text-[#21160F] text-xs font-bold cursor-pointer min-h-[38px]"
+                          className="px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer min-h-[38px] transition-colors"
                         >
                           {isIt ? 'Autorizza rinvio' : 'Authorize referral'}
                         </button>
@@ -919,13 +919,13 @@ export const RequestsPage: React.FC = () => {
                           onClick={() =>
                             respondClientReferralConsent(req.id, ref.id, 'declined')
                           }
-                          className="px-4 py-2 rounded-full border border-[#DFD3C3] text-xs font-semibold cursor-pointer min-h-[38px]"
+                          className="px-4 py-2 rounded-[12px] border border-[#626D7B] bg-white hover:bg-[#E8EBEF] text-[#171D26] text-xs font-semibold cursor-pointer min-h-[38px] transition-colors"
                         >
                           {t.common.decline}
                         </button>
                       </div>
                     ) : (
-                      <p className="text-xs font-semibold text-[#21160F]">
+                      <p className="text-xs font-semibold text-[#171D26]">
                         {isIt ? 'Consenso:' : 'Consent:'}{' '}
                         {t.statuses[ref.clientConsent]} ·{' '}
                         {isIt ? 'Risposta collega:' : 'Colleague response:'}{' '}
@@ -940,7 +940,7 @@ export const RequestsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('events')}
-              className="w-full px-5 py-3 rounded-full border border-[#DFD3C3] hover:bg-[#EFE5D6]/60 text-xs font-semibold text-[#21160F] cursor-pointer min-h-[44px]"
+              className="w-full px-5 py-3 rounded-[12px] border border-[#626D7B] bg-white hover:bg-[#E8EBEF] text-xs font-semibold text-[#171D26] cursor-pointer min-h-[44px] transition-colors"
             >
               {isIt ? 'Vai agli eventi e proposte' : 'Go to events & proposals'}
             </button>

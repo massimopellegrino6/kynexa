@@ -1,6 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {Compass} from 'lucide-react';
 import imageVariantsRaw from '../data/imageVariants.json';
+import {loadLitterMediaUrl} from '../utils/litterImageStorage';
 
 interface ImageVariantInfo {
   width: number;
@@ -36,28 +37,51 @@ export const ImageWithFallback: React.FC<ImageWithFallbackProps> = ({
   height,
 }) => {
   const [failed, setFailed] = useState(false);
+  const [resolvedIdbUrl, setResolvedIdbUrl] = useState<string | null>(null);
 
-  // Reset error state whenever src changes
   useEffect(() => {
     setFailed(false);
+    if (!src || !src.startsWith('idb:')) {
+      setResolvedIdbUrl(null);
+      return;
+    }
+    let cancelled = false;
+    let createdObjectUrl: string | null = null;
+    loadLitterMediaUrl(src).then((url) => {
+      if (cancelled) {
+        if (url && url.startsWith('blob:')) URL.revokeObjectURL(url);
+        return;
+      }
+      createdObjectUrl = url && url.startsWith('blob:') ? url : null;
+      setResolvedIdbUrl(url);
+      if (!url) setFailed(true);
+    });
+    return () => {
+      cancelled = true;
+      if (createdObjectUrl) {
+        URL.revokeObjectURL(createdObjectUrl);
+      }
+    };
   }, [src]);
 
-  if (failed || !src) {
+  const effectiveSrc = src?.startsWith('idb:') ? resolvedIdbUrl || '' : src;
+
+  if (failed || !effectiveSrc) {
     return (
       <div
-        className={`flex flex-col items-center justify-center bg-[#F3EBDD] text-[#241A15] p-4 text-center ${className}`}
+        className={`flex flex-col items-center justify-center bg-[#E8EBEF] text-[#171D26] p-4 text-center ${className}`}
         role="img"
         aria-label={alt}
       >
-        <Compass className="w-6 h-6 text-[#C25E04] mb-2" aria-hidden="true" />
-        <span className="text-xs font-medium text-[#241A15] line-clamp-2 max-w-[20ch]">
+        <Compass className="w-6 h-6 text-[#BD431A] mb-2" aria-hidden="true" />
+        <span className="text-xs font-medium text-[#171D26] line-clamp-2 max-w-[20ch]">
           {alt}
         </span>
       </div>
     );
   }
 
-  const variant = IMAGE_VARIANTS[src];
+  const variant = IMAGE_VARIANTS[effectiveSrc];
   const resolvedWidth = width ?? variant?.width;
   const resolvedHeight = height ?? variant?.height;
   const resolvedDecoding =
@@ -69,7 +93,7 @@ export const ImageWithFallback: React.FC<ImageWithFallbackProps> = ({
       <picture className="contents">
         <source type="image/webp" srcSet={srcSet} sizes={sizes} />
         <img
-          src={src}
+          src={effectiveSrc}
           alt={alt}
           width={resolvedWidth}
           height={resolvedHeight}
@@ -87,7 +111,7 @@ export const ImageWithFallback: React.FC<ImageWithFallbackProps> = ({
 
   return (
     <img
-      src={src}
+      src={effectiveSrc}
       alt={alt}
       width={resolvedWidth}
       height={resolvedHeight}

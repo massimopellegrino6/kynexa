@@ -79,7 +79,7 @@ export const TeachOnKynexaModal: React.FC<TeachOnKynexaModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#211710]/70 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4"
+      className="fixed inset-0 z-50 bg-[#0C1017]/70 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="teach-kynexa-title"
@@ -89,21 +89,21 @@ export const TeachOnKynexaModal: React.FC<TeachOnKynexaModalProps> = ({
     >
       <div
         ref={dialogRef}
-        className="bg-[#FFFCF7] border border-[#E9DFD2] rounded-t-2xl sm:rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl text-[#241A15] p-6 sm:p-8 space-y-6"
+        className="bg-[#FFFFFF] border border-[#D9DEE5] rounded-t-2xl sm:rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl text-[#171D26] p-6 sm:p-8 space-y-6"
       >
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1.5">
-            <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#9E4702]">
+            <p className="inline-flex items-center gap-1.5 kynexa-eyebrow text-[#BD431A]">
               <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{tm.eyebrow}</span>
             </p>
             <h2
               id="teach-kynexa-title"
-              className="text-2xl sm:text-3xl font-extrabold text-[#241A15] tracking-tight"
+              className="text-2xl sm:text-3xl font-bold text-[#171D26] tracking-tight"
             >
               {tm.title}
             </h2>
-            <p className="text-sm text-[#5C4E44] leading-relaxed">
+            <p className="text-sm text-[#485361] leading-relaxed">
               {tm.subtitle}
             </p>
           </div>
@@ -112,31 +112,30 @@ export const TeachOnKynexaModal: React.FC<TeachOnKynexaModalProps> = ({
             ref={closeBtnRef}
             type="button"
             onClick={onClose}
-            className="w-11 h-11 rounded-full border border-[#E9DFD2] hover:bg-[#F3EBDD] flex items-center justify-center text-[#241A15] shrink-0 cursor-pointer"
+            className="w-11 h-11 rounded-xl border border-[#D9DEE5] hover:bg-[#E8EBEF] flex items-center justify-center text-[#171D26] shrink-0 cursor-pointer"
             aria-label={tm.close}
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Review Steps */}
         <div className="space-y-3">
-          <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#9E4702]">
+          <p className="kynexa-eyebrow text-[#BD431A]">
             {tm.stepsTitle}
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {tm.steps.map((step) => (
               <div
                 key={step.num}
-                className="rounded-xl bg-[#FAF7F1] border border-[#E9DFD2] p-4 space-y-1.5"
+                className="rounded-xl bg-[#F8F8F4] border border-[#D9DEE5] p-4 space-y-1.5"
               >
-                <span className="text-xs font-extrabold text-[#9E4702] tabular-nums">
+                <span className="text-xs font-bold text-[#BD431A] tabular-nums">
                   {step.num}
                 </span>
-                <h3 className="text-sm font-bold text-[#241A15]">
+                <h3 className="text-sm font-semibold text-[#171D26]">
                   {step.title}
                 </h3>
-                <p className="text-xs text-[#5C4E44] leading-relaxed">
+                <p className="text-xs text-[#485361] leading-relaxed">
                   {step.desc}
                 </p>
               </div>
@@ -144,24 +143,23 @@ export const TeachOnKynexaModal: React.FC<TeachOnKynexaModalProps> = ({
           </div>
         </div>
 
-        {/* Commercial Principles */}
         <div className="space-y-3">
-          <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#9E4702]">
+          <p className="kynexa-eyebrow text-[#BD431A]">
             {tm.modelsTitle}
           </p>
           <div className="space-y-2">
             {tm.models.map((m) => (
               <div
                 key={m.title}
-                className="rounded-xl bg-[#FAF7F1] border border-[#E9DFD2] px-4 py-3 flex items-start gap-3"
+                className="rounded-xl bg-[#F8F8F4] border border-[#D9DEE5] px-4 py-3 flex items-start gap-3"
               >
                 <ShieldCheck
-                  className="w-4 h-4 text-[#9E4702] mt-0.5 shrink-0"
+                  className="w-4 h-4 text-[#BD431A] mt-0.5 shrink-0"
                   aria-hidden="true"
                 />
                 <div className="space-y-0.5">
-                  <p className="text-sm font-bold text-[#241A15]">{m.title}</p>
-                  <p className="text-xs text-[#5C4E44] leading-relaxed">
+                  <p className="text-sm font-semibold text-[#171D26]">{m.title}</p>
+                  <p className="text-xs text-[#485361] leading-relaxed">
                     {m.desc}
                   </p>
                 </div>
@@ -170,12 +168,11 @@ export const TeachOnKynexaModal: React.FC<TeachOnKynexaModalProps> = ({
           </div>
         </div>
 
-        {/* Non-mutating Phase Note */}
-        <div className="rounded-xl bg-[#F3EBDD] border border-[#E9DFD2] p-4 space-y-1">
-          <p className="text-xs font-bold text-[#241A15]">
+        <div className="rounded-xl bg-[#E8EBEF] border border-[#D9DEE5] p-4 space-y-1">
+          <p className="text-xs font-semibold text-[#171D26]">
             {tm.phaseNoteTitle}
           </p>
-          <p className="text-xs text-[#4A3D34] leading-relaxed">
+          <p className="text-xs text-[#343D49] leading-relaxed">
             {tm.phaseNoteBody}
           </p>
         </div>
@@ -184,7 +181,7 @@ export const TeachOnKynexaModal: React.FC<TeachOnKynexaModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2.5 rounded-full border border-[#E9DFD2] hover:bg-[#F3EBDD] text-xs font-semibold text-[#241A15] cursor-pointer min-h-[44px]"
+            className="px-5 py-2.5 rounded-[12px] border border-[#626D7B] hover:bg-[#E8EBEF] text-xs font-semibold text-[#171D26] cursor-pointer min-h-[44px]"
           >
             {tm.close}
           </button>
@@ -194,10 +191,10 @@ export const TeachOnKynexaModal: React.FC<TeachOnKynexaModalProps> = ({
               onClose();
               navigate('explore', undefined, {tab: 'trainers'});
             }}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#211710] hover:bg-[#3A2B20] text-[#FFFCF7] text-xs font-semibold cursor-pointer min-h-[44px]"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[12px] bg-[#171D26] hover:bg-[#252D38] text-[#F8F8F4] text-xs font-semibold cursor-pointer min-h-[44px]"
           >
             <span>{tm.exploreTrainersCta}</span>
-            <ArrowRight className="w-3.5 h-3.5 text-[#FFB347]" aria-hidden="true" />
+            <ArrowRight className="w-3.5 h-3.5 text-[#FF6B35]" aria-hidden="true" />
           </button>
         </div>
       </div>

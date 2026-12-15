@@ -12,10 +12,9 @@ export const LittersPreview: React.FC = () => {
   const t = copy[state.language].home.v2.litters;
 
   return (
-    <section className="w-full overflow-hidden border-y border-[#E9DFD2]">
+    <section className="w-full overflow-hidden border-y border-[#D9DEE5]">
       <div className="flex flex-col lg:flex-row">
-        {/* Left 55%: Full-bleed emotional Lagotto puppy litter photograph */}
-        <div className="lg:w-[55%] relative min-h-[280px] sm:min-h-[360px] lg:min-h-[440px] bg-[#211710] overflow-hidden">
+        <div className="lg:w-[55%] relative min-h-[280px] sm:min-h-[360px] lg:min-h-[440px] bg-[#171D26] overflow-hidden">
           <ImageWithFallback
             src={IMAGES.breedersLagottoLitter}
             alt={
@@ -29,22 +28,22 @@ export const LittersPreview: React.FC = () => {
           />
         </div>
 
-        {/* Right 45%: Warm #F3EBDD Editorial Split Panel */}
-        <div className="lg:w-[45%] relative bg-[#F3EBDD] text-[#241A15] px-5 sm:px-10 lg:px-14 py-12 sm:py-16 flex flex-col justify-center overflow-hidden">
+        {/* Right 45%: Mist #E8EBEF Secondary Editorial Split Panel */}
+        <div className="lg:w-[45%] relative bg-[#E8EBEF] text-[#171D26] px-5 sm:px-10 lg:px-14 py-12 sm:py-16 flex flex-col justify-center overflow-hidden">
           <TopographicPattern position="top-right" variant="warm" />
 
           <div className="relative z-10 max-w-md space-y-5">
-            <p className="kynexa-eyebrow text-[#9E4702]">{t.eyebrow}</p>
+            <p className="kynexa-eyebrow text-[#963818]">{t.eyebrow}</p>
 
-            <h2 className="kynexa-section-title text-[#241A15]">{t.title}</h2>
+            <h2 className="kynexa-section-title text-[#171D26]">{t.title}</h2>
 
-            <p className="text-base text-[#4A3D34] leading-relaxed">{t.body}</p>
+            <p className="text-base text-[#343D49] leading-relaxed">{t.body}</p>
 
             <div className="pt-2 flex flex-wrap items-center gap-x-6 gap-y-3">
               <button
                 type="button"
-                onClick={() => navigate('breeders')}
-                className="inline-flex items-center gap-2 text-sm sm:text-[15px] font-bold text-[#9E4702] hover:text-[#241A15] pb-1 border-b border-[#9E4702] hover:border-[#241A15] cursor-pointer transition-colors min-h-[40px]"
+                onClick={() => navigate('litters')}
+                className="inline-flex items-center gap-2 text-sm sm:text-[15px] font-semibold text-[#963818] hover:text-[#171D26] pb-1 border-b border-[#963818] hover:border-[#171D26] cursor-pointer transition-colors min-h-[40px]"
               >
                 <span>{t.ctaPrimary}</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -55,7 +54,7 @@ export const LittersPreview: React.FC = () => {
                 onClick={() =>
                   navigate('explore', undefined, {tab: 'breeders'})
                 }
-                className="text-sm font-semibold text-[#5A4C42] hover:text-[#241A15] cursor-pointer py-1 min-h-[40px] transition-colors"
+                className="text-sm font-semibold text-[#343D49] hover:text-[#171D26] cursor-pointer py-1 min-h-[40px] transition-colors"
               >
                 {t.ctaSecondary}
               </button>

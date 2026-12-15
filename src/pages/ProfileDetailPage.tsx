@@ -1,9 +1,17 @@
 import React, {useState} from 'react';
-import {Archive, ArrowLeft, CheckCircle2, Eye, EyeOff, Lock, ShieldCheck} from 'lucide-react';
+import {Archive, ArrowLeft, ArrowUpRight, CheckCircle2, Eye, EyeOff, Lock, ShieldCheck} from 'lucide-react';
 import {ImageWithFallback} from '../components/ImageWithFallback';
 import {useKynexa} from '../context/KynexaContext';
+import {litterCopy} from '../i18n/litterTranslations';
 import {copy} from '../i18n/translations';
 import {formatLocalDate} from '../utils/dateUtils';
+import {
+  canManageLitter,
+  canViewLitter,
+  getLitterVisibilitySettings,
+  normalizePuppyStatus,
+} from '../utils/litterPermissions';
+import {getDogSiblings, resolveParentDisplay} from '../utils/litterRelationships';
 
 export const ProfileDetailPage: React.FC<{
   kind: 'trainer' | 'breeder' | 'dog';
@@ -20,6 +28,7 @@ export const ProfileDetailPage: React.FC<{
   } = useKynexa();
 
   const t = copy[state.language];
+  const lt = litterCopy[state.language];
   const isIt = state.language === 'it';
   const [newDiaryNote, setNewDiaryNote] = useState('');
   const [diaryPrivate, setDiaryPrivate] = useState(true);
@@ -34,7 +43,7 @@ export const ProfileDetailPage: React.FC<{
         <button
           type="button"
           onClick={() => navigate('explore', undefined, {tab: 'trainers'})}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#A74717] hover:underline cursor-pointer min-h-[40px]"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#BD431A] hover:underline cursor-pointer min-h-[40px]"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           <span>{t.common.back}</span>
@@ -49,18 +58,18 @@ export const ProfileDetailPage: React.FC<{
             />
           </div>
           <div className="md:col-span-7 p-6 sm:p-8 space-y-4">
-            <div className="kynexa-eyebrow text-[#A74717]">
+            <div className="kynexa-eyebrow text-[#BD431A]">
               {isIt ? 'Addestratore' : 'Trainer'} · {tr.city} ({tr.country}) ·{' '}
               {tr.languages.join(' / ')}
             </div>
-            <h1 className="kynexa-h3 text-[#21160F]">{tr.name}</h1>
-            <p className="text-sm font-semibold text-[#A74717]">
+            <h1 className="kynexa-h3 text-[#171D26]">{tr.name}</h1>
+            <p className="text-sm font-semibold text-[#BD431A]">
               {tr.disciplines.join(' · ')}
             </p>
-            <p className="text-sm text-[#34291E] leading-relaxed">
+            <p className="text-sm text-[#343D49] leading-relaxed">
               {isIt ? tr.methodologyIt : tr.methodologyEn}
             </p>
-            <div className="pt-3 border-t border-[#EFE5D6] space-y-1 text-xs text-[#34291E]">
+            <div className="pt-3 border-t border-[#E8EBEF] space-y-1 text-xs text-[#343D49]">
               <p>
                 <strong>{isIt ? 'Trasferte:' : 'Travel:'}</strong>{' '}
                 {isIt ? tr.travelConditionsIt : tr.travelConditionsEn}
@@ -82,14 +91,14 @@ export const ProfileDetailPage: React.FC<{
                     requestMode: 'individual',
                   })
                 }
-                className="px-5 py-2.5 rounded-full bg-[#FFB563] hover:bg-[#FFD49A] text-[#21160F] text-xs font-bold cursor-pointer min-h-[44px]"
+                className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
               >
                 {t.home.professionalsSection.requestInCityCta}
               </button>
               <button
                 type="button"
                 onClick={() => navigate('events')}
-                className="px-5 py-2.5 rounded-full border border-[#DFD3C3] hover:bg-[#EFE5D6]/60 text-xs font-semibold text-[#21160F] cursor-pointer min-h-[44px]"
+                className="px-5 py-2.5 rounded-[12px] border border-[#626D7B] bg-white hover:bg-[#E8EBEF] text-xs font-semibold text-[#171D26] cursor-pointer min-h-[44px] transition-colors"
               >
                 {isIt ? 'Eventi in programma' : 'Scheduled events'}
               </button>
@@ -100,13 +109,13 @@ export const ProfileDetailPage: React.FC<{
         {/* Distinct Availability & Qualifications */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <section className="kynexa-card-light p-6 space-y-3">
-            <h2 className="text-base font-bold text-[#21160F]">
+            <h2 className="text-base font-display font-bold text-[#171D26]">
               {isIt ? 'Disponibilità distinta per servizio' : 'Service-specific availability'}
             </h2>
             <ul className="space-y-2 text-sm">
-              <li className="flex items-center justify-between p-3 rounded-xl bg-[#FCF7EF]">
-                <span>{isIt ? 'Lezioni individuali' : '1-on-1 lessons'}</span>
-                <span className="font-semibold text-[#A74717]">
+              <li className="flex items-center justify-between p-3 rounded-xl bg-[#E8EBEF]">
+                <span className="text-[#171D26]">{isIt ? 'Lezioni individuali' : '1-on-1 lessons'}</span>
+                <span className="font-semibold text-[#963818]">
                   {tr.availability.lessons
                     ? isIt
                       ? 'Aperto'
@@ -116,11 +125,11 @@ export const ProfileDetailPage: React.FC<{
                     : 'Paused'}
                 </span>
               </li>
-              <li className="flex items-center justify-between p-3 rounded-xl bg-[#FCF7EF]">
-                <span>{isIt ? 'Accoglienza cani' : 'Dog boarding'}</span>
+              <li className="flex items-center justify-between p-3 rounded-xl bg-[#E8EBEF]">
+                <span className="text-[#171D26]">{isIt ? 'Accoglienza cani' : 'Dog boarding'}</span>
                 <span
                   className={`font-semibold ${
-                    tr.availability.boarding ? 'text-[#A74717]' : 'text-[#705F50]'
+                    tr.availability.boarding ? 'text-[#963818]' : 'text-[#343D49]'
                   }`}
                 >
                   {tr.availability.boarding
@@ -132,9 +141,9 @@ export const ProfileDetailPage: React.FC<{
                     : 'Full (does not block workshops)'}
                 </span>
               </li>
-              <li className="flex items-center justify-between p-3 rounded-xl bg-[#FCF7EF]">
-                <span>{isIt ? 'Trasferte e stage collettivi' : 'Workshops & travel'}</span>
-                <span className="font-semibold text-[#A74717]">
+              <li className="flex items-center justify-between p-3 rounded-xl bg-[#E8EBEF]">
+                <span className="text-[#171D26]">{isIt ? 'Trasferte e stage collettivi' : 'Workshops & travel'}</span>
+                <span className="font-semibold text-[#963818]">
                   {tr.availability.workshops
                     ? isIt
                       ? 'Aperto'
@@ -148,31 +157,31 @@ export const ProfileDetailPage: React.FC<{
           </section>
 
           <section className="kynexa-card-light p-6 space-y-3">
-            <h2 className="text-base font-bold text-[#21160F]">
+            <h2 className="text-base font-display font-bold text-[#171D26]">
               {isIt ? 'Qualifiche (dichiarate vs verificate)' : 'Qualifications (declared vs verified)'}
             </h2>
             <div className="space-y-2.5">
               {tr.qualifications.map((q) => (
                 <div
                   key={q.id}
-                  className="p-3.5 rounded-xl border border-[#EFE5D6] bg-[#FCF7EF] text-xs space-y-1"
+                  className="p-3.5 rounded-xl border border-[#CDD2D9] bg-[#F8F8F4] text-xs space-y-1"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-[#21160F]">
+                    <span className="font-bold text-[#171D26]">
                       {isIt ? q.titleIt : q.titleEn}
                     </span>
                     <span
-                      className={`font-bold px-2.5 py-0.5 rounded-full ${
+                      className={`font-bold px-2.5 py-0.5 rounded-[4px] border ${
                         q.status === 'verified'
-                          ? 'bg-[#FFB563] text-[#21160F]'
-                          : 'bg-[#EFE5D6] text-[#34291E]'
+                          ? 'text-[#166534] bg-[#F0FDF4] border-[#BBF7D0]'
+                          : 'text-[#343D49] bg-[#E8EBEF] border-[#CDD2D9]'
                       }`}
                     >
                       {q.status === 'verified' ? t.common.verified : t.common.declared}
                     </span>
                   </div>
                   {q.source && (
-                    <p className="text-[#705F50]">
+                    <p className="text-[#485361]">
                       {t.common.source}: {q.source}{' '}
                       {q.verifiedDate
                         ? `(${formatLocalDate(q.verifiedDate, state.language)})`
@@ -188,25 +197,25 @@ export const ProfileDetailPage: React.FC<{
         {/* Colleague Network */}
         {colleagues.length > 0 && (
           <section className="kynexa-card-light p-6 space-y-3">
-            <h2 className="text-base font-bold text-[#21160F]">
+            <h2 className="text-base font-display font-bold text-[#171D26]">
               {isIt ? 'Rete di colleghi segnalabili su consenso' : 'Colleague referral network'}
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {colleagues.map((col) => (
                 <div
                   key={col.id}
-                  className="p-4 rounded-xl border border-[#EFE5D6] bg-[#FCF7EF] flex items-center justify-between gap-3"
+                  className="p-4 rounded-xl border border-[#CDD2D9] bg-[#F8F8F4] flex items-center justify-between gap-3"
                 >
                   <div>
-                    <p className="text-sm font-bold text-[#21160F]">{col.name}</p>
-                    <p className="text-xs text-[#705F50]">
+                    <p className="text-sm font-bold text-[#171D26]">{col.name}</p>
+                    <p className="text-xs text-[#485361]">
                       {col.city} · {col.disciplines.join(', ')}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => navigate('trainer_detail', col.id)}
-                    className="text-xs font-semibold text-[#A74717] hover:underline cursor-pointer min-h-[36px]"
+                    className="text-xs font-semibold text-[#BD431A] hover:underline cursor-pointer min-h-[36px]"
                   >
                     {t.common.openProfile}
                   </button>
@@ -222,14 +231,24 @@ export const ProfileDetailPage: React.FC<{
   if (kind === 'breeder') {
     const br =
       state.breeders.find((x) => x.id === nav.detailId) || state.breeders[0];
-    const brLitters = state.litters.filter((l) => l.breederId === br.id);
+    const brLitters = state.litters.filter(
+      (l) =>
+        l.breederId === br.id &&
+        !l.archived &&
+        canViewLitter(
+          activeAccount,
+          l,
+          state.breeders,
+          state.litterCommunityMemberships
+        )
+    );
 
     return (
       <div className="max-w-5xl mx-auto px-4 sm:px-8 py-10 space-y-8">
         <button
           type="button"
           onClick={() => navigate('breeders')}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#A74717] hover:underline cursor-pointer min-h-[40px]"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#BD431A] hover:underline cursor-pointer min-h-[40px]"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           <span>{t.common.back}</span>
@@ -244,20 +263,20 @@ export const ProfileDetailPage: React.FC<{
             />
           </div>
           <div className="md:col-span-7 p-6 sm:p-8 space-y-4">
-            <div className="kynexa-eyebrow text-[#A74717]">
+            <div className="kynexa-eyebrow text-[#BD431A]">
               {br.city}, {br.region} ({br.country}) · {br.languages.join(' / ')}
             </div>
-            <h1 className="kynexa-h3 text-[#21160F]">{br.kennelName}</h1>
-            <p className="text-sm font-semibold text-[#A74717]">
+            <h1 className="kynexa-h3 text-[#171D26]">{br.kennelName}</h1>
+            <p className="text-sm font-semibold text-[#BD431A]">
               {br.breeds.join(', ')} · {br.ownerName}
             </p>
-            <p className="text-sm text-[#34291E] leading-relaxed">
+            <p className="text-sm text-[#343D49] leading-relaxed">
               {isIt ? br.philosophyIt : br.philosophyEn}
             </p>
             <button
               type="button"
               onClick={() => navigate('breeders')}
-              className="px-5 py-2.5 rounded-full bg-[#FFB563] hover:bg-[#FFD49A] text-[#21160F] text-xs font-bold cursor-pointer min-h-[44px]"
+              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
             >
               {isIt ? 'Invia candidatura conoscitiva' : 'Submit introductory application'}
             </button>
@@ -266,24 +285,30 @@ export const ProfileDetailPage: React.FC<{
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <section className="kynexa-card-light p-6 space-y-3">
-            <h2 className="text-base font-bold text-[#21160F]">
+            <h2 className="text-base font-display font-bold text-[#171D26]">
               {isIt ? 'Riconoscimenti e test documentati' : 'Qualifications & health records'}
             </h2>
             {br.qualifications.map((q) => (
               <div
                 key={q.id}
-                className="p-3.5 rounded-xl border border-[#EFE5D6] bg-[#FCF7EF] text-xs space-y-1"
+                className="p-3.5 rounded-xl border border-[#CDD2D9] bg-[#F8F8F4] text-xs space-y-1"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-[#21160F]">
+                  <span className="font-bold text-[#171D26]">
                     {isIt ? q.titleIt : q.titleEn}
                   </span>
-                  <span className="font-bold text-[#A74717]">
+                  <span
+                    className={`font-bold px-2 py-0.5 rounded-[4px] border ${
+                      q.status === 'verified'
+                        ? 'text-[#166534] bg-[#F0FDF4] border-[#BBF7D0]'
+                        : 'text-[#343D49] bg-[#E8EBEF] border-[#CDD2D9]'
+                    }`}
+                  >
                     {q.status === 'verified' ? t.common.verified : t.common.declared}
                   </span>
                 </div>
                 {q.source && (
-                  <p className="text-[#705F50]">
+                  <p className="text-[#485361]">
                     {t.common.source}: {q.source}{' '}
                     {q.verifiedDate
                       ? `(${formatLocalDate(q.verifiedDate, state.language)})`
@@ -295,11 +320,11 @@ export const ProfileDetailPage: React.FC<{
           </section>
 
           <section className="kynexa-card-light p-6 space-y-3">
-            <h2 className="text-base font-bold text-[#21160F]">
+            <h2 className="text-base font-display font-bold text-[#171D26]">
               {isIt ? 'Registro riproduttori' : 'Breeding dogs'}
             </h2>
             {br.parentDogs.length === 0 ? (
-              <p className="text-xs text-[#705F50]">
+              <p className="text-xs text-[#485361]">
                 {isIt
                   ? 'Schede riproduttori in aggiornamento.'
                   : 'Breeding parent profiles updating.'}
@@ -308,15 +333,15 @@ export const ProfileDetailPage: React.FC<{
               br.parentDogs.map((pd) => (
                 <div
                   key={pd.id}
-                  className="p-3.5 rounded-xl border border-[#EFE5D6] bg-[#FCF7EF] text-xs space-y-1"
+                  className="p-3.5 rounded-xl border border-[#CDD2D9] bg-[#F8F8F4] text-xs space-y-1"
                 >
-                  <p className="font-bold text-[#21160F]">
+                  <p className="font-bold text-[#171D26]">
                     {pd.name} ({pd.role}) · {pd.breed}
                   </p>
-                  <p className="text-[#A74717] font-medium">
+                  <p className="text-[#BD431A] font-medium">
                     {isIt ? pd.healthTestsIt : pd.healthTestsEn}
                   </p>
-                  <p className="text-[#34291E]">
+                  <p className="text-[#343D49]">
                     {isIt ? pd.temperamentIt : pd.temperamentEn}
                   </p>
                 </div>
@@ -327,58 +352,106 @@ export const ProfileDetailPage: React.FC<{
 
         {/* Litters & Puppies */}
         <section className="kynexa-card-light p-6 space-y-4">
-          <h2 className="text-lg font-bold text-[#21160F]">
+          <h2 className="text-lg font-display font-bold text-[#171D26]">
             {isIt ? 'Cucciolate e schede cuccioli' : 'Litters & puppy cards'}
           </h2>
-          {brLitters.map((lit) => (
-            <div
-              key={lit.id}
-              className="p-4 rounded-2xl border border-[#EFE5D6] bg-[#FCF7EF] space-y-3"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-bold text-[#21160F]">
-                    {isIt ? lit.titleIt : lit.titleEn}
-                  </h3>
-                  <p className="text-xs text-[#705F50]">
-                    {lit.plannedPeriod} · {lit.region} · {t.statuses[lit.status]}
-                  </p>
-                </div>
-              </div>
-              {lit.puppies.length > 0 && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                  {lit.puppies.map((pup) => (
-                    <div
-                      key={pup.id}
-                      className="p-3 rounded-xl bg-white border border-[#DFD3C3] text-xs"
-                    >
-                      <p className="font-bold text-[#21160F]">
-                        {pup.name} ({pup.sex})
-                      </p>
-                      <p className="text-[#705F50]">
-                        {isIt ? pup.coatIt : pup.coatEn}
-                      </p>
-                      <p className="text-[#A74717] font-semibold mt-1">
-                        {t.statuses[pup.status]}
+          {brLitters.length === 0 ? (
+            <p className="text-xs text-[#485361]">
+              {isIt
+                ? 'Nessuna cucciolata pubblica disponibile al momento.'
+                : 'No publicly listed litters at this time.'}
+            </p>
+          ) : (
+            brLitters.map((lit) => {
+              const visSettings = getLitterVisibilitySettings(lit);
+              const isOwningBreeder = canManageLitter(
+                activeAccount,
+                lit,
+                state.breeders
+              );
+              const showPuppies = isOwningBreeder || visSettings.showPuppies;
+              return (
+                <div
+                  key={lit.id}
+                  className="p-4 rounded-2xl border border-[#CDD2D9] bg-[#F8F8F4] space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-[#171D26]">
+                        {isIt ? lit.titleIt : lit.titleEn}
+                      </h3>
+                      <p className="text-xs text-[#485361]">
+                        {lit.plannedPeriod} · {lit.region} · {t.statuses[lit.status]}
                       </p>
                     </div>
-                  ))}
+                    <button
+                      type="button"
+                      onClick={() => navigate('litter_detail', lit.id)}
+                      className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-[10px] bg-[#171D26] text-[#F8F8F4] text-xs font-semibold cursor-pointer dark-focus-surface"
+                    >
+                      <span>{lt.catalog.viewLitterCta}</span>
+                      <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                  {showPuppies && lit.puppies.length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                      {lit.puppies
+                        .filter(
+                          (p) =>
+                            isOwningBreeder ||
+                            normalizePuppyStatus(p.status) !== 'unavailable'
+                        )
+                        .map((pup, idx) => {
+                          const norm = normalizePuppyStatus(pup.status);
+                          const displayName =
+                            isOwningBreeder || visSettings.showIndividualNames
+                              ? pup.name
+                              : pup.collarColor
+                              ? `Cucciolo ${pup.collarColor}`
+                              : `Cucciolo #${idx + 1}`;
+                          return (
+                            <div
+                              key={pup.id}
+                              className="p-3 rounded-xl bg-white border border-[#CDD2D9] text-xs"
+                            >
+                              <p className="font-bold text-[#171D26]">
+                                {displayName} ({pup.sex})
+                              </p>
+                              <p className="text-[#485361]">
+                                {isIt ? pup.coatIt : pup.coatEn}
+                              </p>
+                              <p className="text-[#BD431A] font-semibold mt-1">
+                                {lt.puppyStatuses[norm]}
+                              </p>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          ))}
+              );
+            })
+          )}
         </section>
       </div>
     );
   }
 
-  // Dog Profile (with granular permission & publicVisible enforcement)
+  // Dog Profile (with granular permission, publicVisible & origin breeder enforcement)
   const dog = state.dogs.find((d) => d.id === nav.detailId) || state.dogs[0];
-  const isOwner = dog.ownerAccountId === activeAccount.id;
+  const isOwner =
+    Boolean(dog.ownerAccountId) && dog.ownerAccountId === activeAccount.id;
+  const originLitter = dog.litterId
+    ? state.litters.find((l) => l.id === dog.litterId)
+    : undefined;
+  const isManagingBreeder = originLitter
+    ? canManageLitter(activeAccount, originLitter, state.breeders)
+    : false;
   const viewerTrainerId = activeAccount.linkedTrainerId;
 
   const hasExperienceGrant =
     isOwner ||
+    isManagingBreeder ||
     dog.publicVisible ||
     Boolean(
       viewerTrainerId &&
@@ -399,22 +472,22 @@ export const ProfileDetailPage: React.FC<{
         )
     );
 
-  if (!isOwner && !dog.publicVisible && !hasExperienceGrant && !hasDiaryGrant) {
+  if (!isOwner && !isManagingBreeder && !dog.publicVisible && !hasExperienceGrant && !hasDiaryGrant) {
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-8 py-12 space-y-4">
         <button
           type="button"
           onClick={() => navigate('dashboard')}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#A74717] hover:underline cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#BD431A] hover:underline cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           <span>{t.common.back}</span>
         </button>
         <div className="kynexa-card-light p-6 space-y-2">
-          <h1 className="text-xl font-bold text-[#21160F]">
+          <h1 className="text-xl font-display font-bold text-[#171D26]">
             {isIt ? 'Scheda privata o accesso revocato' : 'Private profile or access revoked'}
           </h1>
-          <p className="text-sm text-[#705F50]">
+          <p className="text-sm text-[#485361]">
             {isIt
               ? 'Il proprietario ha mantenuto privata questa scheda o ha revocato i permessi di accesso a questa sezione.'
               : 'The owner kept this dog profile private or revoked access permissions.'}
@@ -428,6 +501,29 @@ export const ProfileDetailPage: React.FC<{
     (entry) => isOwner || (!entry.isPrivate && hasExperienceGrant) || hasDiaryGrant
   );
 
+  const motherDisplay = resolveParentDisplay(
+    dog.motherRef || originLitter?.motherRef,
+    state.dogs,
+    state.breeders
+  );
+  const fatherDisplay = resolveParentDisplay(
+    dog.fatherRef || originLitter?.fatherRef,
+    state.dogs,
+    state.breeders
+  );
+  const siblings = getDogSiblings(dog, state.dogs).filter(
+    (s) => isOwner || isManagingBreeder || s.publicVisible
+  );
+  const canOpenOriginLitter = Boolean(
+    originLitter &&
+      canViewLitter(
+        activeAccount,
+        originLitter,
+        state.breeders,
+        state.litterCommunityMemberships
+      )
+  );
+
   const handleDiarySubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newDiaryNote.trim()) return;
@@ -439,8 +535,12 @@ export const ProfileDetailPage: React.FC<{
     <div className="max-w-5xl mx-auto px-4 sm:px-8 py-10 space-y-8">
       <button
         type="button"
-        onClick={() => navigate('dashboard')}
-        className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#A74717] hover:underline cursor-pointer min-h-[40px]"
+        onClick={() =>
+          canOpenOriginLitter && originLitter
+            ? navigate('litter_detail', originLitter.id)
+            : navigate('dashboard')
+        }
+        className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#BD431A] hover:underline cursor-pointer min-h-[40px]"
       >
         <ArrowLeft className="w-4 h-4" aria-hidden="true" />
         <span>{t.common.back}</span>
@@ -456,11 +556,11 @@ export const ProfileDetailPage: React.FC<{
         </div>
         <div className="md:col-span-8 p-6 sm:p-8 space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[#A74717]">
+            <span className="text-xs font-semibold text-[#BD431A]">
               {isIt ? dog.breedIt : dog.breedEn} · {dog.birthYear} · {dog.sex}
             </span>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold bg-[#FCF7EF] border border-[#DFD3C3] text-[#34291E] px-3 py-0.5 rounded-full">
+              <span className="text-xs font-semibold bg-[#E8EBEF] border border-[#CDD2D9] text-[#171D26] px-3 py-0.5 rounded-[4px]">
                 {dog.publicVisible
                   ? isIt
                     ? 'Visibile in Esplora'
@@ -470,46 +570,96 @@ export const ProfileDetailPage: React.FC<{
                   : 'Private card'}
               </span>
               {dog.archived && (
-                <span className="text-xs font-bold bg-[#EFE5D6] text-[#21160F] px-3 py-0.5 rounded-full">
+                <span className="text-xs font-bold bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] px-3 py-0.5 rounded-[4px]">
                   {isIt ? 'Profilo archiviato' : 'Archived profile'}
                 </span>
               )}
             </div>
           </div>
 
-          <h1 className="kynexa-h3 text-[#21160F]">{dog.name}</h1>
-          <p className="text-xs text-[#705F50]">
+          <h1 className="kynexa-h3 text-[#171D26]">{dog.name}</h1>
+          <p className="text-xs text-[#485361]">
             {isIt ? dog.originLabelIt : dog.originLabelEn}
           </p>
 
           {hasExperienceGrant ? (
-            <p className="text-sm text-[#34291E] leading-relaxed">
+            <p className="text-sm text-[#343D49] leading-relaxed">
               {isIt ? dog.experienceIt : dog.experienceEn}
             </p>
           ) : (
-            <p className="text-xs text-[#705F50] italic">
+            <p className="text-xs text-[#485361] italic">
               {isIt
                 ? 'Sezione esperienza riservata o revocata dal proprietario.'
                 : 'Experience section restricted or revoked by owner.'}
             </p>
           )}
 
-          <p className="text-xs text-[#705F50]">
-            <strong>{isIt ? 'Interessi:' : 'Interests:'}</strong>{' '}
+          <p className="text-xs text-[#485361]">
+            <strong className="text-[#171D26]">{isIt ? 'Interessi:' : 'Interests:'}</strong>{' '}
             {dog.interests.join(' · ')}
           </p>
+
+          {(motherDisplay || fatherDisplay || canOpenOriginLitter) && (
+            <div className="p-3.5 rounded-xl bg-[#F8F8F4] border border-[#CDD2D9] space-y-1.5 text-xs">
+              {(motherDisplay || fatherDisplay) && (
+                <p className="text-[#343D49]">
+                  <strong className="text-[#171D26]">
+                    {isIt ? 'Genitori:' : 'Parents:'}
+                  </strong>{' '}
+                  {[motherDisplay?.name, fatherDisplay?.name]
+                    .filter(Boolean)
+                    .join(' × ')}
+                </p>
+              )}
+              {canOpenOriginLitter && originLitter && (
+                <button
+                  type="button"
+                  onClick={() => navigate('litter_detail', originLitter.id)}
+                  className="inline-flex items-center gap-1 font-semibold text-[#BD431A] hover:underline cursor-pointer"
+                >
+                  <span>
+                    {isIt ? 'Cucciolata di origine:' : 'Origin litter:'}{' '}
+                    {isIt ? originLitter.titleIt : originLitter.titleEn}
+                  </span>
+                  <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
+
+          {siblings.length > 0 && (
+            <div className="pt-1">
+              <p className="text-xs font-bold text-[#171D26] mb-1.5">
+                {isIt
+                  ? `Fratelli di cucciolata (${siblings.length})`
+                  : `Littermates (${siblings.length})`}
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {siblings.slice(0, 6).map((sib) => (
+                  <button
+                    key={sib.id}
+                    type="button"
+                    onClick={() => navigate('dog_detail', sib.id)}
+                    className="px-2.5 py-1 rounded-[6px] border border-[#CDD2D9] bg-[#F8F8F4] hover:bg-[#E8EBEF] text-[11px] font-semibold text-[#171D26] cursor-pointer"
+                  >
+                    {sib.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {isOwner && (
             <div className="pt-2 flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => toggleDogPublicVisible(dog.id)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#DFD3C3] text-xs font-semibold text-[#21160F] hover:bg-[#EFE5D6]/60 cursor-pointer min-h-[40px]"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[12px] border border-[#626D7B] bg-white text-xs font-semibold text-[#171D26] hover:bg-[#E8EBEF] cursor-pointer min-h-[40px] transition-colors"
               >
                 {dog.publicVisible ? (
-                  <EyeOff className="w-3.5 h-3.5 text-[#A74717]" aria-hidden="true" />
+                  <EyeOff className="w-3.5 h-3.5 text-[#BD431A]" aria-hidden="true" />
                 ) : (
-                  <Eye className="w-3.5 h-3.5 text-[#A74717]" aria-hidden="true" />
+                  <Eye className="w-3.5 h-3.5 text-[#BD431A]" aria-hidden="true" />
                 )}
                 <span>
                   {dog.publicVisible
@@ -525,7 +675,7 @@ export const ProfileDetailPage: React.FC<{
               <button
                 type="button"
                 onClick={() => toggleDogArchived(dog.id)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#DFD3C3] text-xs font-semibold text-[#21160F] hover:bg-[#EFE5D6]/60 cursor-pointer min-h-[40px]"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[12px] border border-[#626D7B] bg-white text-xs font-semibold text-[#171D26] hover:bg-[#E8EBEF] cursor-pointer min-h-[40px] transition-colors"
               >
                 <Archive className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>
@@ -547,14 +697,14 @@ export const ProfileDetailPage: React.FC<{
       {isOwner && (
         <section className="kynexa-card-light p-6 space-y-4">
           <div className="flex items-start gap-2.5">
-            <ShieldCheck className="w-5 h-5 text-[#A74717] shrink-0 mt-0.5" aria-hidden="true" />
+            <ShieldCheck className="w-5 h-5 text-[#BD431A] shrink-0 mt-0.5" aria-hidden="true" />
             <div>
-              <h2 className="text-base font-bold text-[#21160F]">
+              <h2 className="text-base font-display font-bold text-[#171D26]">
                 {isIt
                   ? 'Permessi selettivi per sezione'
                   : 'Selective section permissions'}
               </h2>
-              <p className="text-xs text-[#705F50]">
+              <p className="text-xs text-[#485361]">
                 {isIt
                   ? 'Scegli separatamente cosa mostrare a ciascun professionista. Una volta revocato l’accesso, i contenuti privati restano esclusi.'
                   : 'Choose separately what each specialist can view. Revoking access immediately hides private sections.'}
@@ -571,10 +721,10 @@ export const ProfileDetailPage: React.FC<{
               return (
                 <div
                   key={section}
-                  className="p-4 rounded-2xl border border-[#EFE5D6] bg-[#FCF7EF] flex items-center justify-between gap-3"
+                  className="p-4 rounded-2xl border border-[#CDD2D9] bg-[#F8F8F4] flex items-center justify-between gap-3"
                 >
                   <div className="text-xs">
-                    <p className="font-bold text-[#21160F]">
+                    <p className="font-bold text-[#171D26]">
                       Salvatore Pellegrino ·{' '}
                       {section === 'experience'
                         ? isIt
@@ -584,7 +734,7 @@ export const ProfileDetailPage: React.FC<{
                         ? 'Diario privato'
                         : 'Private diary'}
                     </p>
-                    <p className="text-[#705F50]">
+                    <p className={active ? 'text-[#166534] font-semibold' : 'text-[#485361]'}>
                       {active
                         ? isIt
                           ? 'Accesso concesso'
@@ -597,10 +747,10 @@ export const ProfileDetailPage: React.FC<{
                   <button
                     type="button"
                     onClick={() => toggleDogPermission(dog.id, 'tr_salvatore', section)}
-                    className={`px-4 py-2 rounded-full text-xs font-semibold cursor-pointer min-h-[38px] ${
+                    className={`px-4 py-2 rounded-[12px] text-xs font-semibold cursor-pointer min-h-[38px] transition-colors ${
                       active
-                        ? 'bg-[#21160F] text-[#FCF7EF]'
-                        : 'bg-white border border-[#DFD3C3] text-[#21160F]'
+                        ? 'bg-[#171D26] text-[#F8F8F4] dark-focus-surface'
+                        : 'bg-white border border-[#626D7B] text-[#171D26] hover:bg-[#E8EBEF]'
                     }`}
                   >
                     {active
@@ -618,9 +768,9 @@ export const ProfileDetailPage: React.FC<{
         </section>
       )}
 
-      {/* Dog Golden Trail Diary distinguishing author */}
+      {/* Dog Canine Motion Diary distinguishing author */}
       <section className="kynexa-card-light p-6 space-y-4">
-        <h2 className="text-base font-bold text-[#21160F]">
+        <h2 className="text-base font-display font-bold text-[#171D26]">
           {isIt
             ? 'Diario cronologico (distingue autore proprietario / docente / allevatore)'
             : 'Chronological diary (owner / trainer / breeder attributed)'}
@@ -637,24 +787,24 @@ export const ProfileDetailPage: React.FC<{
                   ? 'Aggiungi osservazione sul lavoro, peso o preferenze...'
                   : 'Add field observation, weight, or preference...'
               }
-              className="w-full p-3 rounded-xl border border-[#DFD3C3] text-sm bg-[#FCF7EF]"
+              className="w-full p-3 rounded-[8px] border border-[#626D7B] text-sm bg-white text-[#171D26]"
             />
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <label className="inline-flex items-center gap-2 text-xs text-[#34291E] cursor-pointer">
+              <label className="inline-flex items-center gap-2 text-xs text-[#343D49] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={diaryPrivate}
                   onChange={(e) => setDiaryPrivate(e.target.checked)}
-                  className="accent-[#A74717]"
+                  className="accent-[#963818]"
                 />
-                <Lock className="w-3.5 h-3.5 text-[#A74717]" aria-hidden="true" />
+                <Lock className="w-3.5 h-3.5 text-[#BD431A]" aria-hidden="true" />
                 <span>
                   {isIt ? 'Mantieni nota privata' : 'Keep note private'}
                 </span>
               </label>
               <button
                 type="submit"
-                className="px-5 py-2 rounded-full bg-[#FFB563] hover:bg-[#FFD49A] text-[#21160F] text-xs font-bold cursor-pointer min-h-[40px]"
+                className="px-5 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer min-h-[40px] transition-colors"
               >
                 {isIt ? 'Salva nel diario' : 'Save diary entry'}
               </button>
@@ -664,21 +814,21 @@ export const ProfileDetailPage: React.FC<{
 
         <div className="relative pl-6 space-y-3">
           <div
-            className="absolute left-[9px] top-2 bottom-2 w-[1.5px] bg-[#FFB563]/70"
+            className="absolute left-[9px] top-2 bottom-2 w-[1.5px] bg-[#FF6B35]/70"
             aria-hidden="true"
           />
           {visibleDiaryEntries.map((entry) => (
             <div
               key={entry.id}
-              className="relative p-4 rounded-2xl border border-[#EFE5D6] bg-[#FCF7EF] text-xs space-y-1"
+              className="relative p-4 rounded-2xl border border-[#CDD2D9] bg-[#F8F8F4] text-xs space-y-1"
             >
               <span
-                className="absolute -left-[20px] top-4 w-3 h-3 rounded-full bg-[#FFB563] border-2 border-[#A74717]"
+                className="absolute -left-[20px] top-4 w-3 h-3 rounded-full bg-[#FF6B35] border-2 border-[#171D26]"
                 aria-hidden="true"
               />
-              <div className="flex items-center justify-between text-[#705F50]">
+              <div className="flex items-center justify-between text-[#485361]">
                 <span>
-                  <strong className="text-[#21160F]">{entry.authorName}</strong> ·{' '}
+                  <strong className="text-[#171D26]">{entry.authorName}</strong> ·{' '}
                   {t.demoMenu.roles[entry.authorRole]}
                 </span>
                 <span className="tabular-nums">
@@ -692,14 +842,14 @@ export const ProfileDetailPage: React.FC<{
                     : 'Shareable'}
                 </span>
               </div>
-              <p className="text-sm text-[#21160F]">
+              <p className="text-sm text-[#171D26]">
                 {isIt ? entry.noteIt : entry.noteEn}
               </p>
             </div>
           ))}
           {visibleDiaryEntries.length === 0 && (
-            <p className="text-xs text-[#705F50] flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-[#A74717]" aria-hidden="true" />
+            <p className="text-xs text-[#485361] flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-[#BD431A]" aria-hidden="true" />
               <span>
                 {isIt
                   ? 'Nessuna nota visibile per il tuo livello di autorizzazione.'

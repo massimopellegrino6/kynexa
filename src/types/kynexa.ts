@@ -1,3 +1,16 @@
+import type {
+  DogLifecycleStage,
+  IndividualPuppyStatus,
+  LitterCommunity,
+  LitterCommunityMembership,
+  LitterParentReference,
+  LitterStatus,
+  LitterStatusHistoryEntry,
+  LitterVisibility,
+  LitterVisibilitySettings,
+  PuppyStatus,
+} from './litters';
+
 export type Language = 'it' | 'en';
 
 export type Role = 'owner' | 'non_owner' | 'trainer' | 'breeder';
@@ -10,6 +23,11 @@ export type PageRoute =
   | 'requests'
   | 'events'
   | 'breeders'
+  | 'litters'
+  | 'litter_detail'
+  | 'litter_manage'
+  | 'litter_create'
+  | 'litter_edit'
   | 'orientation'
   | 'magazine'
   | 'dashboard'
@@ -92,6 +110,20 @@ export interface DogProfile {
   publicVisible: boolean;
   litterId?: string;
   breederName?: string;
+  currentOwnerAccountId?: string;
+  originalBreederId?: string;
+  temporaryName?: string;
+  registeredName?: string;
+  displayName?: string;
+  collarColor?: string;
+  coatColorIt?: string;
+  coatColorEn?: string;
+  birthDate?: string;
+  birthWeightGrams?: number;
+  motherRef?: LitterParentReference;
+  fatherRef?: LitterParentReference;
+  lifecycleStage?: DogLifecycleStage;
+  individualStatus?: IndividualPuppyStatus;
   diaryEntries: DiaryEntry[];
   permissionGrants: DogPermissionGrant[];
 }
@@ -259,16 +291,27 @@ export interface ParentDog {
 
 export interface PuppyCard {
   id: string;
+  dogId?: string;
   name: string;
+  temporaryName?: string;
+  registeredName?: string;
+  collarColor?: string;
   sex: 'M' | 'F';
   coatIt: string;
   coatEn: string;
-  status: 'available' | 'reserved' | 'handed_over';
+  birthWeightGrams?: number;
+  photoUrl?: string;
+  status: PuppyStatus;
   assignedToAccountId?: string;
+  familyLabelPrivate?: string;
+  notesPrivateIt?: string;
+  notesPublicIt?: string;
+  notesPublicEn?: string;
 }
 
 export interface Litter {
   id: string;
+  slug?: string;
   breederId: string;
   breed: string;
   titleIt: string;
@@ -276,16 +319,32 @@ export interface Litter {
   plannedPeriod: string;
   region: string;
   city: string;
-  status:
-    | 'planned'
-    | 'expecting'
-    | 'born'
-    | 'applications_open'
-    | 'applications_closed'
-    | 'assigned'
-    | 'historical';
+  country?: string;
+  status: LitterStatus;
+  applicationsOpen?: boolean;
+  matingDate?: string;
+  expectedDate?: string;
+  actualBirthDate?: string;
   expectedPuppiesCount: number;
+  maleCount?: number;
+  femaleCount?: number;
   birthConfirmed: boolean;
+  storyIt?: string;
+  storyEn?: string;
+  selectionCriteriaIt?: string;
+  selectionCriteriaEn?: string;
+  coverImageUrl?: string;
+  visibility?: LitterVisibility;
+  visibilitySettings?: LitterVisibilitySettings;
+  motherRef?: LitterParentReference;
+  fatherRef?: LitterParentReference;
+  statusHistory?: LitterStatusHistoryEntry[];
+  isHistorical?: boolean;
+  archived?: boolean;
+  communityId?: string;
+  breederPrivateNotesIt?: string;
+  createdAt?: string;
+  updatedAt?: string;
   puppies: PuppyCard[];
   groupJoinedIds: string[];
   groupUpdatesSharedIds: string[];
@@ -418,6 +477,8 @@ export interface SearchFilters {
   academyCategory?: string;
   academyInstructorId?: string;
   academyQuery?: string;
+  litterBreed?: string;
+  litterPeriod?: string;
 }
 
 export interface KynexaState {
@@ -432,6 +493,8 @@ export interface KynexaState {
   trainers: TrainerProfile[];
   breeders: BreederProfile[];
   litters: Litter[];
+  litterCommunities: LitterCommunity[];
+  litterCommunityMemberships: LitterCommunityMembership[];
   breederApplications: BreederApplication[];
   handoverInvites: HandoverInvite[];
   orientationByAccount: Record<string, OrientationState>;

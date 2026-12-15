@@ -1,4 +1,5 @@
 import React, {Suspense, lazy} from 'react';
+import {CanineXSymbol} from './components/BrandMark';
 import {Layout} from './components/Layout';
 import {KynexaProvider, useKynexa} from './context/KynexaContext';
 import {HomePage} from './pages/HomePage';
@@ -23,6 +24,24 @@ const EventsPage = lazy(() =>
 const BreedersPage = lazy(() =>
   import('./pages/BreedersPage').then((m) => ({default: m.BreedersPage}))
 );
+const LittersPage = lazy(() =>
+  import('./pages/LittersPage').then((m) => ({default: m.LittersPage}))
+);
+const LitterDetailPage = lazy(() =>
+  import('./pages/LitterDetailPage').then((m) => ({
+    default: m.LitterDetailPage,
+  }))
+);
+const LitterManagementPage = lazy(() =>
+  import('./pages/LitterManagementPage').then((m) => ({
+    default: m.LitterManagementPage,
+  }))
+);
+const LitterEditorPage = lazy(() =>
+  import('./pages/LitterEditorPage').then((m) => ({
+    default: m.LitterEditorPage,
+  }))
+);
 const OrientationPage = lazy(() =>
   import('./pages/OrientationPage').then((m) => ({default: m.OrientationPage}))
 );
@@ -40,16 +59,13 @@ const ProfileDetailPage = lazy(() =>
 
 const PageFallback: React.FC = () => (
   <div
-    className="min-h-[55vh] flex items-center justify-center bg-[#FAF7F1] px-4 py-16"
+    className="min-h-[55vh] flex items-center justify-center bg-[#F8F8F4] px-4 py-16"
     role="status"
     aria-live="polite"
   >
-    <div className="flex items-center gap-3 text-sm font-medium text-[#68594F]">
-      <span
-        className="w-2.5 h-2.5 rounded-full bg-[#E8750A] animate-pulse"
-        aria-hidden="true"
-      />
-      <span>Kynexa…</span>
+    <div className="flex items-center gap-3 text-sm font-semibold text-[#171D26]">
+      <CanineXSymbol className="w-6 h-5" innerDetailFill="#F8F8F4" />
+      <span className="text-[#626D7B]">KineXa…</span>
     </div>
   </div>
 );
@@ -73,6 +89,16 @@ const AppContent: React.FC = () => {
         return <EventsPage />;
       case 'breeders':
         return <BreedersPage />;
+      case 'litters':
+        return <LittersPage />;
+      case 'litter_detail':
+        return <LitterDetailPage />;
+      case 'litter_manage':
+        return <LitterManagementPage />;
+      case 'litter_create':
+        return <LitterEditorPage mode="create" />;
+      case 'litter_edit':
+        return <LitterEditorPage mode="edit" />;
       case 'orientation':
         return <OrientationPage />;
       case 'magazine':

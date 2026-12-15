@@ -101,16 +101,16 @@ export const TrainerDashboard: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-2 border-b border-[#DFD3C3] pb-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[#CDD2D9] pb-3">
         {tabs.map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={() => setTab(item.id)}
-            className={`px-4 py-2 rounded-full text-xs font-semibold cursor-pointer min-h-[40px] whitespace-nowrap shrink-0 transition-colors ${
+            className={`px-4 py-2 rounded-[12px] text-xs font-semibold cursor-pointer min-h-[40px] whitespace-nowrap shrink-0 transition-colors ${
               tab === item.id
-                ? 'bg-[#21160F] text-[#FCF7EF]'
-                : 'bg-white border border-[#DFD3C3] text-[#34291E] hover:bg-[#EFE5D6]'
+                ? 'bg-[#171D26] text-[#F8F8F4] dark-focus-surface'
+                : 'bg-white border border-[#CDD2D9] text-[#343D49] hover:bg-[#E8EBEF]'
             }`}
           >
             {item.label}
@@ -121,13 +121,13 @@ export const TrainerDashboard: React.FC = () => {
       {tab === 'opportunities' && (
         <div className="space-y-6">
           {/* Service Availability */}
-          <section className="bg-white border border-[#DFD3C3] rounded-[18px] p-5 sm:p-6 space-y-3">
+          <section className="bg-white border border-[#CDD2D9] rounded-2xl p-5 sm:p-6 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <h2 className="text-base font-bold text-[#21160F]">
+                <h2 className="text-base font-display font-bold text-[#171D26]">
                   {isIt ? 'Disponibilità per servizio' : 'Service availability'}
                 </h2>
-                <p className="text-xs text-[#705F50]">
+                <p className="text-xs text-[#485361]">
                   {isIt
                     ? 'L’assenza di posti per l’accoglienza cani non blocca le proposte di stage.'
                     : 'Full boarding capacity does not block group workshops.'}
@@ -144,16 +144,16 @@ export const TrainerDashboard: React.FC = () => {
               ).map(([key, label]) => (
                 <div
                   key={key}
-                  className="flex items-center justify-between p-3.5 rounded-[14px] bg-[#FCF7EF] border border-[#EFE5D6] text-xs"
+                  className="flex items-center justify-between p-3.5 rounded-xl bg-[#E8EBEF] border border-[#CDD2D9] text-xs"
                 >
-                  <span className="font-semibold text-[#21160F]">{label}</span>
+                  <span className="font-semibold text-[#171D26]">{label}</span>
                   <button
                     type="button"
                     onClick={() => toggleTrainerAvailability(trainer.id, key)}
-                    className={`px-3.5 py-1.5 rounded-full font-semibold cursor-pointer min-h-[36px] transition-colors ${
+                    className={`px-3.5 py-1.5 rounded-[10px] font-bold cursor-pointer min-h-[36px] transition-colors ${
                       trainer.availability[key]
-                        ? 'bg-[#FFB563] text-[#21160F]'
-                        : 'bg-white border border-[#DFD3C3] text-[#705F50]'
+                        ? 'bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26]'
+                        : 'bg-white border border-[#626D7B] text-[#343D49]'
                     }`}
                   >
                     {trainer.availability[key]
@@ -170,15 +170,15 @@ export const TrainerDashboard: React.FC = () => {
           </section>
 
           {/* Aggregated Demand Opportunities (>=5 threshold enforced) + Create Proposal */}
-          <section className="bg-white border border-[#DFD3C3] rounded-[18px] p-5 sm:p-6 space-y-5">
+          <section className="bg-white border border-[#CDD2D9] rounded-2xl p-5 sm:p-6 space-y-5">
             <div>
-              <h2 className="text-lg font-bold text-[#21160F]">
+              <h2 className="text-lg font-display font-bold text-[#171D26]">
                 {isIt
                   ? `Opportunità da domanda aggregata (soglia ${ANONYMIZATION_MIN_THRESHOLD}+)`
                   : `Aggregated demand opportunities (${ANONYMIZATION_MIN_THRESHOLD}+ threshold)`}
               </h2>
-              <p className="text-xs text-[#705F50] mt-1 flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5 text-[#A74717]" aria-hidden="true" />
+              <p className="text-xs text-[#485361] mt-1 flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 text-[#BD431A]" aria-hidden="true" />
                 <span>
                   {isIt
                     ? 'I segmenti sotto le 5 persone sono soppressi. I singoli budget privati e i recapiti non sono mai visibili.'
@@ -189,36 +189,36 @@ export const TrainerDashboard: React.FC = () => {
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               <div className="lg:col-span-5 space-y-3">
-                <div className="p-4 rounded-[16px] border border-[#A74717]/40 bg-[#FCF7EF] space-y-2.5">
-                  <p className="text-xs font-bold text-[#A74717]">
+                <div className="p-4 rounded-2xl border border-[#FF6B35] bg-[#171D26] text-[#F8F8F4] space-y-2.5 dark-focus-surface">
+                  <p className="text-xs font-bold text-[#FF6B35]">
                     Mantrailing · Bologna
                   </p>
-                  <p className="text-sm font-bold text-[#21160F]">
+                  <p className="text-sm font-bold text-[#F8F8F4]">
                     {isIt ? 'Domanda territoriale attiva' : 'Active local demand'}
                   </p>
                   {bolognaAgg.visibleToTrainer && bolognaAgg.totalInterested !== null ? (
-                    <dl className="grid grid-cols-3 gap-2 text-center pt-2 border-t border-[#DFD3C3] text-xs">
+                    <dl className="grid grid-cols-3 gap-2 text-center pt-2 border-t border-[#343D49] text-xs">
                       <div>
-                        <dt className="text-[#705F50]">
+                        <dt className="text-[#D9DEE5]">
                           {isIt ? 'Interessati' : 'Interested'}
                         </dt>
-                        <dd className="text-lg font-extrabold text-[#21160F] tabular-nums">
+                        <dd className="text-lg font-extrabold text-[#F8F8F4] tabular-nums">
                           {bolognaAgg.totalInterested}
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-[#705F50]">{isIt ? 'Data ok' : 'Date ok'}</dt>
-                        <dd className="text-lg font-extrabold text-[#21160F] tabular-nums">
+                        <dt className="text-[#D9DEE5]">{isIt ? 'Data ok' : 'Date ok'}</dt>
+                        <dd className="text-lg font-extrabold text-[#F8F8F4] tabular-nums">
                           {bolognaAgg.dateSegmentVisible && bolognaAgg.dateCompatible !== null
                             ? bolognaAgg.dateCompatible
                             : `<${ANONYMIZATION_MIN_THRESHOLD}`}
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-[#705F50]">
+                        <dt className="text-[#D9DEE5]">
                           {isIt ? `Accettano ${propPrice}€` : `Accept €${propPrice}`}
                         </dt>
-                        <dd className="text-lg font-extrabold text-[#A74717] tabular-nums">
+                        <dd className="text-lg font-extrabold text-[#D5E86C] tabular-nums">
                           {bolognaAgg.priceSegmentVisible &&
                           bolognaAgg.priceAndDateCompatible !== null
                             ? bolognaAgg.priceAndDateCompatible
@@ -227,7 +227,7 @@ export const TrainerDashboard: React.FC = () => {
                       </div>
                     </dl>
                   ) : (
-                    <p className="text-xs text-[#705F50] pt-2 border-t border-[#DFD3C3]">
+                    <p className="text-xs text-[#D9DEE5] pt-2 border-t border-[#343D49]">
                       {isIt
                         ? `Segmento soppresso: meno di ${ANONYMIZATION_MIN_THRESHOLD} richieste compatibili per preservare l’anonimato.`
                         : `Segment suppressed: fewer than ${ANONYMIZATION_MIN_THRESHOLD} compatible requests to preserve anonymity.`}
@@ -235,15 +235,15 @@ export const TrainerDashboard: React.FC = () => {
                   )}
                 </div>
 
-                <div className="p-4 rounded-[16px] border border-[#DFD3C3] bg-[#FCF7EF] text-xs space-y-1">
-                  <p className="font-bold text-[#21160F]">
+                <div className="p-4 rounded-2xl border border-[#CDD2D9] bg-[#E8EBEF] text-xs space-y-1">
+                  <p className="font-bold text-[#171D26]">
                     Mantrailing · Chicago (
                     {chicagoAgg.visibleToTrainer && chicagoAgg.totalInterested !== null
                       ? `${chicagoAgg.totalInterested} ${isIt ? 'interessati' : 'interested'}`
                       : `<${ANONYMIZATION_MIN_THRESHOLD}`}
                     )
                   </p>
-                  <p className="text-[#705F50]">
+                  <p className="text-[#343D49]">
                     {chicagoAgg.visibleToTrainer
                       ? isIt
                         ? 'Soglia 5+ raggiunta · In attesa di docente locale.'
@@ -282,9 +282,9 @@ export const TrainerDashboard: React.FC = () => {
                   });
                   setTab('proposals');
                 }}
-                className="lg:col-span-7 p-4 sm:p-5 rounded-[16px] border border-[#DFD3C3] bg-[#FCF7EF] space-y-3"
+                className="lg:col-span-7 p-4 sm:p-5 rounded-2xl border border-[#CDD2D9] bg-[#F8F8F4] space-y-3"
               >
-                <h3 className="text-sm font-bold text-[#21160F]">
+                <h3 className="text-sm font-display font-bold text-[#171D26]">
                   {isIt
                     ? 'Definisci condizioni dello stage (Bologna)'
                     : 'Set workshop terms (Bologna)'}
@@ -292,82 +292,82 @@ export const TrainerDashboard: React.FC = () => {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-[#34291E] mb-1">
+                    <label className="block text-xs font-semibold text-[#171D26] mb-1">
                       {isIt ? 'Sede / Luogo' : 'Venue'}
                     </label>
                     <input
                       type="text"
                       value={propVenue}
                       onChange={(e) => setPropVenue(e.target.value)}
-                      className="w-full h-10 px-3 rounded-xl border border-[#DFD3C3] bg-white text-xs text-[#21160F]"
+                      className="w-full h-10 px-3 rounded-[8px] border border-[#626D7B] bg-white text-xs text-[#171D26]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#34291E] mb-1">
+                    <label className="block text-xs font-semibold text-[#171D26] mb-1">
                       {isIt ? 'Data' : 'Date'}
                     </label>
                     <input
                       type="date"
                       value={propDate}
                       onChange={(e) => setPropDate(e.target.value)}
-                      className="w-full h-10 px-3 rounded-xl border border-[#DFD3C3] bg-white text-xs text-[#21160F] tabular-nums"
+                      className="w-full h-10 px-3 rounded-[8px] border border-[#626D7B] bg-white text-xs text-[#171D26] tabular-nums"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-[#34291E] mb-1">
+                    <label className="block text-xs font-semibold text-[#171D26] mb-1">
                       {isIt ? 'Prezzo (€)' : 'Price (€)'}
                     </label>
                     <input
                       type="number"
                       value={propPrice}
                       onChange={(e) => setPropPrice(Number(e.target.value))}
-                      className="w-full h-10 px-3 rounded-xl border border-[#DFD3C3] bg-white text-xs text-[#21160F] tabular-nums"
+                      className="w-full h-10 px-3 rounded-[8px] border border-[#626D7B] bg-white text-xs text-[#171D26] tabular-nums"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#34291E] mb-1">
+                    <label className="block text-xs font-semibold text-[#171D26] mb-1">
                       {isIt ? 'Minimo aderenti' : 'Min spots'}
                     </label>
                     <input
                       type="number"
                       value={propMin}
                       onChange={(e) => setPropMin(Number(e.target.value))}
-                      className="w-full h-10 px-3 rounded-xl border border-[#DFD3C3] bg-white text-xs text-[#21160F] tabular-nums"
+                      className="w-full h-10 px-3 rounded-[8px] border border-[#626D7B] bg-white text-xs text-[#171D26] tabular-nums"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#34291E] mb-1">
+                    <label className="block text-xs font-semibold text-[#171D26] mb-1">
                       {isIt ? 'Max con cane' : 'Max dogs'}
                     </label>
                     <input
                       type="number"
                       value={propMaxDogs}
                       onChange={(e) => setPropMaxDogs(Number(e.target.value))}
-                      className="w-full h-10 px-3 rounded-xl border border-[#DFD3C3] bg-white text-xs text-[#21160F] tabular-nums"
+                      className="w-full h-10 px-3 rounded-[8px] border border-[#626D7B] bg-white text-xs text-[#171D26] tabular-nums"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#34291E] mb-1">
+                    <label className="block text-xs font-semibold text-[#171D26] mb-1">
                       {isIt ? 'Max uditori' : 'Max auditors'}
                     </label>
                     <input
                       type="number"
                       value={propMaxAuditors}
                       onChange={(e) => setPropMaxAuditors(Number(e.target.value))}
-                      className="w-full h-10 px-3 rounded-xl border border-[#DFD3C3] bg-white text-xs text-[#21160F] tabular-nums"
+                      className="w-full h-10 px-3 rounded-[8px] border border-[#626D7B] bg-white text-xs text-[#171D26] tabular-nums"
                     />
                   </div>
                 </div>
 
-                <label className="flex items-center gap-2 text-xs text-[#34291E] cursor-pointer">
+                <label className="flex items-center gap-2 text-xs text-[#343D49] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={simulateSeven}
                     onChange={(e) => setSimulateSeven(e.target.checked)}
-                    className="accent-[#A74717]"
+                    className="accent-[#963818]"
                   />
                   <span>
                     {isIt
@@ -378,7 +378,7 @@ export const TrainerDashboard: React.FC = () => {
 
                 <button
                   type="submit"
-                  className="w-full px-4 py-2.5 rounded-full bg-[#FFB563] hover:bg-[#FFD49A] text-[#21160F] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
+                  className="w-full px-4 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
                 >
                   {isIt
                     ? 'Pubblica proposta e invita i compatibili'
@@ -391,12 +391,12 @@ export const TrainerDashboard: React.FC = () => {
       )}
 
       {tab === 'proposals' && (
-        <section className="bg-white border border-[#DFD3C3] rounded-[18px] p-5 sm:p-6 space-y-4">
-          <h2 className="text-lg font-bold text-[#21160F]">
+        <section className="bg-white border border-[#CDD2D9] rounded-2xl p-5 sm:p-6 space-y-4">
+          <h2 className="text-lg font-display font-bold text-[#171D26]">
             {isIt ? 'Proposte ed eventi del docente' : 'Trainer proposals & events'}
           </h2>
 
-          <div className="divide-y divide-[#EFE5D6] border-t border-[#EFE5D6]">
+          <div className="divide-y divide-[#E8EBEF] border-t border-[#E8EBEF]">
             {trainerProposals.map((prop) => {
               const cap = computeProposalCapacity(prop);
               const currentEditPrice = editPriceMap[prop.id] ?? prop.price;
@@ -406,23 +406,23 @@ export const TrainerDashboard: React.FC = () => {
                 <div key={prop.id} className="py-5 space-y-4">
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                     <div>
-                      <div className="text-xs font-bold text-[#A74717]">
+                      <div className="text-xs font-bold text-[#BD431A]">
                         {t.collectiveCard.states[cap.displayStatus]} · {prop.city} ·{' '}
                         <span className="tabular-nums">
                           {formatLocalDate(prop.date, state.language)}
                         </span>{' '}
                         · v{prop.priceOrVenueVersion}
                       </div>
-                      <h3 className="text-base font-bold text-[#21160F] mt-0.5">
+                      <h3 className="text-base font-bold text-[#171D26] mt-0.5">
                         {isIt ? prop.titleIt : prop.titleEn}
                       </h3>
-                      <p className="text-xs text-[#705F50]">
+                      <p className="text-xs text-[#485361]">
                         {prop.venue} ·{' '}
-                        <strong className="tabular-nums text-[#21160F]">
+                        <strong className="tabular-nums text-[#171D26]">
                           {prop.price} {prop.currency}
                         </strong>{' '}
                         ·{' '}
-                        <span className="tabular-nums font-bold text-[#21160F]">
+                        <span className="tabular-nums font-bold text-[#171D26]">
                           {cap.validAdheredCount} / {prop.minParticipants}{' '}
                           {t.collectiveCard.explicitAdhesions.toLowerCase()}
                         </span>{' '}
@@ -438,7 +438,7 @@ export const TrainerDashboard: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => simulateCompatibleAdherents(prop.id, 7)}
-                            className="px-3.5 py-2 rounded-full border border-[#DFD3C3] bg-white hover:bg-[#FCF7EF] text-xs font-semibold text-[#21160F] cursor-pointer min-h-[40px]"
+                            className="px-3.5 py-2 rounded-[12px] border border-[#626D7B] bg-white hover:bg-[#E8EBEF] text-xs font-semibold text-[#171D26] cursor-pointer min-h-[40px] transition-colors"
                           >
                             {isIt ? 'Simula altri compatibili' : 'Simulate compatible'}
                           </button>
@@ -446,7 +446,7 @@ export const TrainerDashboard: React.FC = () => {
                             type="button"
                             disabled={!cap.thresholdReached}
                             onClick={() => confirmProposalAsTrainer(prop.id)}
-                            className="px-4 py-2 rounded-full bg-[#FFB563] hover:bg-[#FFD49A] disabled:bg-[#EFE5D6] disabled:text-[#705F50] text-[#21160F] text-xs font-bold cursor-pointer disabled:cursor-not-allowed min-h-[40px] transition-colors"
+                            className="px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] disabled:bg-[#E8EBEF] disabled:text-[#485361] text-[#171D26] text-xs font-bold cursor-pointer disabled:cursor-not-allowed min-h-[40px] transition-colors"
                           >
                             {cap.thresholdReached
                               ? isIt
@@ -463,7 +463,7 @@ export const TrainerDashboard: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => markProposalCompleted(prop.id)}
-                          className="px-4 py-2 rounded-full bg-[#21160F] hover:bg-[#34291E] text-[#FCF7EF] text-xs font-bold cursor-pointer min-h-[40px]"
+                          className="px-4 py-2 rounded-[12px] bg-[#171D26] hover:bg-[#252D38] text-[#F8F8F4] text-xs font-bold cursor-pointer min-h-[40px] dark-focus-surface transition-colors"
                         >
                           {isIt
                             ? 'Segna evento svolto (49 € pilota)'
@@ -474,9 +474,9 @@ export const TrainerDashboard: React.FC = () => {
                   </div>
 
                   {prop.status !== 'completed' && (
-                    <div className="pt-3 border-t border-[#EFE5D6] grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                    <div className="pt-3 border-t border-[#E8EBEF] grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
                       <div className="sm:col-span-5">
-                        <label className="block text-[11px] font-semibold text-[#705F50] mb-1">
+                        <label className="block text-[11px] font-semibold text-[#343D49] mb-1">
                           {isIt ? 'Modifica sede' : 'Edit venue'}
                         </label>
                         <input
@@ -488,11 +488,11 @@ export const TrainerDashboard: React.FC = () => {
                               [prop.id]: e.target.value,
                             }))
                           }
-                          className="w-full h-9 px-3 rounded-xl border border-[#DFD3C3] bg-[#FCF7EF] text-xs text-[#21160F]"
+                          className="w-full h-9 px-3 rounded-[8px] border border-[#626D7B] bg-white text-xs text-[#171D26]"
                         />
                       </div>
                       <div className="sm:col-span-3">
-                        <label className="block text-[11px] font-semibold text-[#705F50] mb-1">
+                        <label className="block text-[11px] font-semibold text-[#343D49] mb-1">
                           {isIt ? 'Modifica prezzo' : 'Edit price'}
                         </label>
                         <input
@@ -504,7 +504,7 @@ export const TrainerDashboard: React.FC = () => {
                               [prop.id]: Number(e.target.value),
                             }))
                           }
-                          className="w-full h-9 px-3 rounded-xl border border-[#DFD3C3] bg-[#FCF7EF] text-xs text-[#21160F] tabular-nums"
+                          className="w-full h-9 px-3 rounded-[8px] border border-[#626D7B] bg-white text-xs text-[#171D26] tabular-nums"
                         />
                       </div>
                       <div className="sm:col-span-4">
@@ -516,7 +516,7 @@ export const TrainerDashboard: React.FC = () => {
                               venue: currentEditVenue,
                             })
                           }
-                          className="w-full h-9 px-3 rounded-full border border-[#21160F] bg-white hover:bg-[#EFE5D6] text-xs font-semibold text-[#21160F] cursor-pointer transition-colors"
+                          className="w-full h-9 px-3 rounded-[12px] border border-[#626D7B] bg-white hover:bg-[#E8EBEF] text-xs font-semibold text-[#171D26] cursor-pointer transition-colors"
                         >
                           {isIt
                             ? 'Aggiorna condizioni (richiede riconferma)'
@@ -527,8 +527,8 @@ export const TrainerDashboard: React.FC = () => {
                   )}
 
                   {prop.participations.length > 0 && (
-                    <div className="pt-3 border-t border-[#EFE5D6] space-y-2">
-                      <p className="text-[11px] font-bold text-[#34291E]">
+                    <div className="pt-3 border-t border-[#E8EBEF] space-y-2">
+                      <p className="text-[11px] font-bold text-[#343D49]">
                         {isIt
                           ? 'Elenco partecipanti (adesione, pagamento dichiarato, presenza)'
                           : 'Participant roster (adhesion, declared payment, attendance)'}
@@ -537,15 +537,15 @@ export const TrainerDashboard: React.FC = () => {
                         {prop.participations.map((part) => (
                           <div
                             key={part.id}
-                            className="p-2.5 rounded-xl bg-[#FCF7EF] border border-[#EFE5D6] flex flex-wrap items-center justify-between gap-2 text-[11px]"
+                            className="p-2.5 rounded-xl bg-[#F8F8F4] border border-[#CDD2D9] flex flex-wrap items-center justify-between gap-2 text-[11px]"
                           >
-                            <span className="font-semibold text-[#21160F]">
+                            <span className="font-semibold text-[#171D26]">
                               {part.displayName} (
                               {part.spotType === 'with_dog'
                                 ? t.common.withDog
                                 : t.common.auditor}
                               ) ·{' '}
-                              <span className="text-[#A74717]">
+                              <span className="text-[#BD431A]">
                                 {t.statuses[part.state]}
                               </span>
                             </span>
@@ -555,10 +555,10 @@ export const TrainerDashboard: React.FC = () => {
                                 onClick={() =>
                                   toggleParticipationPayment(prop.id, part.accountId)
                                 }
-                                className={`px-2.5 py-1 rounded-full border cursor-pointer ${
+                                className={`px-2.5 py-1 rounded-[8px] border cursor-pointer transition-colors ${
                                   part.organizerPaymentDeclared
-                                    ? 'bg-[#FFD49A] border-[#A74717]/40 text-[#21160F] font-semibold'
-                                    : 'bg-white border-[#DFD3C3] text-[#705F50]'
+                                    ? 'bg-[#F0FDF4] border-[#BBF7D0] text-[#166534] font-semibold'
+                                    : 'bg-white border-[#626D7B] text-[#343D49]'
                                 }`}
                               >
                                 {part.organizerPaymentDeclared
@@ -578,10 +578,10 @@ export const TrainerDashboard: React.FC = () => {
                                     part.attendance === 'present' ? 'absent' : 'present'
                                   )
                                 }
-                                className={`px-2.5 py-1 rounded-full border cursor-pointer ${
+                                className={`px-2.5 py-1 rounded-[8px] border cursor-pointer transition-colors ${
                                   part.attendance === 'present'
-                                    ? 'bg-[#21160F] border-[#21160F] text-[#FCF7EF] font-semibold'
-                                    : 'bg-white border-[#DFD3C3] text-[#705F50]'
+                                    ? 'bg-[#171D26] border-[#171D26] text-[#F8F8F4] font-semibold'
+                                    : 'bg-white border-[#626D7B] text-[#343D49]'
                                 }`}
                               >
                                 {part.attendance === 'present'
@@ -606,21 +606,21 @@ export const TrainerDashboard: React.FC = () => {
       )}
 
       {tab === 'requests' && (
-        <section className="bg-white border border-[#DFD3C3] rounded-[18px] p-5 sm:p-6 space-y-4">
+        <section className="bg-white border border-[#CDD2D9] rounded-2xl p-5 sm:p-6 space-y-4">
           <div>
-            <h2 className="text-lg font-bold text-[#21160F]">
+            <h2 className="text-lg font-display font-bold text-[#171D26]">
               {isIt
                 ? 'Richieste individuali e rinvio a colleghi (solo con consenso)'
                 : 'Individual requests & colleague referrals (consent-gated)'}
             </h2>
-            <p className="text-xs text-[#705F50] mt-1">
+            <p className="text-xs text-[#485361] mt-1">
               {isIt
                 ? 'Un collega riceve i dettagli di un incarico solo dopo esplicita autorizzazione del richiedente.'
                 : 'Colleagues receive request details only after explicit client consent.'}
             </p>
           </div>
 
-          <div className="divide-y divide-[#EFE5D6] border-t border-[#EFE5D6]">
+          <div className="divide-y divide-[#E8EBEF] border-t border-[#E8EBEF]">
             {trainerIndRequests.map((req) => {
               const isDirectTarget = req.targetTrainerId === trainer.id;
               const incomingReferral = req.referrals.find(
@@ -632,15 +632,15 @@ export const TrainerDashboard: React.FC = () => {
               if (!detailsVisible) {
                 return (
                   <div key={req.id} className="py-4 space-y-2 text-xs">
-                    <div className="p-3.5 rounded-[14px] bg-[#FCF7EF] border border-[#DFD3C3] flex items-start gap-2.5">
-                      <Lock className="w-4 h-4 text-[#A74717] shrink-0 mt-0.5" aria-hidden="true" />
+                    <div className="p-3.5 rounded-xl bg-[#E8EBEF] border border-[#CDD2D9] flex items-start gap-2.5">
+                      <Lock className="w-4 h-4 text-[#963818] shrink-0 mt-0.5" aria-hidden="true" />
                       <div>
-                        <p className="font-bold text-[#21160F]">
+                        <p className="font-bold text-[#171D26]">
                           {isIt
                             ? `Segnalazione proposta da ${incomingReferral?.fromTrainerName || 'collega'} (in attesa di consenso cliente)`
                             : `Referral proposed by ${incomingReferral?.fromTrainerName || 'colleague'} (awaiting client consent)`}
                         </p>
-                        <p className="text-[#705F50] mt-0.5">
+                        <p className="text-[#343D49] mt-0.5">
                           {isIt
                             ? 'I dettagli della richiesta, il nome del cane e i recapiti restano nascosti finché il richiedente non autorizza il passaggio.'
                             : 'Request details, dog name, and contact info stay hidden until the client authorizes the referral.'}
@@ -655,10 +655,10 @@ export const TrainerDashboard: React.FC = () => {
                 <div key={req.id} className="py-4 space-y-3 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <p className="text-sm font-bold text-[#21160F]">
+                      <p className="text-sm font-bold text-[#171D26]">
                         {isIt ? req.serviceIt : req.serviceEn} · {req.city}
                       </p>
-                      <p className="text-[#705F50]">
+                      <p className="text-[#485361]">
                         {req.dogName ? `${req.dogName} · ` : ''}
                         {req.dateWindow} ·{' '}
                         {isIt
@@ -666,7 +666,7 @@ export const TrainerDashboard: React.FC = () => {
                           : 'Contacts protected until authorization'}
                       </p>
                     </div>
-                    <span className="font-bold text-[#A74717]">
+                    <span className="font-bold text-[#BD431A]">
                       {t.statuses[req.status]}
                     </span>
                   </div>
@@ -689,9 +689,9 @@ export const TrainerDashboard: React.FC = () => {
                                 'No commercial referral fee between colleagues.',
                             })
                           }
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[#21160F] bg-white hover:bg-[#EFE5D6] text-xs font-semibold text-[#21160F] cursor-pointer min-h-[38px] transition-colors"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[12px] border border-[#626D7B] bg-white hover:bg-[#E8EBEF] text-xs font-semibold text-[#171D26] cursor-pointer min-h-[38px] transition-colors"
                         >
-                          <Send className="w-3.5 h-3.5 text-[#A74717]" aria-hidden="true" />
+                          <Send className="w-3.5 h-3.5 text-[#BD431A]" aria-hidden="true" />
                           <span>
                             {isIt
                               ? `Proponi rinvio a ${col.name} (${col.city})`
@@ -705,17 +705,17 @@ export const TrainerDashboard: React.FC = () => {
                   {req.referrals.map((ref) => (
                     <div
                       key={ref.id}
-                      className="p-3.5 rounded-[14px] bg-[#FCF7EF] border border-[#DFD3C3] space-y-1.5"
+                      className="p-3.5 rounded-xl bg-[#F8F8F4] border border-[#CDD2D9] space-y-1.5"
                     >
-                      <p className="font-bold text-[#21160F]">
+                      <p className="font-bold text-[#171D26]">
                         {isIt ? 'Rinvio proposto a:' : 'Referral to:'}{' '}
                         {ref.toColleagueName} ({ref.toColleagueCity})
                       </p>
-                      <p className="text-[#705F50]">
+                      <p className="text-[#485361]">
                         {isIt ? 'Consenso cliente:' : 'Client consent:'}{' '}
-                        <strong>{t.statuses[ref.clientConsent]}</strong> ·{' '}
+                        <strong className="text-[#171D26]">{t.statuses[ref.clientConsent]}</strong> ·{' '}
                         {isIt ? 'Esito collega:' : 'Colleague response:'}{' '}
-                        <strong>{t.statuses[ref.colleagueResponse]}</strong>
+                        <strong className="text-[#171D26]">{t.statuses[ref.colleagueResponse]}</strong>
                       </p>
                       {ref.clientConsent === 'authorized' &&
                         ref.colleagueResponse === 'pending' && (
@@ -725,7 +725,7 @@ export const TrainerDashboard: React.FC = () => {
                               onClick={() =>
                                 respondColleagueReferral(req.id, ref.id, 'accepted')
                               }
-                              className="px-3.5 py-1.5 rounded-full bg-[#FFB563] text-[#21160F] font-bold cursor-pointer min-h-[36px]"
+                              className="px-3.5 py-1.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] font-bold cursor-pointer min-h-[36px] transition-colors"
                             >
                               {isIt
                                 ? 'Simula accettazione collega'
@@ -736,7 +736,7 @@ export const TrainerDashboard: React.FC = () => {
                               onClick={() =>
                                 respondColleagueReferral(req.id, ref.id, 'declined')
                               }
-                              className="px-3.5 py-1.5 rounded-full border border-[#DFD3C3] bg-white text-[#34291E] font-semibold cursor-pointer min-h-[36px]"
+                              className="px-3.5 py-1.5 rounded-[12px] border border-[#626D7B] bg-white hover:bg-[#E8EBEF] text-[#171D26] font-semibold cursor-pointer min-h-[36px] transition-colors"
                             >
                               {isIt
                                 ? 'Simula rinuncia (torna al richiedente)'
@@ -754,14 +754,14 @@ export const TrainerDashboard: React.FC = () => {
       )}
 
       {tab === 'economics' && (
-        <section className="bg-white border border-[#DFD3C3] rounded-[18px] p-5 sm:p-6 space-y-5">
+        <section className="bg-white border border-[#CDD2D9] rounded-2xl p-5 sm:p-6 space-y-5">
           <div>
-            <h2 className="text-lg font-bold text-[#21160F]">
+            <h2 className="text-lg font-display font-bold text-[#171D26]">
               {isIt
                 ? 'Economia pilota (nessun addebito automatico)'
                 : 'Pilot economics (no automatic billing)'}
             </h2>
-            <p className="text-xs text-[#705F50] mt-1">
+            <p className="text-xs text-[#485361] mt-1">
               {isIt
                 ? 'Separazione trasparente tra volume potenziale da adesioni, quote dichiarate dall’organizzatore, presenze sul campo e costo pilota di 49 € applicato solo agli eventi svolti.'
                 : 'Clear separation between potential adhesion volume, organizer-declared payments, field attendance, and the €49 pilot fee applied strictly to completed events.'}
@@ -769,58 +769,58 @@ export const TrainerDashboard: React.FC = () => {
           </div>
 
           <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div className="p-4 rounded-[14px] bg-[#FCF7EF] border border-[#DFD3C3]">
-              <dt className="text-xs text-[#705F50]">
+            <div className="p-4 rounded-2xl bg-[#F8F8F4] border border-[#CDD2D9]">
+              <dt className="text-xs text-[#485361]">
                 {isIt ? 'Volume potenziale delle vendite' : 'Potential sales volume'}
               </dt>
-              <dd className="text-2xl font-extrabold text-[#21160F] tabular-nums mt-1">
+              <dd className="text-2xl font-display font-extrabold text-[#171D26] tabular-nums mt-1">
                 {econ.potentialSalesVolume} €
               </dd>
             </div>
 
-            <div className="p-4 rounded-[14px] bg-[#FCF7EF] border border-[#DFD3C3]">
-              <dt className="text-xs text-[#705F50]">
+            <div className="p-4 rounded-2xl bg-[#F8F8F4] border border-[#CDD2D9]">
+              <dt className="text-xs text-[#485361]">
                 {isIt ? 'Adesioni confermate' : 'Confirmed adhesions'}
               </dt>
-              <dd className="text-2xl font-extrabold text-[#21160F] tabular-nums mt-1">
+              <dd className="text-2xl font-display font-extrabold text-[#171D26] tabular-nums mt-1">
                 {econ.confirmedAdhesionsCount}
               </dd>
             </div>
 
-            <div className="p-4 rounded-[14px] bg-[#FCF7EF] border border-[#DFD3C3]">
-              <dt className="text-xs text-[#705F50]">
+            <div className="p-4 rounded-2xl bg-[#F8F8F4] border border-[#CDD2D9]">
+              <dt className="text-xs text-[#485361]">
                 {isIt ? 'Pagamenti dichiarati' : 'Declared payments'}
               </dt>
-              <dd className="text-2xl font-extrabold text-[#21160F] tabular-nums mt-1">
+              <dd className="text-2xl font-display font-extrabold text-[#171D26] tabular-nums mt-1">
                 {econ.declaredPaymentsCount}
               </dd>
             </div>
 
-            <div className="p-4 rounded-[14px] bg-[#FCF7EF] border border-[#DFD3C3]">
-              <dt className="text-xs text-[#705F50]">
+            <div className="p-4 rounded-2xl bg-[#F8F8F4] border border-[#CDD2D9]">
+              <dt className="text-xs text-[#485361]">
                 {isIt ? 'Presenze registrate' : 'Recorded attendance'}
               </dt>
-              <dd className="text-2xl font-extrabold text-[#21160F] tabular-nums mt-1">
+              <dd className="text-2xl font-display font-extrabold text-[#171D26] tabular-nums mt-1">
                 {econ.recordedAttendanceCount}
               </dd>
             </div>
 
-            <div className="p-4 rounded-[14px] bg-[#FCF7EF] border border-[#DFD3C3]">
-              <dt className="text-xs text-[#705F50]">
+            <div className="p-4 rounded-2xl bg-[#F8F8F4] border border-[#CDD2D9]">
+              <dt className="text-xs text-[#485361]">
                 {isIt ? 'Ricavi effettivamente dichiarati' : 'Declared revenue'}
               </dt>
-              <dd className="text-2xl font-extrabold text-[#21160F] tabular-nums mt-1">
+              <dd className="text-2xl font-display font-extrabold text-[#171D26] tabular-nums mt-1">
                 {econ.declaredRevenue} €
               </dd>
             </div>
 
-            <div className="p-4 rounded-[14px] bg-[#FFF2DF] border border-[#A74717]/40">
-              <dt className="text-xs font-semibold text-[#A74717]">
+            <div className="p-4 rounded-2xl bg-[#171D26] border border-[#343D49] text-[#F8F8F4] dark-focus-surface">
+              <dt className="text-xs font-semibold text-[#D5E86C]">
                 {isIt
                   ? `Costi della piattaforma (49 € × ${econ.completedEventsCount} svolti)`
                   : `Platform pilot cost (€49 × ${econ.completedEventsCount} completed)`}
               </dt>
-              <dd className="text-2xl font-extrabold text-[#21160F] tabular-nums mt-1">
+              <dd className="text-2xl font-display font-extrabold text-[#F8F8F4] tabular-nums mt-1">
                 {econ.platformPilotCost} €
               </dd>
             </div>

@@ -143,15 +143,15 @@ export const AcademyFilterPanel: React.FC<AcademyFilterPanelProps> = ({
   if (!isOpen) return null;
 
   const chipClass = (active: boolean) =>
-    `inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold border transition-colors cursor-pointer min-h-[40px] ${
+    `inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] text-xs font-semibold border transition-colors cursor-pointer min-h-[40px] ${
       active
-        ? 'bg-[#FFB347] border-[#FFB347] text-[#211710] font-bold'
-        : 'bg-[#FFFCF7] border-[#E9DFD2] text-[#241A15] hover:border-[#9E4702]'
+        ? 'bg-[#FF6B35] border-[#FF6B35] text-[#171D26]'
+        : 'bg-[#FFFFFF] border-[#D9DEE5] text-[#171D26] hover:border-[#BD431A]'
     }`;
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#211710]/60 backdrop-blur-xs flex items-end sm:items-stretch sm:justify-end"
+      className="fixed inset-0 z-50 bg-[#0C1017]/65 backdrop-blur-xs flex items-end sm:items-stretch sm:justify-end"
       role="dialog"
       aria-modal="true"
       aria-labelledby="academy-filter-panel-title"
@@ -161,13 +161,12 @@ export const AcademyFilterPanel: React.FC<AcademyFilterPanelProps> = ({
     >
       <div
         ref={panelRef}
-        className="w-full sm:w-[440px] max-h-[88dvh] sm:max-h-none sm:h-full bg-[#FAF7F1] text-[#241A15] rounded-t-3xl sm:rounded-none sm:rounded-l-3xl border-t sm:border-l border-[#E9DFD2] shadow-2xl flex flex-col"
+        className="w-full sm:w-[440px] max-h-[88dvh] sm:max-h-none sm:h-full bg-[#F8F8F4] text-[#171D26] rounded-t-3xl sm:rounded-none sm:rounded-l-3xl border-t sm:border-l border-[#D9DEE5] shadow-2xl flex flex-col"
       >
-        {/* Sticky Panel Header */}
-        <div className="px-6 py-4 border-b border-[#E9DFD2] flex items-center justify-between gap-3 shrink-0">
+        <div className="px-6 py-4 border-b border-[#D9DEE5] flex items-center justify-between gap-3 shrink-0">
           <h2
             id="academy-filter-panel-title"
-            className="text-lg font-extrabold text-[#241A15]"
+            className="text-lg font-bold text-[#171D26]"
           >
             {fp.title}
           </h2>
@@ -175,18 +174,16 @@ export const AcademyFilterPanel: React.FC<AcademyFilterPanelProps> = ({
             ref={closeBtnRef}
             type="button"
             onClick={onClose}
-            className="w-11 h-11 rounded-full border border-[#E9DFD2] bg-[#FFFCF7] hover:bg-[#F3EBDD] flex items-center justify-center text-[#241A15] cursor-pointer"
+            className="w-11 h-11 rounded-xl border border-[#D9DEE5] bg-[#FFFFFF] hover:bg-[#E8EBEF] flex items-center justify-center text-[#171D26] cursor-pointer"
             aria-label={isIt ? 'Chiudi pannello filtri' : 'Close filter panel'}
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Scrollable Filter Sections */}
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
-          {/* Categories */}
           <fieldset className="space-y-2.5">
-            <legend className="text-xs font-bold uppercase tracking-[0.12em] text-[#9E4702]">
+            <legend className="kynexa-eyebrow text-[#BD431A]">
               {fp.categoriesTitle}
             </legend>
             <div className="flex flex-wrap gap-2">
@@ -216,9 +213,8 @@ export const AcademyFilterPanel: React.FC<AcademyFilterPanelProps> = ({
             </div>
           </fieldset>
 
-          {/* Level */}
           <fieldset className="space-y-2.5">
-            <legend className="text-xs font-bold uppercase tracking-[0.12em] text-[#9E4702]">
+            <legend className="kynexa-eyebrow text-[#BD431A]">
               {fp.levelTitle}
             </legend>
             <div className="flex flex-wrap gap-2">
@@ -245,9 +241,8 @@ export const AcademyFilterPanel: React.FC<AcademyFilterPanelProps> = ({
             </div>
           </fieldset>
 
-          {/* Price */}
           <fieldset className="space-y-2.5">
-            <legend className="text-xs font-bold uppercase tracking-[0.12em] text-[#9E4702]">
+            <legend className="kynexa-eyebrow text-[#BD431A]">
               {fp.priceTitle}
             </legend>
             <div className="flex flex-wrap gap-2">
@@ -277,9 +272,8 @@ export const AcademyFilterPanel: React.FC<AcademyFilterPanelProps> = ({
             </div>
           </fieldset>
 
-          {/* Duration */}
           <fieldset className="space-y-2.5">
-            <legend className="text-xs font-bold uppercase tracking-[0.12em] text-[#9E4702]">
+            <legend className="kynexa-eyebrow text-[#BD431A]">
               {fp.durationTitle}
             </legend>
             <div className="flex flex-wrap gap-2">
@@ -309,9 +303,8 @@ export const AcademyFilterPanel: React.FC<AcademyFilterPanelProps> = ({
             </div>
           </fieldset>
 
-          {/* Audio Language */}
           <fieldset className="space-y-2.5">
-            <legend className="text-xs font-bold uppercase tracking-[0.12em] text-[#9E4702]">
+            <legend className="kynexa-eyebrow text-[#BD431A]">
               {fp.languageTitle}
             </legend>
             <div className="flex flex-wrap gap-2">
@@ -341,9 +334,8 @@ export const AcademyFilterPanel: React.FC<AcademyFilterPanelProps> = ({
             </div>
           </fieldset>
 
-          {/* Dynamic Approved Instructors */}
           <fieldset className="space-y-2.5 pb-2">
-            <legend className="text-xs font-bold uppercase tracking-[0.12em] text-[#9E4702]">
+            <legend className="kynexa-eyebrow text-[#BD431A]">
               {fp.instructorTitle}
             </legend>
             <div className="flex flex-wrap gap-2">
@@ -377,8 +369,7 @@ export const AcademyFilterPanel: React.FC<AcademyFilterPanelProps> = ({
           </fieldset>
         </div>
 
-        {/* Sticky Panel Footer */}
-        <div className="px-6 py-4 border-t border-[#E9DFD2] bg-[#FFFCF7] flex items-center justify-between gap-3 shrink-0 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+        <div className="px-6 py-4 border-t border-[#D9DEE5] bg-[#FFFFFF] flex items-center justify-between gap-3 shrink-0 pb-[calc(1rem+env(safe-area-inset-bottom))]">
           <button
             type="button"
             onClick={() =>
@@ -388,7 +379,7 @@ export const AcademyFilterPanel: React.FC<AcademyFilterPanelProps> = ({
                 sortBy: draft.sortBy,
               })
             }
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-[#E9DFD2] hover:bg-[#F3EBDD] text-xs font-semibold text-[#241A15] cursor-pointer min-h-[44px]"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[12px] border border-[#626D7B] hover:bg-[#E8EBEF] text-xs font-semibold text-[#171D26] cursor-pointer min-h-[44px]"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{fp.clearFilters}</span>
@@ -400,7 +391,7 @@ export const AcademyFilterPanel: React.FC<AcademyFilterPanelProps> = ({
               onApply(draft);
               onClose();
             }}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#211710] hover:bg-[#3A2B20] text-[#FFFCF7] text-xs font-bold cursor-pointer min-h-[44px] tabular-nums"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[12px] bg-[#171D26] hover:bg-[#252D38] text-[#F8F8F4] text-xs font-semibold cursor-pointer min-h-[44px] tabular-nums"
           >
             <span>
               {fp.showResultsPrefix} {liveMatchCount}{' '}

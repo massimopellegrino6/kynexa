@@ -46,16 +46,24 @@ export const validateHandoverInvite = (
 
   const litter = litters.find((l) => l.id === invite.litterId);
   const puppy = litter?.puppies.find((p) => p.id === invite.puppyId);
-  if (!puppy || puppy.status === 'handed_over') {
+  if (
+    !puppy ||
+    puppy.status === 'handed_over' ||
+    puppy.status === 'placement_completed' ||
+    puppy.status === 'retained_by_breeder' ||
+    puppy.status === 'unavailable'
+  ) {
     return {valid: false, reason: 'puppy_unavailable'};
   }
 
   // Prevent duplicating the same dog card for the same puppy/litter
   const alreadyTransferred = dogs.some(
     (d) =>
-      d.ownerAccountId === currentAccountId &&
-      d.litterId === invite.litterId &&
-      d.name.toLowerCase() === invite.puppyName.toLowerCase()
+      (d.currentOwnerAccountId === currentAccountId ||
+        d.ownerAccountId === currentAccountId) &&
+      ((puppy.dogId && d.id === puppy.dogId) ||
+        (d.litterId === invite.litterId &&
+          d.name.toLowerCase() === invite.puppyName.toLowerCase()))
   );
   if (alreadyTransferred) {
     return {valid: false, reason: 'duplicate_dog'};

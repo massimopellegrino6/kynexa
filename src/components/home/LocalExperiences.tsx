@@ -76,7 +76,7 @@ export const LocalExperiences: React.FC = () => {
   };
 
   return (
-    <section className="bg-[#FAF7F1] text-[#241A15] py-12 sm:py-16 lg:py-18">
+    <section className="bg-[#F8F8F4] text-[#171D26] py-12 sm:py-16 lg:py-18">
       <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-[5%] space-y-7 sm:space-y-9">
         <SectionHeading
           eyebrow={t.eyebrow}
@@ -87,7 +87,7 @@ export const LocalExperiences: React.FC = () => {
         />
 
         {/* Interactive Tabs + City Filter Row */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 pb-3 border-b border-[#E9DFD2]">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 pb-3 border-b border-[#D9DEE5]">
           <div className="flex flex-wrap items-center gap-2" role="tablist">
             {(
               [
@@ -104,10 +104,10 @@ export const LocalExperiences: React.FC = () => {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setActiveTab(tabKey)}
-                  className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold cursor-pointer min-h-[40px] transition-colors whitespace-nowrap ${
+                  className={`px-4 py-2 rounded-[12px] text-xs sm:text-sm font-semibold cursor-pointer min-h-[40px] transition-colors whitespace-nowrap ${
                     active
-                      ? 'bg-[#211710] text-[#FFFCF7]'
-                      : 'bg-[#FFFCF7] border border-[#E9DFD2] text-[#5C4E44] hover:text-[#241A15] hover:border-[#B85804]/50'
+                      ? 'bg-[#171D26] text-[#F8F8F4]'
+                      : 'bg-[#FFFFFF] border border-[#D9DEE5] text-[#485361] hover:text-[#171D26] hover:border-[#BD431A]/50'
                   }`}
                 >
                   {label}
@@ -128,10 +128,10 @@ export const LocalExperiences: React.FC = () => {
                   type="button"
                   onClick={() => setCityFilter(city)}
                   aria-pressed={active}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer min-h-[36px] transition-colors ${
+                  className={`px-3 py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer min-h-[36px] transition-colors ${
                     active
-                      ? 'bg-[#FFB347] text-[#211710]'
-                      : 'text-[#5C4E44] hover:text-[#241A15] hover:bg-[#F3EBDD]'
+                      ? 'bg-[#FF6B35] text-[#171D26]'
+                      : 'text-[#485361] hover:text-[#171D26] hover:bg-[#E8EBEF]'
                   }`}
                 >
                   {cityDisplayLabel(city)}
@@ -146,7 +146,7 @@ export const LocalExperiences: React.FC = () => {
           <>
             {formingProposals.length === 0 &&
             featuredDemandClusters.length === 0 ? (
-              <p className="text-sm text-[#68594F] py-3">{t.emptyTab}</p>
+              <p className="text-sm text-[#626D7B] py-3">{t.emptyTab}</p>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
                 {formingProposals.map((prop) => (
@@ -173,7 +173,7 @@ export const LocalExperiences: React.FC = () => {
         {activeTab === 'confirmed' && (
           <>
             {confirmedProposals.length === 0 ? (
-              <p className="text-sm text-[#68594F] py-3">{t.emptyTab}</p>
+              <p className="text-sm text-[#626D7B] py-3">{t.emptyTab}</p>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
                 {confirmedProposals.map((ev) => (
@@ -192,7 +192,7 @@ export const LocalExperiences: React.FC = () => {
         {activeTab === 'demands' && (
           <>
             {aggregatedDemandGroups.length === 0 ? (
-              <p className="text-sm text-[#68594F] py-3">{t.emptyTab}</p>
+              <p className="text-sm text-[#626D7B] py-3">{t.emptyTab}</p>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
                 {aggregatedDemandGroups.map((grp) => (
@@ -202,22 +202,22 @@ export const LocalExperiences: React.FC = () => {
                   >
                     <div className="space-y-3">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold uppercase tracking-wider text-[#9E4702]">
+                        <span className="text-xs font-semibold uppercase tracking-wider text-[#BD431A]">
                           {grp.discipline} · {grp.language}
                         </span>
-                        <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#F3EBDD] text-[#241A15]">
+                        <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-[4px] bg-[#E8EBEF] text-[#343D49] border border-[#D9DEE5]">
                           {cardCopy.states.collecting_interest}
                         </span>
                       </div>
 
-                      <h3 className="text-lg font-bold text-[#241A15]">
+                      <h3 className="text-lg font-semibold text-[#171D26]">
                         {grp.discipline} · {cityDisplayLabel(grp.primaryCity)}
                       </h3>
 
-                      <div className="space-y-1.5 text-xs text-[#5C4E44]">
+                      <div className="space-y-1.5 text-xs text-[#485361]">
                         <p className="flex items-center gap-1.5">
                           <User
-                            className="w-3.5 h-3.5 text-[#9E4702] shrink-0"
+                            className="w-3.5 h-3.5 text-[#BD431A] shrink-0"
                             aria-hidden="true"
                           />
                           <span className="truncate">
@@ -229,7 +229,7 @@ export const LocalExperiences: React.FC = () => {
                         </p>
                         <p className="flex items-center gap-1.5">
                           <MapPin
-                            className="w-3.5 h-3.5 text-[#9E4702] shrink-0"
+                            className="w-3.5 h-3.5 text-[#BD431A] shrink-0"
                             aria-hidden="true"
                           />
                           <span className="truncate">
@@ -238,7 +238,7 @@ export const LocalExperiences: React.FC = () => {
                         </p>
                         <p className="flex items-center gap-1.5 tabular-nums">
                           <Calendar
-                            className="w-3.5 h-3.5 text-[#9E4702] shrink-0"
+                            className="w-3.5 h-3.5 text-[#BD431A] shrink-0"
                             aria-hidden="true"
                           />
                           <span>
@@ -258,7 +258,7 @@ export const LocalExperiences: React.FC = () => {
                         </p>
                         <p className="flex items-center gap-1.5">
                           <Users
-                            className="w-3.5 h-3.5 text-[#9E4702] shrink-0"
+                            className="w-3.5 h-3.5 text-[#BD431A] shrink-0"
                             aria-hidden="true"
                           />
                           <span className="tabular-nums">
@@ -294,11 +294,11 @@ export const LocalExperiences: React.FC = () => {
                           })
                         )
                       }
-                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#211710] hover:bg-[#3A2B20] text-[#FFFCF7] text-xs font-semibold cursor-pointer min-h-[44px] transition-colors"
+                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[12px] bg-[#171D26] hover:bg-[#252D38] text-[#F8F8F4] text-xs font-semibold cursor-pointer min-h-[44px] transition-colors"
                     >
                       <span>{cardCopy.joinDemand}</span>
                       <ArrowRight
-                        className="w-3.5 h-3.5 text-[#FFB347]"
+                        className="w-3.5 h-3.5 text-[#FF6B35]"
                         aria-hidden="true"
                       />
                     </button>
@@ -310,19 +310,19 @@ export const LocalExperiences: React.FC = () => {
         )}
 
         {/* Demand Creation Callout */}
-        <div className="rounded-2xl bg-[#F3EBDD] border border-[#E9DFD2] p-5 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-5">
+        <div className="rounded-2xl bg-[#E8EBEF] border border-[#D9DEE5] p-5 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-5">
           <div className="max-w-2xl space-y-1">
-            <h3 className="text-lg sm:text-xl font-bold text-[#241A15]">
+            <h3 className="text-lg sm:text-xl font-semibold text-[#171D26]">
               {t.demandMissingTitle}
             </h3>
-            <p className="text-sm text-[#4A3D34] leading-relaxed">
+            <p className="text-sm text-[#343D49] leading-relaxed">
               {t.demandMissingBody}
             </p>
           </div>
           <button
             type="button"
             onClick={handleRequestNewActivity}
-            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#FFB347] hover:bg-[#FFC166] text-[#211710] text-sm font-bold cursor-pointer min-h-[46px] whitespace-nowrap shrink-0 transition-colors"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-sm font-semibold cursor-pointer min-h-[46px] whitespace-nowrap shrink-0 transition-colors"
           >
             <PlusCircle className="w-4 h-4" aria-hidden="true" />
             <span>{t.demandMissingCta}</span>

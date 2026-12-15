@@ -36,25 +36,25 @@ interface CollectiveDemandCardProps {
 }
 
 const stateBadgeDark: Record<CollectiveEventDisplayState, string> = {
-  collecting_interest: 'bg-[#34291E] text-[#FFD49A] border-[#FFD49A]/25',
-  proposal_available: 'bg-[#FFB563]/18 text-[#FFD49A] border-[#FFB563]/40',
-  adhesions_open: 'bg-[#FFB563]/18 text-[#FFD49A] border-[#FFB563]/40',
-  threshold_reached: 'bg-[#FFB563] text-[#21160F] border-[#FFB563]',
-  confirmed: 'bg-[#FCF7EF] text-[#21160F] border-[#FCF7EF]',
-  waitlist: 'bg-[#422D1C] text-[#FFD49A] border-[#FFB563]/35',
-  completed: 'bg-[#34291E] text-[#EFE5D6] border-[#EFE5D6]/20',
-  cancelled: 'bg-[#461E19] text-[#FCD7D2] border-[#F8A99F]/30',
+  collecting_interest: 'bg-[#171D26] text-[#E8EBEF] border-[#343D49]',
+  proposal_available: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]',
+  adhesions_open: 'bg-[#FFF3ED] text-[#963818] border-[#FFC6AD]',
+  threshold_reached: 'bg-[#D5E86C] text-[#171D26] border-[#ADC72E]',
+  confirmed: 'bg-[#F0FDF4] text-[#166534] border-[#BBF7D0]',
+  waitlist: 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]',
+  completed: 'bg-[#E8EBEF] text-[#343D49] border-[#CDD2D9]',
+  cancelled: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]',
 };
 
 const stateBadgeLight: Record<CollectiveEventDisplayState, string> = {
-  collecting_interest: 'bg-[#EFE5D6] text-[#34291E] border-[#DFD3C3]',
-  proposal_available: 'bg-[#FFF3E0] text-[#7D360F] border-[#FFB563]',
-  adhesions_open: 'bg-[#FFF3E0] text-[#7D360F] border-[#FFB563]',
-  threshold_reached: 'bg-[#FFB563] text-[#21160F] border-[#E09132]',
-  confirmed: 'bg-[#21160F] text-[#FCF7EF] border-[#21160F]',
-  waitlist: 'bg-[#FDF0DD] text-[#7A440B] border-[#E5B87A]',
-  completed: 'bg-[#EFE5D6] text-[#34291E] border-[#DFD3C3]',
-  cancelled: 'bg-[#FCECE9] text-[#7E2318] border-[#E5B5AE]',
+  collecting_interest: 'bg-[#E8EBEF] text-[#343D49] border-[#CDD2D9]',
+  proposal_available: 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]',
+  adhesions_open: 'bg-[#FFF3ED] text-[#963818] border-[#FFC6AD]',
+  threshold_reached: 'bg-[#D5E86C] text-[#171D26] border-[#ADC72E]',
+  confirmed: 'bg-[#F0FDF4] text-[#166534] border-[#BBF7D0]',
+  waitlist: 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]',
+  completed: 'bg-[#E8EBEF] text-[#343D49] border-[#CDD2D9]',
+  cancelled: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]',
 };
 
 export const CollectiveDemandCard: React.FC<CollectiveDemandCardProps> = ({
@@ -69,14 +69,14 @@ export const CollectiveDemandCard: React.FC<CollectiveDemandCardProps> = ({
   const isDark = surface === 'dark';
 
   const cardClass = isDark
-    ? 'bg-[#2B1E15] border border-[#FFD49A]/16 rounded-[18px] overflow-hidden flex flex-col justify-between shadow-lg hover:border-[#FFB563]/45 transition-colors'
-    : 'bg-white border border-[#DFD3C3] rounded-[18px] overflow-hidden flex flex-col justify-between shadow-sm hover:border-[#A74717]/40 transition-colors';
+    ? 'bg-[#252D38] border border-[#343D49] rounded-2xl overflow-hidden flex flex-col justify-between shadow-lg hover:border-[#FF6B35]/60 transition-colors'
+    : 'bg-[#FFFFFF] border border-[#D9DEE5] rounded-2xl overflow-hidden flex flex-col justify-between shadow-sm hover:border-[#BD431A]/50 transition-colors';
 
   const badgeMap = isDark ? stateBadgeDark : stateBadgeLight;
-  const titleColor = isDark ? 'text-[#FCF7EF]' : 'text-[#21160F]';
-  const bodyColor = isDark ? 'text-[#EFE5D6]/80' : 'text-[#705F50]';
-  const accentColor = isDark ? 'text-[#FFB563]' : 'text-[#A74717]';
-  const dividerClass = isDark ? 'border-[#FFD49A]/15' : 'border-[#EFE5D6]';
+  const titleColor = isDark ? 'text-[#F8F8F4]' : 'text-[#171D26]';
+  const bodyColor = isDark ? 'text-[#D9DEE5]' : 'text-[#485361]';
+  const accentColor = isDark ? 'text-[#FF6B35]' : 'text-[#BD431A]';
+  const dividerClass = isDark ? 'border-[#343D49]' : 'border-[#D9DEE5]';
 
   if (proposal) {
     const cap = computeProposalCapacity(proposal);
@@ -102,11 +102,11 @@ export const CollectiveDemandCard: React.FC<CollectiveDemandCardProps> = ({
     return (
       <article className={cardClass}>
         <div>
-          <div className="relative h-44 overflow-hidden">
+          <div className="relative h-44 overflow-hidden bg-[#E8EBEF]">
             <ImageWithFallback
               src={proposal.imageUrl}
               alt={isIt ? proposal.titleIt : proposal.titleEn}
-              className="w-full h-full object-cover transition-transform duration-500 hover:scale-[1.03]"
+              className="w-full h-full object-cover transition-transform duration-300 hover:scale-[1.03]"
             />
           </div>
 
@@ -116,7 +116,7 @@ export const CollectiveDemandCard: React.FC<CollectiveDemandCardProps> = ({
                 {proposal.discipline} · {proposal.language}
               </span>
               <span
-                className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border whitespace-nowrap shrink-0 ${
+                className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-[4px] border whitespace-nowrap shrink-0 ${
                   badgeMap[cap.displayStatus]
                 }`}
               >
@@ -124,7 +124,7 @@ export const CollectiveDemandCard: React.FC<CollectiveDemandCardProps> = ({
               </span>
             </div>
 
-            <h3 className={`text-lg font-bold leading-snug ${titleColor}`}>
+            <h3 className={`text-lg font-semibold leading-snug ${titleColor}`}>
               {isIt ? proposal.titleIt : proposal.titleEn}
             </h3>
 
@@ -144,7 +144,7 @@ export const CollectiveDemandCard: React.FC<CollectiveDemandCardProps> = ({
                   <Calendar className={`w-3.5 h-3.5 shrink-0 ${accentColor}`} aria-hidden="true" />
                   {formatLocalDate(proposal.date, state.language)}
                 </span>
-                <span className={`font-bold tabular-nums ${titleColor}`}>
+                <span className={`font-semibold tabular-nums ${titleColor}`}>
                   {proposal.price} {proposal.currency}
                 </span>
               </p>
@@ -182,12 +182,12 @@ export const CollectiveDemandCard: React.FC<CollectiveDemandCardProps> = ({
               </div>
               <div
                 className={`w-full h-1.5 rounded-full overflow-hidden ${
-                  isDark ? 'bg-[#FFD49A]/15' : 'bg-[#EFE5D6]'
+                  isDark ? 'bg-[#343D49]' : 'bg-[#E8EBEF]'
                 }`}
               >
                 <div
                   className={`h-full transition-all ${
-                    isDark ? 'bg-[#FFB563]' : 'bg-[#A74717]'
+                    isDark ? 'bg-[#FF6B35]' : 'bg-[#BD431A]'
                   }`}
                   style={{width: `${progressPct}%`}}
                 />
@@ -200,10 +200,10 @@ export const CollectiveDemandCard: React.FC<CollectiveDemandCardProps> = ({
           <button
             type="button"
             onClick={() => navigate('events', proposal.id)}
-            className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-xs font-semibold cursor-pointer min-h-[44px] transition-colors ${
+            className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[12px] text-xs font-semibold cursor-pointer min-h-[44px] transition-colors ${
               isDark
-                ? 'bg-[#FFB563] hover:bg-[#FFD49A] text-[#21160F]'
-                : 'bg-[#21160F] hover:bg-[#34291E] text-[#FCF7EF]'
+                ? 'bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26]'
+                : 'bg-[#171D26] hover:bg-[#252D38] text-[#F8F8F4]'
             }`}
           >
             <span>{t.collectiveCard.openDetails}</span>
@@ -233,11 +233,11 @@ export const CollectiveDemandCard: React.FC<CollectiveDemandCardProps> = ({
   return (
     <article className={cardClass}>
       <div>
-        <div className="relative h-44 overflow-hidden">
+        <div className="relative h-44 overflow-hidden bg-[#E8EBEF]">
           <ImageWithFallback
             src={demandCluster.imageUrl}
             alt={isIt ? demandCluster.titleIt : demandCluster.titleEn}
-            className="w-full h-full object-cover transition-transform duration-500 hover:scale-[1.03]"
+            className="w-full h-full object-cover transition-transform duration-300 hover:scale-[1.03]"
           />
         </div>
 
@@ -247,7 +247,7 @@ export const CollectiveDemandCard: React.FC<CollectiveDemandCardProps> = ({
               {demandCluster.discipline} · {demandCluster.language}
             </span>
             <span
-              className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border whitespace-nowrap shrink-0 ${
+              className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-[4px] border whitespace-nowrap shrink-0 ${
                 badgeMap[displayStatus]
               }`}
             >
@@ -255,7 +255,7 @@ export const CollectiveDemandCard: React.FC<CollectiveDemandCardProps> = ({
             </span>
           </div>
 
-          <h3 className={`text-lg font-bold leading-snug ${titleColor}`}>
+          <h3 className={`text-lg font-semibold leading-snug ${titleColor}`}>
             {isIt ? demandCluster.titleIt : demandCluster.titleEn}
           </h3>
 
@@ -315,10 +315,10 @@ export const CollectiveDemandCard: React.FC<CollectiveDemandCardProps> = ({
             </div>
             <div
               className={`w-full h-1.5 rounded-full overflow-hidden ${
-                isDark ? 'bg-[#FFD49A]/15' : 'bg-[#EFE5D6]'
+                isDark ? 'bg-[#343D49]' : 'bg-[#E8EBEF]'
               }`}
             >
-              <div className="h-full bg-[#FFB563]" style={{width: '0%'}} />
+              <div className="h-full bg-[#FF6B35]" style={{width: '0%'}} />
             </div>
           </div>
         </div>
@@ -343,10 +343,10 @@ export const CollectiveDemandCard: React.FC<CollectiveDemandCardProps> = ({
               })
             )
           }
-          className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-xs font-semibold cursor-pointer min-h-[44px] transition-colors ${
+          className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[12px] text-xs font-semibold cursor-pointer min-h-[44px] transition-colors ${
             isDark
-              ? 'border border-[#FFB563]/70 text-[#FFD49A] hover:bg-[#FFB563] hover:text-[#21160F]'
-              : 'bg-[#A74717] hover:bg-[#8D3A11] text-[#FCF7EF]'
+              ? 'border border-[#FF6B35]/70 text-[#F8F8F4] hover:bg-[#FF6B35] hover:text-[#171D26]'
+              : 'bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26]'
           }`}
         >
           <span>{t.collectiveCard.joinDemand}</span>
@@ -357,10 +357,10 @@ export const CollectiveDemandCard: React.FC<CollectiveDemandCardProps> = ({
           <button
             type="button"
             onClick={() => navigate('dashboard')}
-            className={`w-full px-4 py-2 rounded-full border text-xs font-semibold cursor-pointer min-h-[40px] transition-colors ${
+            className={`w-full px-4 py-2 rounded-[12px] border text-xs font-semibold cursor-pointer min-h-[40px] transition-colors ${
               isDark
-                ? 'border-[#FFD49A]/25 text-[#EFE5D6] hover:bg-[#34291E]'
-                : 'border-[#DFD3C3] text-[#21160F] hover:bg-[#FCF7EF]'
+                ? 'border-[#343D49] text-[#E8EBEF] hover:bg-[#171D26]'
+                : 'border-[#626D7B] text-[#171D26] hover:bg-[#E8EBEF]'
             }`}
           >
             {t.collectiveCard.proposeTerms}

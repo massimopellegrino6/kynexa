@@ -22,15 +22,15 @@ export const MagazinePage: React.FC<{isDetail?: boolean}> = ({isDetail}) => {
         <button
           type="button"
           onClick={() => navigate('magazine')}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#A74717] hover:underline cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#BD431A] hover:underline cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           <span>{isIt ? 'Torna al Magazine' : 'Back to Magazine'}</span>
         </button>
 
         <header className="space-y-4">
-          <div className="text-xs font-semibold text-[#705F50]">
-            <span className="text-[#A74717]">
+          <div className="text-xs font-semibold text-[#485361]">
+            <span className="text-[#BD431A]">
               {isIt ? article.categoryIt : article.categoryEn}
             </span>{' '}
             · {article.discipline} · {article.city} ·{' '}
@@ -40,17 +40,17 @@ export const MagazinePage: React.FC<{isDetail?: boolean}> = ({isDetail}) => {
             · <span className="tabular-nums">{article.readTimeMin} min</span>
           </div>
 
-          <h1 className="kynexa-h2 text-[#21160F]">
+          <h1 className="kynexa-h2 text-[#171D26]">
             {isIt ? article.titleIt : article.titleEn}
           </h1>
 
-          <p className="text-lg text-[#34291E] leading-relaxed">
+          <p className="text-lg text-[#343D49] leading-relaxed">
             {isIt ? article.subtitleIt : article.subtitleEn}
           </p>
 
-          <div className="pt-3 border-t border-[#DFD3C3] text-xs text-[#705F50] flex flex-wrap items-center justify-between gap-2">
+          <div className="pt-3 border-t border-[#CDD2D9] text-xs text-[#485361] flex flex-wrap items-center justify-between gap-2">
             <span>
-              <strong className="text-[#21160F]">{article.authorName}</strong> ·{' '}
+              <strong className="text-[#171D26]">{article.authorName}</strong> ·{' '}
               {isIt ? article.authorRoleIt : article.authorRoleEn}
             </span>
             <span>
@@ -59,7 +59,7 @@ export const MagazinePage: React.FC<{isDetail?: boolean}> = ({isDetail}) => {
           </div>
         </header>
 
-        <div className="rounded-[20px] overflow-hidden border border-[#DFD3C3] max-h-[440px]">
+        <div className="rounded-2xl overflow-hidden border border-[#CDD2D9] max-h-[440px]">
           <ImageWithFallback
             src={article.imageUrl}
             alt={isIt ? article.titleIt : article.titleEn}
@@ -67,13 +67,13 @@ export const MagazinePage: React.FC<{isDetail?: boolean}> = ({isDetail}) => {
           />
         </div>
 
-        <div className="max-w-2xl space-y-5 text-base sm:text-lg leading-relaxed text-[#21160F]">
+        <div className="max-w-2xl space-y-5 text-base sm:text-lg leading-relaxed text-[#171D26]">
           {paragraphs.map((p, idx) => (
             <p
               key={idx}
               className={
                 idx === 0
-                  ? 'first-letter:text-5xl first-letter:font-extrabold first-letter:text-[#A74717] first-letter:mr-2.5 first-letter:float-left first-letter:leading-none'
+                  ? 'first-letter:text-5xl first-letter:font-display first-letter:font-extrabold first-letter:text-[#BD431A] first-letter:mr-2.5 first-letter:float-left first-letter:leading-none'
                   : ''
               }
             >
@@ -83,13 +83,13 @@ export const MagazinePage: React.FC<{isDetail?: boolean}> = ({isDetail}) => {
         </div>
 
         {/* Concrete Action Links from Editorial Content */}
-        <aside className="bg-[#FFF9EF] border border-[#DFD3C3] rounded-[20px] p-6 sm:p-8 space-y-4">
-          <h2 className="text-lg font-bold text-[#21160F]">
+        <aside className="bg-[#E8EBEF] border border-[#CDD2D9] rounded-2xl p-6 sm:p-8 space-y-4">
+          <h2 className="text-lg font-display font-bold text-[#171D26]">
             {isIt
               ? 'Passa dalla guida alla pratica sul campo'
               : 'Move from guide to field practice'}
           </h2>
-          <p className="text-sm text-[#705F50]">
+          <p className="text-sm text-[#343D49]">
             {isIt
               ? 'Ogni articolo Kynexa rimanda direttamente a un professionista verificato, a una domanda attiva nella tua zona o agli eventi pertinenti.'
               : 'Every Kynexa article links directly to a verified specialist, an active local demand, or related workshops.'}
@@ -99,7 +99,7 @@ export const MagazinePage: React.FC<{isDetail?: boolean}> = ({isDetail}) => {
               <button
                 type="button"
                 onClick={() => navigate('trainer_detail', article.linkedTrainerId)}
-                className="px-5 py-2.5 rounded-full bg-[#21160F] text-[#FCF7EF] text-xs font-semibold cursor-pointer min-h-[40px]"
+                className="px-5 py-2.5 rounded-[12px] bg-[#171D26] hover:bg-[#252D38] text-[#F8F8F4] text-xs font-semibold cursor-pointer min-h-[40px] dark-focus-surface transition-colors"
               >
                 {isIt ? 'Vedi profilo dell’autore' : 'View author profile'}
               </button>
@@ -108,7 +108,7 @@ export const MagazinePage: React.FC<{isDetail?: boolean}> = ({isDetail}) => {
               <button
                 type="button"
                 onClick={() => navigate('breeder_detail', article.linkedBreederId)}
-                className="px-5 py-2.5 rounded-full bg-[#21160F] text-[#FCF7EF] text-xs font-semibold cursor-pointer min-h-[40px]"
+                className="px-5 py-2.5 rounded-[12px] bg-[#171D26] hover:bg-[#252D38] text-[#F8F8F4] text-xs font-semibold cursor-pointer min-h-[40px] dark-focus-surface transition-colors"
               >
                 {isIt ? 'Vedi profilo allevamento' : 'View breeder profile'}
               </button>
@@ -123,7 +123,7 @@ export const MagazinePage: React.FC<{isDetail?: boolean}> = ({isDetail}) => {
                   language: state.language === 'it' ? 'IT' : 'EN',
                 })
               }
-              className="px-5 py-2.5 rounded-full bg-[#FFB563] hover:bg-[#FFD49A] text-[#21160F] text-xs font-bold cursor-pointer min-h-[40px]"
+              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer min-h-[40px] transition-colors"
             >
               {isIt
                 ? `Apri richiesta per ${article.discipline} (${article.city})`
@@ -132,7 +132,7 @@ export const MagazinePage: React.FC<{isDetail?: boolean}> = ({isDetail}) => {
             <button
               type="button"
               onClick={() => navigate('events')}
-              className="px-5 py-2.5 rounded-full border border-[#DFD3C3] bg-white hover:bg-[#EFE5D6] text-[#21160F] text-xs font-semibold cursor-pointer min-h-[40px]"
+              className="px-5 py-2.5 rounded-[12px] border border-[#626D7B] bg-white hover:bg-[#F8F8F4] text-[#171D26] text-xs font-semibold cursor-pointer min-h-[40px] transition-colors"
             >
               {isIt ? 'Esplora eventi collegati' : 'Explore related events'}
             </button>
@@ -152,14 +152,14 @@ export const MagazinePage: React.FC<{isDetail?: boolean}> = ({isDetail}) => {
     <div className="max-w-[1440px] mx-auto px-4 sm:px-8 py-10 space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1.5">
-          <p className="kynexa-eyebrow text-[#A74717]">
+          <p className="kynexa-eyebrow text-[#BD431A]">
             {t.home.magazineSection.eyebrow}
           </p>
-          <h1 className="kynexa-h2 text-[#21160F] flex items-center gap-3">
-            <BookOpen className="w-8 h-8 text-[#A74717]" aria-hidden="true" />
+          <h1 className="kynexa-h2 text-[#171D26] flex items-center gap-3">
+            <BookOpen className="w-8 h-8 text-[#BD431A]" aria-hidden="true" />
             <span>{t.nav.magazine}</span>
           </h1>
-          <p className="text-base text-[#705F50]">
+          <p className="text-base text-[#485361]">
             {isIt
               ? 'Guide pratiche moderate e firmate da professionisti ed allevatori, collegate a richieste reali.'
               : 'Moderated practical guides written by trainers and breeders, linked to active local demands.'}
@@ -170,7 +170,7 @@ export const MagazinePage: React.FC<{isDetail?: boolean}> = ({isDetail}) => {
           aria-label={t.home.searchCity}
           value={cityFilter}
           onChange={(e) => setCityFilter(e.target.value)}
-          className="h-10 px-3 rounded-xl border border-[#DFD3C3] text-xs font-medium bg-white self-start sm:self-auto"
+          className="h-10 px-3 rounded-[8px] border border-[#626D7B] text-xs font-medium bg-white text-[#171D26] self-start sm:self-auto"
         >
           <option value="Tutte">{t.home.allCities}</option>
           <option value="Bologna">Bologna</option>
@@ -194,19 +194,19 @@ export const MagazinePage: React.FC<{isDetail?: boolean}> = ({isDetail}) => {
                 />
               </div>
               <div className="p-6">
-                <div className="text-xs text-[#705F50]">
-                  <span className="font-semibold text-[#A74717]">
+                <div className="text-xs text-[#485361]">
+                  <span className="font-semibold text-[#BD431A]">
                     {isIt ? art.categoryIt : art.categoryEn}
                   </span>{' '}
                   · {art.city} · <span className="tabular-nums">{art.readTimeMin} min</span>
                 </div>
-                <h2 className="text-xl font-bold text-[#21160F] mt-2 leading-snug">
+                <h2 className="text-xl font-display font-bold text-[#171D26] mt-2 leading-snug">
                   {isIt ? art.titleIt : art.titleEn}
                 </h2>
-                <p className="text-sm text-[#34291E] mt-2 leading-relaxed">
+                <p className="text-sm text-[#343D49] mt-2 leading-relaxed">
                   {isIt ? art.subtitleIt : art.subtitleEn}
                 </p>
-                <p className="text-xs text-[#705F50] mt-3 tabular-nums">
+                <p className="text-xs text-[#485361] mt-3 tabular-nums">
                   {art.authorName} · {formatLocalDate(art.publishedAt, state.language)}
                 </p>
               </div>
@@ -215,10 +215,10 @@ export const MagazinePage: React.FC<{isDetail?: boolean}> = ({isDetail}) => {
               <button
                 type="button"
                 onClick={() => navigate('article_detail', art.slug)}
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#21160F] hover:bg-[#34291E] text-[#FCF7EF] text-xs font-semibold cursor-pointer min-h-[42px]"
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[12px] bg-[#171D26] hover:bg-[#252D38] text-[#F8F8F4] text-xs font-semibold cursor-pointer min-h-[42px] dark-focus-surface transition-colors"
               >
                 <span>{t.common.readArticle}</span>
-                <ArrowRight className="w-3.5 h-3.5 text-[#FFB563]" aria-hidden="true" />
+                <ArrowRight className="w-3.5 h-3.5 text-[#FF6B35]" aria-hidden="true" />
               </button>
             </div>
           </article>

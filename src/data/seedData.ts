@@ -1,6 +1,7 @@
 import {KynexaState} from '../types/kynexa';
 import {addDaysToIsoDate, getCurrentIsoDate} from '../utils/dateUtils';
 import {CURRENT_SCHEMA_VERSION} from '../utils/storageMigration';
+import {buildLitterDemoDataset} from './litterDemoData';
 
 export const IMAGES = {
   heroSunsetBond: '/src/assets/images/hero_sunset_bond_1797102311222.jpg',
@@ -24,6 +25,7 @@ export const createInitialState = (): KynexaState => {
   const demandExpiry = addDaysToIsoDate(today, 90);
   const recentDate = addDaysToIsoDate(today, -2);
   const yesterday = addDaysToIsoDate(today, -1);
+  const litterDemo = buildLitterDemoDataset(IMAGES, today);
 
   return {
     schemaVersion: CURRENT_SCHEMA_VERSION,
@@ -176,6 +178,7 @@ export const createInitialState = (): KynexaState => {
         diaryEntries: [],
         permissionGrants: [],
       },
+      ...litterDemo.litterDogs,
     ],
     stageDemands: [
       ...[
@@ -704,94 +707,9 @@ export const createInitialState = (): KynexaState => {
         colleagueBreederIds: [],
       },
     ],
-    litters: [
-      {
-        id: 'lit_lagotto_may27',
-        breederId: 'br_valle_reno',
-        breed: 'Lagotto Romagnolo',
-        titleIt: 'Cucciolata Primavera 2027 — Olmo × Zafferana',
-        titleEn: 'Spring 2027 Litter — Olmo × Zafferana',
-        plannedPeriod: 'Maggio 2027',
-        region: 'Emilia-Romagna',
-        city: 'Bologna',
-        status: 'applications_open',
-        expectedPuppiesCount: 6,
-        birthConfirmed: false,
-        puppies: [],
-        groupJoinedIds: [],
-        groupUpdatesSharedIds: [],
-        totalPlacedFamilies: 0,
-      },
-      {
-        id: 'lit_lagotto_autumn26',
-        breederId: 'br_valle_reno',
-        breed: 'Lagotto Romagnolo',
-        titleIt: 'Cucciolata Autunno 2026 — Bosco × Nocciola (8 cuccioli)',
-        titleEn: 'Autumn 2026 Litter — Bosco × Nocciola (8 puppies)',
-        plannedPeriod: 'Ottobre 2026',
-        region: 'Emilia-Romagna',
-        city: 'Bologna',
-        status: 'born',
-        expectedPuppiesCount: 8,
-        birthConfirmed: true,
-        puppies: [
-          {
-            id: 'pup_a1',
-            name: 'Tartufo',
-            sex: 'M',
-            coatIt: 'Marrone roano',
-            coatEn: 'Brown roan',
-            status: 'available',
-          },
-          {
-            id: 'pup_a2',
-            name: 'Miele',
-            sex: 'F',
-            coatIt: 'Arancio chiaro',
-            coatEn: 'Light apricot',
-            status: 'available',
-          },
-          {
-            id: 'pup_a3',
-            name: 'Salvia',
-            sex: 'F',
-            coatIt: 'Bianco marrone',
-            coatEn: 'White & brown',
-            status: 'handed_over',
-            assignedToAccountId: 'sim_fam_1',
-          },
-          {
-            id: 'pup_a4',
-            name: 'Cedro',
-            sex: 'M',
-            coatIt: 'Marrone scuro',
-            coatEn: 'Dark brown',
-            status: 'handed_over',
-            assignedToAccountId: 'sim_fam_2',
-          },
-        ],
-        groupJoinedIds: ['sim_fam_1', 'sim_fam_2', 'sim_fam_3', 'sim_fam_4', 'sim_fam_5'],
-        groupUpdatesSharedIds: ['sim_fam_1', 'sim_fam_2', 'sim_fam_4'],
-        totalPlacedFamilies: 8,
-      },
-      {
-        id: 'lit_paris_border',
-        breederId: 'br_paris_monceau',
-        breed: 'Border Collie',
-        titleIt: 'Portée Printemps 2027 — Lignée Équilibre',
-        titleEn: 'Spring 2027 Litter — Balanced Line',
-        plannedPeriod: 'Giugno 2027',
-        region: 'Île-de-France',
-        city: 'Parigi',
-        status: 'planned',
-        expectedPuppiesCount: 5,
-        birthConfirmed: false,
-        puppies: [],
-        groupJoinedIds: [],
-        groupUpdatesSharedIds: [],
-        totalPlacedFamilies: 0,
-      },
-    ],
+    litters: litterDemo.litters,
+    litterCommunities: litterDemo.communities,
+    litterCommunityMemberships: litterDemo.memberships,
     breederApplications: [
       {
         id: 'bapp_sim_1',

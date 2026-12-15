@@ -34,6 +34,8 @@ export const copy: Record<
         requestsDesc: string;
       };
       breedersMenu: {
+        littersLabel: string;
+        littersDesc: string;
         kennelsLabel: string;
         kennelsDesc: string;
         orientationLabel: string;
@@ -303,13 +305,24 @@ export const copy: Record<
       available: string;
       reserved: string;
       handed_over: string;
+      under_evaluation: string;
+      available_for_application: string;
+      family_selected: string;
+      placement_completed: string;
+      retained_by_breeder: string;
+      unavailable: string;
       planned: string;
+      pregnancy_confirmed: string;
       expecting: string;
       born: string;
+      growing: string;
       applications_open: string;
       applications_closed: string;
+      ready_for_home: string;
       assigned: string;
+      completed: string;
       historical: string;
+      archived: string;
       adhered: string;
       interested: string;
       reconfirmation_needed: string;
@@ -367,6 +380,8 @@ export const copy: Record<
         requestsDesc: 'Avvia una nuova domanda collettiva o individuale',
       },
       breedersMenu: {
+        littersLabel: 'Cucciolate',
+        littersDesc: 'Cucciolate attuali, programmate e storiche con schede dei cuccioli',
         kennelsLabel: 'Allevamenti e cucciolate',
         kennelsDesc: 'Selezione documentata e percorsi conoscitivi responsabili',
         orientationLabel: 'Prima di accogliere un cane',
@@ -697,13 +712,24 @@ export const copy: Record<
       available: 'Disponibile',
       reserved: 'Riservato',
       handed_over: 'Scheda trasferita',
+      under_evaluation: 'In valutazione',
+      available_for_application: 'Disponibile per conoscenza',
+      family_selected: 'Famiglia individuata',
+      placement_completed: 'In famiglia',
+      retained_by_breeder: 'Resta in allevamento',
+      unavailable: 'Non disponibile',
       planned: 'Programmata',
+      pregnancy_confirmed: 'Gravidanza confermata',
       expecting: 'In attesa',
       born: 'Nata',
+      growing: 'In crescita',
       applications_open: 'Candidature aperte',
       applications_closed: 'Candidature chiuse',
+      ready_for_home: 'Pronta per le famiglie',
       assigned: 'Assegnata',
+      completed: 'Completata',
       historical: 'Storica',
+      archived: 'Archiviata',
       adhered: 'Adesione confermata',
       interested: 'Interessato',
       reconfirmation_needed: 'Richiede nuova conferma',
@@ -760,6 +786,8 @@ export const copy: Record<
         requestsDesc: 'Start a group demand or a 1-on-1 specialist request',
       },
       breedersMenu: {
+        littersLabel: 'Litters',
+        littersDesc: 'Current, planned, and historical litters with individual dog identities',
         kennelsLabel: 'Breeders & litters',
         kennelsDesc: 'Documented selection and responsible matching conversations',
         orientationLabel: 'Before welcoming a dog',
@@ -1090,13 +1118,24 @@ export const copy: Record<
       available: 'Available',
       reserved: 'Reserved',
       handed_over: 'Card transferred',
+      under_evaluation: 'Under evaluation',
+      available_for_application: 'Open for introduction',
+      family_selected: 'Family selected',
+      placement_completed: 'With family',
+      retained_by_breeder: 'Staying at kennel',
+      unavailable: 'Unavailable',
       planned: 'Planned',
+      pregnancy_confirmed: 'Pregnancy confirmed',
       expecting: 'Expecting',
       born: 'Born',
+      growing: 'Growing',
       applications_open: 'Applications open',
       applications_closed: 'Applications closed',
+      ready_for_home: 'Ready for families',
       assigned: 'Assigned',
+      completed: 'Completed',
       historical: 'Historical',
+      archived: 'Archived',
       adhered: 'Confirmed',
       interested: 'Interested',
       reconfirmation_needed: 'Re-confirmation required',

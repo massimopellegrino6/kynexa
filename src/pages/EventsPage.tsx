@@ -92,7 +92,7 @@ export const EventsPage: React.FC = () => {
 
     if (prop.status === 'completed') {
       return (
-        <div className="p-3.5 rounded-2xl bg-[#FCF7EF] border border-[#DFD3C3] text-xs text-[#34291E]">
+        <div className="p-3.5 rounded-2xl bg-[#E8EBEF] border border-[#CDD2D9] text-xs text-[#171D26]">
           {isIt
             ? 'Evento concluso. Le presenze sono state registrate separatamente dal docente.'
             : 'Event completed. Attendance has been logged separately by the instructor.'}
@@ -102,7 +102,7 @@ export const EventsPage: React.FC = () => {
 
     if (!isOpen) {
       return (
-        <div className="p-3.5 rounded-2xl bg-[#FCECE9] border border-[#E5B5AE] text-xs text-[#7E2318]">
+        <div className="p-3.5 rounded-2xl bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#B91C1C]">
           {isIt
             ? 'Iscrizioni chiuse: evento annullato, archiviato o oltre la scadenza di adesione.'
             : 'Registrations closed: event cancelled, archived, or past deadline.'}
@@ -112,7 +112,7 @@ export const EventsPage: React.FC = () => {
 
     if (isPromoter) {
       return (
-        <div className="p-3.5 rounded-2xl bg-[#FCF7EF] border border-[#DFD3C3] text-xs text-[#34291E]">
+        <div className="p-3.5 rounded-2xl bg-[#E8EBEF] border border-[#CDD2D9] text-xs text-[#171D26]">
           {isIt
             ? 'Sei il docente promotore di questa proposta: non puoi aderire come partecipante né contribuire alla soglia minima.'
             : 'You are the promoter of this workshop: you cannot enroll as a participant or count toward the minimum threshold.'}
@@ -121,17 +121,17 @@ export const EventsPage: React.FC = () => {
     }
 
     return (
-      <div className="mt-4 pt-4 border-t border-[#EFE5D6] space-y-3">
+      <div className="mt-4 pt-4 border-t border-[#E8EBEF] space-y-3">
         {needsReconfirm && (
-          <div className="p-3.5 rounded-2xl bg-[#FFF3E0] border border-[#FFB563] text-xs text-[#21160F] flex items-start gap-2">
-            <AlertTriangle className="w-4 h-4 text-[#A74717] shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="p-3.5 rounded-2xl bg-[#FFFBEB] border border-[#FDE68A] text-xs text-[#171D26] flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 text-[#92400E] shrink-0 mt-0.5" aria-hidden="true" />
             <div>
-              <p className="font-bold">
+              <p className="font-bold text-[#92400E]">
                 {isIt
                   ? 'Prezzo, sede o data modificati dal docente'
                   : 'Price, venue, or date updated by instructor'}
               </p>
-              <p className="mt-0.5 text-[#34291E]">
+              <p className="mt-0.5 text-[#343D49]">
                 {isIt
                   ? 'È richiesta una tua nuova conferma esplicita alle condizioni attuali.'
                   : 'Your explicit re-confirmation is required under the updated terms.'}
@@ -141,17 +141,17 @@ export const EventsPage: React.FC = () => {
         )}
 
         {isWaitlistOffered && (
-          <div className="p-3.5 rounded-2xl bg-[#FFF9EF] border border-[#FFB563] text-xs text-[#21160F] space-y-2.5">
+          <div className="p-3.5 rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE] text-xs text-[#171D26] space-y-2.5">
             <div className="flex items-start gap-2">
-              <Clock className="w-4 h-4 text-[#A74717] shrink-0 mt-0.5" aria-hidden="true" />
+              <Clock className="w-4 h-4 text-[#1D4ED8] shrink-0 mt-0.5" aria-hidden="true" />
               <div>
-                <p className="font-bold">
+                <p className="font-bold text-[#1D4ED8]">
                   {isIt
                     ? 'Si è liberato un posto dalla lista d’attesa!'
                     : 'A spot opened up from the waitlist!'}
                 </p>
                 {myPart.waitlistOfferExpiresAt && (
-                  <p className="text-[#705F50] mt-0.5">
+                  <p className="text-[#343D49] mt-0.5">
                     {isIt
                       ? `Offerta valida fino al ${formatLocalDate(
                           myPart.waitlistOfferExpiresAt,
@@ -169,14 +169,14 @@ export const EventsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => acceptWaitlistOffer(prop.id)}
-                className="px-4 py-2 rounded-full bg-[#FFB563] hover:bg-[#FFD49A] text-[#21160F] font-bold cursor-pointer min-h-[40px]"
+                className="px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] font-bold cursor-pointer min-h-[40px] transition-colors"
               >
                 {isIt ? 'Accetta posto liberato' : 'Accept offered seat'}
               </button>
               <button
                 type="button"
                 onClick={() => declineWaitlistOffer(prop.id)}
-                className="px-4 py-2 rounded-full border border-[#DFD3C3] bg-white text-[#21160F] font-semibold cursor-pointer min-h-[40px]"
+                className="px-4 py-2 rounded-[12px] border border-[#626D7B] bg-white hover:bg-[#E8EBEF] text-[#171D26] font-semibold cursor-pointer min-h-[40px] transition-colors"
               >
                 {t.common.decline}
               </button>
@@ -185,10 +185,10 @@ export const EventsPage: React.FC = () => {
         )}
 
         {isAdheredCurrent && (
-          <div className="p-3.5 rounded-2xl bg-[#FFF9EF] border border-[#FFB563] text-xs text-[#21160F] flex items-center justify-between gap-3">
+          <div className="p-3.5 rounded-2xl bg-[#F0FDF4] border border-[#BBF7D0] text-xs text-[#171D26] flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-[#A74717] shrink-0" aria-hidden="true" />
-              <span className="font-semibold">
+              <CheckCircle2 className="w-4 h-4 text-[#166534] shrink-0" aria-hidden="true" />
+              <span className="font-semibold text-[#166534]">
                 {isIt
                   ? `Adesione confermata (${
                       myPart.spotType === 'with_dog'
@@ -205,7 +205,7 @@ export const EventsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => withdrawFromProposal(prop.id)}
-              className="text-xs font-semibold text-red-700 hover:underline cursor-pointer shrink-0 min-h-[36px]"
+              className="text-xs font-semibold text-[#B91C1C] hover:underline cursor-pointer shrink-0 min-h-[36px]"
             >
               {isIt ? 'Ritira adesione' : 'Withdraw'}
             </button>
@@ -213,14 +213,14 @@ export const EventsPage: React.FC = () => {
         )}
 
         {isWaitlist && (
-          <div className="p-3.5 rounded-2xl bg-[#FCF7EF] border border-[#DFD3C3] text-xs flex items-center justify-between gap-2">
-            <span className="font-semibold text-[#21160F]">
+          <div className="p-3.5 rounded-2xl bg-[#E8EBEF] border border-[#CDD2D9] text-xs flex items-center justify-between gap-2">
+            <span className="font-semibold text-[#171D26]">
               {t.statuses.waitlist}
             </span>
             <button
               type="button"
               onClick={() => withdrawFromProposal(prop.id)}
-              className="text-xs font-semibold text-red-700 hover:underline cursor-pointer min-h-[36px]"
+              className="text-xs font-semibold text-[#B91C1C] hover:underline cursor-pointer min-h-[36px]"
             >
               {t.common.withdraw}
             </button>
@@ -233,7 +233,7 @@ export const EventsPage: React.FC = () => {
               <div>
                 <label
                   htmlFor={`spot-${prop.id}`}
-                  className="block text-[11px] font-semibold text-[#705F50] mb-1"
+                  className="block text-[11px] font-semibold text-[#343D49] mb-1"
                 >
                   {isIt ? 'Modalità ammessa' : 'Allowed spot type'}
                 </label>
@@ -246,7 +246,7 @@ export const EventsPage: React.FC = () => {
                       [prop.id]: e.target.value as SpotType,
                     }))
                   }
-                  className="w-full h-10 px-2.5 rounded-xl border border-[#DFD3C3] text-xs bg-[#FCF7EF]"
+                  className="w-full h-10 px-2.5 rounded-[8px] border border-[#626D7B] text-xs bg-white text-[#171D26]"
                 >
                   {accountDogs.length > 0 && (
                     <option value="with_dog">{t.common.withDog}</option>
@@ -259,7 +259,7 @@ export const EventsPage: React.FC = () => {
                 <div>
                   <label
                     htmlFor={`dog-${prop.id}`}
-                    className="block text-[11px] font-semibold text-[#705F50] mb-1"
+                    className="block text-[11px] font-semibold text-[#343D49] mb-1"
                   >
                     {isIt ? 'Cane' : 'Dog'}
                   </label>
@@ -272,7 +272,7 @@ export const EventsPage: React.FC = () => {
                         [prop.id]: e.target.value,
                       }))
                     }
-                    className="w-full h-10 px-2.5 rounded-xl border border-[#DFD3C3] text-xs bg-[#FCF7EF]"
+                    className="w-full h-10 px-2.5 rounded-[8px] border border-[#626D7B] text-xs bg-white text-[#171D26]"
                   >
                     {accountDogs.map((d) => (
                       <option key={d.id} value={d.id}>
@@ -290,7 +290,7 @@ export const EventsPage: React.FC = () => {
                 onClick={() =>
                   joinOrConfirmProposal(prop.id, chosenSpot, chosenDogId)
                 }
-                className="flex-1 px-5 py-2.5 rounded-full bg-[#FFB563] hover:bg-[#FFD49A] text-[#21160F] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
+                className="flex-1 px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
               >
                 {needsReconfirm
                   ? isIt
@@ -304,7 +304,7 @@ export const EventsPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => withdrawFromProposal(prop.id)}
-                  className="px-4 py-2.5 rounded-full border border-[#DFD3C3] text-xs font-semibold text-red-700 hover:bg-red-50 cursor-pointer min-h-[44px]"
+                  className="px-4 py-2.5 rounded-[12px] border border-[#FECACA] bg-[#FEF2F2] text-xs font-semibold text-[#B91C1C] hover:bg-red-100 cursor-pointer min-h-[44px] transition-colors"
                 >
                   {t.common.withdraw}
                 </button>
@@ -320,11 +320,11 @@ export const EventsPage: React.FC = () => {
     <div className="max-w-[1440px] mx-auto px-4 sm:px-8 py-10 space-y-8">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-1.5">
-          <p className="kynexa-eyebrow text-[#A74717]">
+          <p className="kynexa-eyebrow text-[#BD431A]">
             {isIt ? 'Agenda e soglie reali' : 'Real thresholds & workshops'}
           </p>
-          <h1 className="kynexa-h2 text-[#21160F]">{t.nav.events}</h1>
-          <p className="text-base text-[#705F50] max-w-2xl">
+          <h1 className="kynexa-h2 text-[#171D26]">{t.nav.events}</h1>
+          <p className="text-base text-[#485361] max-w-2xl">
             {isIt
               ? 'Distinguiamo chiaramente tra raccolta interesse, proposte in formazione, eventi confermati al raggiungimento della soglia ed eventi conclusi.'
               : 'Clearly distinguishing collecting interest, forming proposals, threshold-confirmed events, and completed sessions.'}
@@ -334,7 +334,7 @@ export const EventsPage: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate('requests')}
-          className="px-6 py-3 rounded-full bg-[#21160F] hover:bg-[#34291E] text-[#FCF7EF] text-xs font-semibold cursor-pointer min-h-[44px] self-start md:self-auto"
+          className="px-6 py-3 rounded-[12px] bg-[#171D26] hover:bg-[#252D38] text-[#F8F8F4] text-xs font-semibold cursor-pointer min-h-[44px] self-start md:self-auto dark-focus-surface transition-colors"
         >
           {isIt ? 'Nuova richiesta di stage' : 'Request a new workshop'}
         </button>
@@ -355,10 +355,10 @@ export const EventsPage: React.FC = () => {
               key={id}
               type="button"
               onClick={() => setStatusFilter(id)}
-              className={`px-4 py-2 rounded-full text-xs font-semibold cursor-pointer min-h-[38px] transition-colors ${
+              className={`px-4 py-2 rounded-[12px] text-xs font-semibold cursor-pointer min-h-[38px] transition-colors ${
                 statusFilter === id
-                  ? 'bg-[#21160F] text-[#FCF7EF]'
-                  : 'bg-[#FCF7EF] border border-[#DFD3C3] text-[#34291E] hover:bg-[#EFE5D6]'
+                  ? 'bg-[#171D26] text-[#F8F8F4] dark-focus-surface'
+                  : 'bg-[#F8F8F4] border border-[#CDD2D9] text-[#343D49] hover:bg-[#E8EBEF]'
               }`}
             >
               {label}
@@ -370,7 +370,7 @@ export const EventsPage: React.FC = () => {
           aria-label={t.home.searchCity}
           value={cityFilter}
           onChange={(e) => setCityFilter(e.target.value)}
-          className="h-10 px-3 rounded-xl border border-[#DFD3C3] text-xs font-medium bg-[#FCF7EF]"
+          className="h-10 px-3 rounded-[8px] border border-[#626D7B] text-xs font-medium bg-white text-[#171D26]"
         >
           <option value="Tutte">{t.home.allCities}</option>
           <option value="Bologna">Bologna</option>
@@ -387,10 +387,10 @@ export const EventsPage: React.FC = () => {
           return (
             <article
               key={prop.id}
-              className={`bg-white rounded-[20px] overflow-hidden border flex flex-col justify-between shadow-sm ${
+              className={`bg-white rounded-2xl overflow-hidden border flex flex-col justify-between shadow-sm ${
                 nav.detailId === prop.id
-                  ? 'border-[#A74717] ring-2 ring-[#FFB563]'
-                  : 'border-[#DFD3C3]'
+                  ? 'border-[#963818] ring-2 ring-[#FF6B35]'
+                  : 'border-[#CDD2D9]'
               }`}
             >
               <div>
@@ -402,32 +402,32 @@ export const EventsPage: React.FC = () => {
                   />
                 </div>
                 <div className="p-6">
-                  <div className="text-xs text-[#705F50] flex flex-wrap items-center gap-2">
+                  <div className="text-xs text-[#485361] flex flex-wrap items-center gap-2">
                     <span
-                      className={`font-bold px-2.5 py-0.5 rounded-full ${
+                      className={`font-bold px-2.5 py-0.5 rounded-[4px] border ${
                         prop.status === 'confirmed'
-                          ? 'bg-[#21160F] text-[#FCF7EF]'
+                          ? 'bg-[#171D26] text-[#F8F8F4] border-[#171D26]'
                           : prop.status === 'completed'
-                          ? 'bg-[#EFE5D6] text-[#34291E]'
-                          : 'bg-[#FFF3E0] text-[#7D360F]'
+                          ? 'bg-[#E8EBEF] text-[#343D49] border-[#CDD2D9]'
+                          : 'bg-[#D5E86C] text-[#171D26] border-[#D5E86C]'
                       }`}
                     >
                       {t.collectiveCard.states[cap.displayStatus]}
                     </span>
-                    <span className="font-semibold text-[#A74717]">{prop.discipline}</span>
+                    <span className="font-semibold text-[#BD431A]">{prop.discipline}</span>
                     <span aria-hidden="true">·</span>
                     <span>{prop.language}</span>
                     <span aria-hidden="true">·</span>
                     <span>v{prop.priceOrVenueVersion}</span>
                   </div>
 
-                  <h2 className="text-xl font-bold text-[#21160F] mt-2.5">
+                  <h2 className="text-xl font-display font-bold text-[#171D26] mt-2.5">
                     {isIt ? prop.titleIt : prop.titleEn}
                   </h2>
 
-                  <div className="mt-3 space-y-1.5 text-xs text-[#34291E]">
+                  <div className="mt-3 space-y-1.5 text-xs text-[#343D49]">
                     <p className="flex items-center gap-1.5">
-                      <Calendar className="w-3.5 h-3.5 text-[#A74717]" aria-hidden="true" />
+                      <Calendar className="w-3.5 h-3.5 text-[#BD431A]" aria-hidden="true" />
                       <span className="tabular-nums">
                         {formatLocalDate(prop.date, state.language)} ({prop.timeRange}) ·{' '}
                         {isIt ? 'Chiusura:' : 'Deadline:'}{' '}
@@ -435,49 +435,49 @@ export const EventsPage: React.FC = () => {
                       </span>
                     </p>
                     <p className="flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-[#A74717]" aria-hidden="true" />
+                      <MapPin className="w-3.5 h-3.5 text-[#BD431A]" aria-hidden="true" />
                       <span>
                         {prop.city} — {prop.venue}
                       </span>
                     </p>
                     <p className="flex items-center gap-1.5">
-                      <Users className="w-3.5 h-3.5 text-[#A74717]" aria-hidden="true" />
+                      <Users className="w-3.5 h-3.5 text-[#BD431A]" aria-hidden="true" />
                       <span>
                         <button
                           type="button"
                           onClick={() => navigate('trainer_detail', prop.trainerId)}
-                          className="font-semibold text-[#A74717] hover:underline cursor-pointer"
+                          className="font-semibold text-[#BD431A] hover:underline cursor-pointer"
                         >
                           {prop.trainerName}
                         </button>{' '}
                         ·{' '}
-                        <strong className="tabular-nums">
+                        <strong className="tabular-nums text-[#171D26]">
                           {prop.price} {prop.currency}
                         </strong>
                       </span>
                     </p>
                   </div>
 
-                  <p className="text-xs text-[#705F50] mt-3 leading-relaxed">
+                  <p className="text-xs text-[#485361] mt-3 leading-relaxed">
                     {isIt ? prop.notesIt : prop.notesEn}
                   </p>
 
                   {/* Threshold & Spots Math */}
-                  <div className="mt-4 p-3.5 rounded-2xl bg-[#FCF7EF] border border-[#EFE5D6] space-y-2">
+                  <div className="mt-4 p-3.5 rounded-2xl bg-[#E8EBEF] border border-[#CDD2D9] space-y-2">
                     <div className="flex items-center justify-between text-xs font-semibold">
-                      <span className="text-[#34291E]">
+                      <span className="text-[#171D26]">
                         {isIt
                           ? 'Soglia minima per conferma docente'
                           : 'Minimum threshold to confirm'}
                       </span>
-                      <span className="text-[#21160F] tabular-nums">
+                      <span className="text-[#171D26] tabular-nums">
                         {cap.validAdheredCount} / {prop.minParticipants} (
                         {isIt ? 'mancanti:' : 'needed:'} {cap.missingToMin})
                       </span>
                     </div>
-                    <div className="w-full h-2 bg-[#EFE5D6] rounded-full overflow-hidden">
+                    <div className="w-full h-2 bg-[#CDD2D9] rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-[#A74717]"
+                        className="h-full bg-[#FF6B35]"
                         style={{
                           width: `${Math.min(
                             100,
@@ -488,7 +488,7 @@ export const EventsPage: React.FC = () => {
                         }}
                       />
                     </div>
-                    <div className="flex flex-wrap items-center justify-between text-[11px] text-[#705F50] tabular-nums">
+                    <div className="flex flex-wrap items-center justify-between text-[11px] text-[#343D49] tabular-nums">
                       <span>
                         {t.common.withDog}: {cap.dogRemaining} / {prop.maxDogSpots}{' '}
                         {t.common.spotsLeft.toLowerCase()}
@@ -499,7 +499,7 @@ export const EventsPage: React.FC = () => {
                       </span>
                     </div>
                     {cap.reconfirmationNeededCount > 0 && (
-                      <p className="text-[11px] font-semibold text-[#A74717] tabular-nums">
+                      <p className="text-[11px] font-semibold text-[#963818] tabular-nums">
                         {cap.reconfirmationNeededCount}{' '}
                         {isIt
                           ? 'partecipanti in attesa di riconferma per modifica prezzo/sede.'

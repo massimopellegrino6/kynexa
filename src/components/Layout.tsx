@@ -53,7 +53,7 @@ export const Layout: React.FC<{children: React.ReactNode}> = ({children}) => {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF7F1] text-[#241A15]">
+    <div className="min-h-screen flex flex-col bg-[#F8F8F4] text-[#171D26]">
       <MainHeader />
 
       {/* Toast Notification */}
@@ -61,13 +61,13 @@ export const Layout: React.FC<{children: React.ReactNode}> = ({children}) => {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 md:bottom-6 right-4 left-4 sm:left-auto sm:max-w-md z-50 bg-[#211710] text-[#FFFCF7] border border-[#FFB347]/60 rounded-2xl px-4 py-3.5 shadow-2xl flex items-start justify-between gap-3"
+          className="dark-focus-surface fixed bottom-20 md:bottom-6 right-4 left-4 sm:left-auto sm:max-w-md z-50 bg-[#171D26] text-[#F8F8F4] border border-[#FF6B35]/60 rounded-2xl px-4 py-3.5 shadow-2xl flex items-start justify-between gap-3"
         >
           <p className="text-sm leading-snug">{toast.text}</p>
           <button
             type="button"
             onClick={clearToast}
-            className="p-1 text-[#FFB347] hover:text-[#FFFCF7] cursor-pointer shrink-0 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full"
+            className="p-1 text-[#D5E86C] hover:text-[#F8F8F4] cursor-pointer shrink-0 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg"
             aria-label={t.common.close}
           >
             <X className="w-4 h-4" />
@@ -82,7 +82,7 @@ export const Layout: React.FC<{children: React.ReactNode}> = ({children}) => {
 
       {/* Mobile Bottom Tab Bar with safe-area padding */}
       <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FAF7F1]/96 backdrop-blur-md border-t border-[#E9DFD2] pb-[env(safe-area-inset-bottom)]"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#F8F8F4]/96 backdrop-blur-md border-t border-[#D9DEE5] pb-[env(safe-area-inset-bottom)]"
         aria-label="Mobile navigation"
       >
         <div className="h-14 grid grid-cols-5 items-center">
@@ -93,8 +93,8 @@ export const Layout: React.FC<{children: React.ReactNode}> = ({children}) => {
               onClick={tab.onClick}
               className={`flex flex-col items-center justify-center h-full min-h-[44px] text-[11px] font-medium transition-colors cursor-pointer ${
                 tab.active
-                  ? 'text-[#C25E04] font-bold'
-                  : 'text-[#68594F] hover:text-[#241A15]'
+                  ? 'text-[#BD431A] font-bold'
+                  : 'text-[#626D7B] hover:text-[#171D26]'
               }`}
             >
               {tab.icon}

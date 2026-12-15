@@ -31,14 +31,14 @@ export const SectionHeading: React.FC<SectionHeadingProps> = ({
       <div className="max-w-2xl space-y-2">
         <p
           className={`kynexa-eyebrow ${
-            isDark ? 'text-[#FFB347]' : 'text-[#9E4702]'
+            isDark ? 'text-[#FF6B35]' : 'text-[#BD431A]'
           }`}
         >
           {eyebrow}
         </p>
         <h2
           className={`kynexa-section-title ${
-            isDark ? 'text-[#FFFCF7]' : 'text-[#241A15]'
+            isDark ? 'text-[#F8F8F4]' : 'text-[#171D26]'
           }`}
         >
           {title}
@@ -46,7 +46,7 @@ export const SectionHeading: React.FC<SectionHeadingProps> = ({
         {subtitle && (
           <p
             className={`text-sm sm:text-base leading-relaxed ${
-              isDark ? 'text-[#EAE0D3]' : 'text-[#5C4E44]'
+              isDark ? 'text-[#E8EBEF]' : 'text-[#485361]'
             }`}
           >
             {subtitle}
@@ -60,8 +60,8 @@ export const SectionHeading: React.FC<SectionHeadingProps> = ({
           onClick={(e) => onAction(e.currentTarget)}
           className={`inline-flex items-center gap-1.5 text-sm font-semibold cursor-pointer whitespace-nowrap min-h-[44px] self-start md:self-auto pb-0.5 border-b transition-colors ${
             isDark
-              ? 'text-[#FFFCF7] border-[#FFB347]/65 hover:text-[#FFB347] hover:border-[#FFB347]'
-              : 'text-[#241A15] border-[#241A15]/45 hover:text-[#9E4702] hover:border-[#9E4702]'
+              ? 'text-[#F8F8F4] border-[#FF6B35]/70 hover:text-[#FF6B35] hover:border-[#FF6B35]'
+              : 'text-[#171D26] border-[#171D26]/40 hover:text-[#BD431A] hover:border-[#BD431A]'
           }`}
         >
           <span>{actionLabel}</span>

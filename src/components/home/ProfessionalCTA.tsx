@@ -41,17 +41,14 @@ export const ProfessionalCTA: React.FC = () => {
   }, [modalMode]);
 
   const handleEnterAsPro = () => {
-    // Case A: already using active trainer role
     if (activeAccount.activeRole === 'trainer') {
       navigate('dashboard');
       return;
     }
-    // Case B: current account already holds trainer role in another active view
     if (activeAccount.roles.includes('trainer')) {
       setModalMode('confirm_role_switch');
       return;
     }
-    // Case C: current account has no trainer role — do NOT auto-switch account
     setModalMode('onboarding_preview');
   };
 
@@ -68,14 +65,14 @@ export const ProfessionalCTA: React.FC = () => {
   };
 
   return (
-    <section className="relative bg-[#2A1D15] text-[#FFFCF7] py-14 sm:py-18 overflow-hidden border-t border-[#FFB347]/15">
+    <section className="dark-focus-surface relative bg-[#171D26] text-[#F8F8F4] py-14 sm:py-18 overflow-hidden border-t border-[#252D38]">
       <TopographicPattern position="bottom-right" variant="dark" />
 
       <div className="relative z-10 max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-[5%] flex flex-col lg:flex-row lg:items-center justify-between gap-7 sm:gap-8">
         <div className="max-w-2xl space-y-3">
-          <p className="kynexa-eyebrow text-[#FFB347]">{t.eyebrow}</p>
-          <h2 className="kynexa-section-title text-[#FFFCF7]">{t.title}</h2>
-          <p className="text-base text-[#E5D9CA] leading-relaxed">{t.body}</p>
+          <p className="kynexa-eyebrow text-[#FF6B35]">{t.eyebrow}</p>
+          <h2 className="kynexa-section-title text-[#F8F8F4]">{t.title}</h2>
+          <p className="text-base text-[#E8EBEF] leading-relaxed">{t.body}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -83,7 +80,7 @@ export const ProfessionalCTA: React.FC = () => {
             ref={triggerRef}
             type="button"
             onClick={handleEnterAsPro}
-            className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-[#FFB347] hover:bg-[#FFC166] text-[#211710] text-sm font-bold cursor-pointer min-h-[48px] transition-colors whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-sm font-semibold cursor-pointer min-h-[48px] transition-colors whitespace-nowrap"
           >
             <span>{t.ctaPrimary}</span>
             <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
@@ -92,18 +89,17 @@ export const ProfessionalCTA: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('requests')}
-            className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full border border-[#FFFCF7]/35 hover:bg-[#FFFCF7]/10 text-[#FFFCF7] text-sm font-semibold cursor-pointer min-h-[48px] transition-colors whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-[12px] border border-[#F8F8F4]/35 hover:bg-[#252D38] text-[#F8F8F4] text-sm font-semibold cursor-pointer min-h-[48px] transition-colors whitespace-nowrap"
           >
             <span>{t.ctaSecondary}</span>
-            <ArrowRight className="w-4 h-4 text-[#FFB347]" aria-hidden="true" />
+            <ArrowRight className="w-4 h-4 text-[#FF6B35]" aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      {/* Case B Confirmation Modal */}
       {modalMode === 'confirm_role_switch' && (
         <div
-          className="fixed inset-0 z-50 bg-[#211710]/70 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4"
+          className="fixed inset-0 z-50 bg-[#0C1017]/70 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="pro-switch-title"
@@ -111,13 +107,13 @@ export const ProfessionalCTA: React.FC = () => {
             if (e.target === e.currentTarget) closeModal();
           }}
         >
-          <div className="bg-[#FFFCF7] border border-[#E9DFD2] rounded-t-2xl sm:rounded-2xl max-w-md w-full p-6 sm:p-7 shadow-2xl text-[#241A15] space-y-5">
+          <div className="bg-[#FFFFFF] border border-[#D9DEE5] rounded-t-2xl sm:rounded-2xl max-w-md w-full p-6 sm:p-7 shadow-2xl text-[#171D26] space-y-5">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="kynexa-eyebrow text-[#9E4702]">{t.eyebrow}</p>
+                <p className="kynexa-eyebrow text-[#BD431A]">{t.eyebrow}</p>
                 <h3
                   id="pro-switch-title"
-                  className="text-xl font-extrabold text-[#241A15] mt-1"
+                  className="text-xl font-bold text-[#171D26] mt-1"
                 >
                   {t.switchRoleTitle}
                 </h3>
@@ -126,14 +122,14 @@ export const ProfessionalCTA: React.FC = () => {
                 ref={closeBtnRef}
                 type="button"
                 onClick={closeModal}
-                className="p-2 text-[#68594F] hover:text-[#241A15] cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full hover:bg-[#F3EBDD]"
+                className="p-2 text-[#485361] hover:text-[#171D26] cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl hover:bg-[#E8EBEF]"
                 aria-label={common.close}
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <p className="text-sm text-[#4A3D34] leading-relaxed">
+            <p className="text-sm text-[#485361] leading-relaxed">
               {t.switchRoleBody}
             </p>
 
@@ -141,14 +137,14 @@ export const ProfessionalCTA: React.FC = () => {
               <button
                 type="button"
                 onClick={closeModal}
-                className="px-5 py-2.5 rounded-full border border-[#E9DFD2] hover:bg-[#F3EBDD] text-xs font-semibold text-[#241A15] cursor-pointer min-h-[44px]"
+                className="px-5 py-2.5 rounded-[12px] border border-[#626D7B] hover:bg-[#E8EBEF] text-xs font-semibold text-[#171D26] cursor-pointer min-h-[44px]"
               >
                 {common.cancel}
               </button>
               <button
                 type="button"
                 onClick={confirmRoleSwitch}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#FFB347] hover:bg-[#FFC166] text-[#211710] text-xs font-bold cursor-pointer min-h-[44px]"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-semibold cursor-pointer min-h-[44px]"
               >
                 <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                 <span>{t.switchRoleConfirm}</span>
@@ -158,10 +154,9 @@ export const ProfessionalCTA: React.FC = () => {
         </div>
       )}
 
-      {/* Case C Dedicated Onboarding Preview Modal */}
       {modalMode === 'onboarding_preview' && (
         <div
-          className="fixed inset-0 z-50 bg-[#211710]/70 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4"
+          className="fixed inset-0 z-50 bg-[#0C1017]/70 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="pro-onboarding-title"
@@ -169,23 +164,23 @@ export const ProfessionalCTA: React.FC = () => {
             if (e.target === e.currentTarget) closeModal();
           }}
         >
-          <div className="bg-[#FFFCF7] border border-[#E9DFD2] rounded-t-2xl sm:rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-7 shadow-2xl text-[#241A15] space-y-5">
-            <div className="flex items-start justify-between gap-4 pb-3 border-b border-[#E9DFD2]">
+          <div className="bg-[#FFFFFF] border border-[#D9DEE5] rounded-t-2xl sm:rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-7 shadow-2xl text-[#171D26] space-y-5">
+            <div className="flex items-start justify-between gap-4 pb-3 border-b border-[#D9DEE5]">
               <div>
-                <p className="kynexa-eyebrow text-[#9E4702]">{t.eyebrow}</p>
+                <p className="kynexa-eyebrow text-[#BD431A]">{t.eyebrow}</p>
                 <h3
                   id="pro-onboarding-title"
-                  className="text-2xl font-extrabold text-[#241A15] mt-1 tracking-tight"
+                  className="text-2xl font-bold text-[#171D26] mt-1 tracking-tight"
                 >
                   {t.modalTitle}
                 </h3>
-                <p className="text-sm text-[#68594F] mt-1">{t.modalDesc}</p>
+                <p className="text-sm text-[#485361] mt-1">{t.modalDesc}</p>
               </div>
               <button
                 ref={closeBtnRef}
                 type="button"
                 onClick={closeModal}
-                className="p-2 text-[#68594F] hover:text-[#241A15] cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full hover:bg-[#F3EBDD] shrink-0"
+                className="p-2 text-[#485361] hover:text-[#171D26] cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl hover:bg-[#E8EBEF] shrink-0"
                 aria-label={common.close}
               >
                 <X className="w-5 h-5" />
@@ -193,27 +188,27 @@ export const ProfessionalCTA: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="rounded-2xl border border-[#E9DFD2] bg-[#FAF7F1] p-4 space-y-2">
-                <span className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#F3EBDD] text-[#9E4702]">
+              <div className="rounded-2xl border border-[#D9DEE5] bg-[#F8F8F4] p-4 space-y-2">
+                <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#E8EBEF] text-[#BD431A]">
                   <Award className="w-4 h-4" aria-hidden="true" />
                 </span>
-                <h4 className="text-base font-bold text-[#241A15]">
+                <h4 className="text-base font-semibold text-[#171D26]">
                   {t.roleTrainerTitle}
                 </h4>
-                <p className="text-xs text-[#5C4E44] leading-relaxed">
+                <p className="text-xs text-[#485361] leading-relaxed">
                   {t.roleTrainerDesc}
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-[#E9DFD2] bg-[#FAF7F1] p-4 space-y-2 flex flex-col justify-between">
+              <div className="rounded-2xl border border-[#D9DEE5] bg-[#F8F8F4] p-4 space-y-2 flex flex-col justify-between">
                 <div className="space-y-2">
-                  <span className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#F3EBDD] text-[#9E4702]">
+                  <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#E8EBEF] text-[#BD431A]">
                     <HeartHandshake className="w-4 h-4" aria-hidden="true" />
                   </span>
-                  <h4 className="text-base font-bold text-[#241A15]">
+                  <h4 className="text-base font-semibold text-[#171D26]">
                     {t.roleBreederTitle}
                   </h4>
-                  <p className="text-xs text-[#5C4E44] leading-relaxed">
+                  <p className="text-xs text-[#485361] leading-relaxed">
                     {t.roleBreederDesc}
                   </p>
                 </div>
@@ -223,15 +218,15 @@ export const ProfessionalCTA: React.FC = () => {
                     setModalMode(null);
                     navigate('breeders');
                   }}
-                  className="text-left text-xs font-bold text-[#9E4702] hover:underline cursor-pointer pt-2"
+                  className="text-left text-xs font-semibold text-[#BD431A] hover:underline cursor-pointer pt-2"
                 >
                   {t.roleBreederCta} →
                 </button>
               </div>
             </div>
 
-            <div className="rounded-xl bg-[#F3EBDD] border border-[#E9DFD2] p-4">
-              <p className="text-xs text-[#4A3D34] leading-relaxed">
+            <div className="rounded-xl bg-[#E8EBEF] border border-[#D9DEE5] p-4">
+              <p className="text-xs text-[#343D49] leading-relaxed">
                 {t.onboardingNote}
               </p>
             </div>
@@ -240,11 +235,11 @@ export const ProfessionalCTA: React.FC = () => {
               <button
                 type="button"
                 onClick={handleExplicitDemoExplore}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#211710] hover:bg-[#3A2B20] text-[#FFFCF7] text-xs font-bold cursor-pointer min-h-[44px]"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[12px] bg-[#171D26] hover:bg-[#252D38] text-[#F8F8F4] text-xs font-semibold cursor-pointer min-h-[44px]"
               >
                 <span>{t.exploreDemoCta}</span>
                 <ArrowRight
-                  className="w-3.5 h-3.5 text-[#FFB347]"
+                  className="w-3.5 h-3.5 text-[#FF6B35]"
                   aria-hidden="true"
                 />
               </button>
@@ -252,7 +247,7 @@ export const ProfessionalCTA: React.FC = () => {
               <button
                 type="button"
                 onClick={closeModal}
-                className="px-5 py-2.5 rounded-full border border-[#E9DFD2] hover:bg-[#F3EBDD] text-xs font-semibold text-[#241A15] cursor-pointer min-h-[44px]"
+                className="px-5 py-2.5 rounded-[12px] border border-[#626D7B] hover:bg-[#E8EBEF] text-xs font-semibold text-[#171D26] cursor-pointer min-h-[44px]"
               >
                 {common.close}
               </button>

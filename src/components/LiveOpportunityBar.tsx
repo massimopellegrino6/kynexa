@@ -14,7 +14,6 @@ export const LiveOpportunityBar: React.FC = () => {
   const t = copy[state.language];
   const isIt = state.language === 'it';
 
-  // Pick the most compelling active forming/open proposal directly from real Context state
   const activeProposals = state.stageProposals.filter(
     (p) => p.status === 'proposed' || p.status === 'confirmed'
   );
@@ -24,7 +23,6 @@ export const LiveOpportunityBar: React.FC = () => {
     activeProposals[0];
 
   if (!featured) {
-    // Fallback strictly to privacy-guarded aggregated interest counts if no proposal is active yet
     const bolognaStats = computeAggregatedStats(state.stageDemands, {
       discipline: 'Mantrailing',
       city: 'Bologna',
@@ -32,15 +30,15 @@ export const LiveOpportunityBar: React.FC = () => {
     });
 
     return (
-      <div className="bg-[#160E09]/95 backdrop-blur-md border-t border-[#FFD49A]/15 text-[#FCF7EF]">
+      <div className="dark-focus-surface bg-[#171D26]/95 backdrop-blur-md border-t border-[#252D38] text-[#F8F8F4]">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#FFB563] shrink-0" aria-hidden="true" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#FF6B35] shrink-0" aria-hidden="true" />
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold tracking-[0.14em] uppercase text-[#FFB563]">
+              <p className="kynexa-eyebrow text-[#FF6B35]">
                 MANTRAILING / BOLOGNA
               </p>
-              <p className="text-sm font-bold text-[#FCF7EF] truncate">
+              <p className="text-sm font-bold text-[#F8F8F4] truncate">
                 {bolognaStats.visibleToTrainer &&
                 bolognaStats.totalInterested !== null
                   ? `${bolognaStats.totalInterested} ${t.home.liveBar.interestedSuffix}`
@@ -53,7 +51,7 @@ export const LiveOpportunityBar: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('requests')}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full border border-[#FFB563]/60 hover:bg-[#FFB563] hover:text-[#21160F] text-[#FFD49A] text-xs font-semibold transition-colors cursor-pointer min-h-[42px] whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[12px] border border-[#FF6B35]/70 hover:bg-[#FF6B35] hover:text-[#171D26] text-[#F8F8F4] text-xs font-semibold transition-colors cursor-pointer min-h-[42px] whitespace-nowrap shrink-0"
           >
             <span>{isIt ? 'Unisciti alla richiesta' : 'Join local demand'}</span>
             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -69,11 +67,10 @@ export const LiveOpportunityBar: React.FC = () => {
   const filledSegments = Math.min(totalSegments, cap.validAdheredCount);
 
   return (
-    <div className="bg-[#160E09]/95 backdrop-blur-md border-t border-[#FFD49A]/15 text-[#FCF7EF]">
+    <div className="dark-focus-surface bg-[#171D26]/95 backdrop-blur-md border-t border-[#252D38] text-[#F8F8F4]">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-8 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-6">
-        {/* Left: Trainer avatar + discipline/city + trainer name */}
         <div className="flex items-center gap-3.5 min-w-0">
-          <div className="w-11 h-11 rounded-full overflow-hidden ring-1 ring-[#FFB563]/70 shrink-0">
+          <div className="w-11 h-11 rounded-full overflow-hidden ring-1 ring-[#FF6B35]/75 shrink-0">
             <ImageWithFallback
               src={trainer?.photoUrl || featured.imageUrl}
               alt={featured.trainerName}
@@ -81,19 +78,17 @@ export const LiveOpportunityBar: React.FC = () => {
             />
           </div>
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold tracking-[0.14em] uppercase text-[#FFB563] truncate">
+            <p className="kynexa-eyebrow text-[#FF6B35] truncate">
               {featured.discipline.toUpperCase()} / {featured.city.toUpperCase()}
             </p>
-            <p className="text-sm sm:text-base font-bold text-[#FCF7EF] truncate">
+            <p className="text-sm sm:text-base font-bold text-[#F8F8F4] truncate">
               {t.home.liveBar.withPrefix} {featured.trainerName}
             </p>
           </div>
         </div>
 
-        {/* Hairline divider */}
-        <div className="hidden md:block w-px h-8 bg-[#FFD49A]/20 shrink-0" aria-hidden="true" />
+        <div className="hidden md:block w-px h-8 bg-[#343D49] shrink-0" aria-hidden="true" />
 
-        {/* Center: Segmented Golden Trail adhesion progress */}
         <div className="flex flex-wrap items-center gap-3 sm:gap-4">
           <div
             className="flex items-center gap-1"
@@ -105,27 +100,25 @@ export const LiveOpportunityBar: React.FC = () => {
                 key={idx}
                 className={`h-1.5 w-4 sm:w-5 rounded-full transition-colors ${
                   idx < filledSegments
-                    ? 'bg-[#FFB563]'
-                    : 'bg-[#FFD49A]/20'
+                    ? 'bg-[#FF6B35]'
+                    : 'bg-[#343D49]'
                 }`}
               />
             ))}
           </div>
-          <span className="text-xs sm:text-sm font-medium text-[#EFE5D6] tabular-nums whitespace-nowrap">
-            <strong className="text-[#FCF7EF]">{cap.validAdheredCount}</strong>{' '}
+          <span className="text-xs sm:text-sm font-medium text-[#D9DEE5] tabular-nums whitespace-nowrap">
+            <strong className="text-[#F8F8F4]">{cap.validAdheredCount}</strong>{' '}
             {t.home.liveBar.adhesionsOf} {featured.minParticipants}{' '}
             {t.home.liveBar.adhesionsSuffix}
           </span>
         </div>
 
-        {/* Hairline divider */}
-        <div className="hidden md:block w-px h-8 bg-[#FFD49A]/20 shrink-0" aria-hidden="true" />
+        <div className="hidden md:block w-px h-8 bg-[#343D49] shrink-0" aria-hidden="true" />
 
-        {/* Right: Pill CTA */}
         <button
           type="button"
           onClick={() => navigate('events', featured.id)}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full border border-[#FFB563]/65 hover:bg-[#FFB563] hover:text-[#21160F] text-[#FFD49A] text-xs font-semibold transition-colors cursor-pointer min-h-[42px] whitespace-nowrap shrink-0 self-start md:self-auto"
+          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[12px] border border-[#FF6B35]/70 hover:bg-[#FF6B35] hover:text-[#171D26] text-[#F8F8F4] text-xs font-semibold transition-colors cursor-pointer min-h-[42px] whitespace-nowrap shrink-0 self-start md:self-auto"
         >
           <span>{t.home.liveBar.viewProposal}</span>
           <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

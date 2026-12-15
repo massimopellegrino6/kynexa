@@ -92,6 +92,11 @@ export const MainHeader: React.FC = () => {
   const isBreedersActive =
     nav.route === 'breeders' ||
     nav.route === 'breeder_detail' ||
+    nav.route === 'litters' ||
+    nav.route === 'litter_detail' ||
+    nav.route === 'litter_manage' ||
+    nav.route === 'litter_create' ||
+    nav.route === 'litter_edit' ||
     nav.route === 'orientation';
   const isCommunityActive = nav.route === 'events' || nav.route === 'requests';
   const isMagazineActive =
@@ -99,41 +104,41 @@ export const MainHeader: React.FC = () => {
 
   const headerShellClass = hasHeroHeader
     ? scrolled
-      ? 'fixed top-0 left-0 right-0 z-40 bg-[#FAF7F1]/96 backdrop-blur-md border-b border-[#E9DFD2] text-[#241A15] shadow-xs transition-all duration-300'
-      : 'fixed top-0 left-0 right-0 z-40 bg-gradient-to-b from-[#160E09]/55 via-[#160E09]/18 to-transparent text-[#FFFCF7] transition-all duration-300'
+      ? 'fixed top-0 left-0 right-0 z-40 bg-[#F8F8F4]/96 backdrop-blur-md border-b border-[#D9DEE5] text-[#171D26] shadow-xs transition-all duration-200'
+      : 'dark-focus-surface fixed top-0 left-0 right-0 z-40 bg-gradient-to-b from-[#0C1017]/68 via-[#171D26]/26 to-transparent text-[#F8F8F4] transition-all duration-200'
     : isCourseDetailHeader
-    ? 'sticky top-0 z-40 bg-[#211710] border-b border-[#FFB347]/20 text-[#FFFCF7]'
-    : 'sticky top-0 z-40 bg-[#FAF7F1]/96 backdrop-blur-md border-b border-[#E9DFD2] text-[#241A15]';
+    ? 'dark-focus-surface sticky top-0 z-40 bg-[#171D26] border-b border-[#252D38] text-[#F8F8F4]'
+    : 'sticky top-0 z-40 bg-[#F8F8F4]/96 backdrop-blur-md border-b border-[#D9DEE5] text-[#171D26]';
 
   const linkClass = (active: boolean) => {
     if (isDarkSurface) {
       return `inline-flex items-center gap-1 py-2 px-1 text-[15px] leading-none border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[42px] ${
         active
-          ? 'border-[#FFB347] text-[#FFB347] font-semibold'
-          : 'border-transparent text-[#FFFCF7]/95 hover:text-[#FFB347] font-medium'
+          ? 'border-[#FF6B35] text-[#FF6B35] font-semibold'
+          : 'border-transparent text-[#F8F8F4]/95 hover:text-[#FF6B35] font-medium'
       }`;
     }
     return `inline-flex items-center gap-1 py-2 px-1 text-[15px] leading-none border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[42px] ${
       active
-        ? 'border-[#9E4702] text-[#9E4702] font-semibold'
-        : 'border-transparent text-[#241A15] hover:text-[#9E4702] font-medium'
+        ? 'border-[#BD431A] text-[#BD431A] font-semibold'
+        : 'border-transparent text-[#171D26] hover:text-[#BD431A] font-medium'
     }`;
   };
 
   return (
     <header ref={headerRef} className={headerShellClass}>
       <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-[5%] h-16 md:h-[74px] flex items-center justify-between gap-4">
-        {/* Left: Brand Lockup */}
+        {/* Left: KineXa Canine Motion Wordmark */}
         <button
           type="button"
           onClick={() => runNav(() => navigate('home'))}
           className="min-h-[44px] flex items-center whitespace-nowrap shrink-0 cursor-pointer"
-          aria-label="Kynexa Home"
+          aria-label="KineXa Home"
         >
           <BrandMark variant={isDarkSurface ? 'light' : 'dark'} />
         </button>
 
-        {/* Center: Desktop Primary Navigation (clean >= 1160px so 1024/1100 never squeeze) */}
+        {/* Center: Desktop Primary Navigation */}
         <nav
           className="hidden min-[1160px]:flex items-center gap-5 xl:gap-7"
           aria-label="Main navigation"
@@ -161,7 +166,7 @@ export const MainHeader: React.FC = () => {
             {openDropdown === 'explore' && (
               <div
                 role="menu"
-                className="absolute left-0 top-full mt-2 w-72 rounded-2xl bg-[#FFFCF7] border border-[#E9DFD2] shadow-xl p-2 text-[#241A15] z-50"
+                className="absolute left-0 top-full mt-2 w-72 rounded-2xl bg-[#FFFFFF] border border-[#D9DEE5] shadow-xl p-2 text-[#171D26] z-50"
               >
                 <button
                   type="button"
@@ -169,12 +174,12 @@ export const MainHeader: React.FC = () => {
                   onClick={() =>
                     runNav(() => navigate('explore', undefined, {tab: 'all'}))
                   }
-                  className="w-full text-left p-3 rounded-xl hover:bg-[#F3EBDD]/75 cursor-pointer transition-colors"
+                  className="w-full text-left p-3 rounded-xl hover:bg-[#E8EBEF]/75 cursor-pointer transition-colors"
                 >
-                  <p className="text-sm font-bold text-[#241A15]">
+                  <p className="text-sm font-semibold text-[#171D26]">
                     {t.nav.exploreMenu.allLabel}
                   </p>
-                  <p className="text-xs text-[#5C4E44] mt-0.5 leading-snug">
+                  <p className="text-xs text-[#485361] mt-0.5 leading-snug">
                     {t.nav.exploreMenu.allDesc}
                   </p>
                 </button>
@@ -182,12 +187,12 @@ export const MainHeader: React.FC = () => {
                   type="button"
                   role="menuitem"
                   onClick={() => runNav(() => navigate('events'))}
-                  className="w-full text-left p-3 rounded-xl hover:bg-[#F3EBDD]/75 cursor-pointer transition-colors"
+                  className="w-full text-left p-3 rounded-xl hover:bg-[#E8EBEF]/75 cursor-pointer transition-colors"
                 >
-                  <p className="text-sm font-bold text-[#241A15]">
+                  <p className="text-sm font-semibold text-[#171D26]">
                     {t.nav.exploreMenu.eventsLabel}
                   </p>
-                  <p className="text-xs text-[#5C4E44] mt-0.5 leading-snug">
+                  <p className="text-xs text-[#485361] mt-0.5 leading-snug">
                     {t.nav.exploreMenu.eventsDesc}
                   </p>
                 </button>
@@ -195,12 +200,12 @@ export const MainHeader: React.FC = () => {
                   type="button"
                   role="menuitem"
                   onClick={() => runNav(() => navigate('requests'))}
-                  className="w-full text-left p-3 rounded-xl hover:bg-[#F3EBDD]/75 cursor-pointer transition-colors"
+                  className="w-full text-left p-3 rounded-xl hover:bg-[#E8EBEF]/75 cursor-pointer transition-colors"
                 >
-                  <p className="text-sm font-bold text-[#9E4702]">
+                  <p className="text-sm font-semibold text-[#BD431A]">
                     {t.nav.exploreMenu.requestsLabel}
                   </p>
-                  <p className="text-xs text-[#5C4E44] mt-0.5 leading-snug">
+                  <p className="text-xs text-[#485361] mt-0.5 leading-snug">
                     {t.nav.exploreMenu.requestsDesc}
                   </p>
                 </button>
@@ -254,31 +259,44 @@ export const MainHeader: React.FC = () => {
             {openDropdown === 'breeders' && (
               <div
                 role="menu"
-                className="absolute left-0 top-full mt-2 w-72 rounded-2xl bg-[#FFFCF7] border border-[#E9DFD2] shadow-xl p-2 text-[#241A15] z-50"
+                className="absolute left-0 top-full mt-2 w-72 rounded-2xl bg-[#FFFFFF] border border-[#D9DEE5] shadow-xl p-2 text-[#171D26] z-50"
               >
                 <button
                   type="button"
                   role="menuitem"
                   onClick={() => runNav(() => navigate('breeders'))}
-                  className="w-full text-left p-3 rounded-xl hover:bg-[#F3EBDD]/75 cursor-pointer transition-colors"
+                  className="w-full text-left p-3 rounded-xl hover:bg-[#E8EBEF]/75 cursor-pointer transition-colors"
                 >
-                  <p className="text-sm font-bold text-[#241A15]">
+                  <p className="text-sm font-semibold text-[#171D26]">
                     {t.nav.breedersMenu.kennelsLabel}
                   </p>
-                  <p className="text-xs text-[#5C4E44] mt-0.5 leading-snug">
+                  <p className="text-xs text-[#485361] mt-0.5 leading-snug">
                     {t.nav.breedersMenu.kennelsDesc}
                   </p>
                 </button>
                 <button
                   type="button"
                   role="menuitem"
-                  onClick={() => runNav(() => navigate('orientation'))}
-                  className="w-full text-left p-3 rounded-xl hover:bg-[#F3EBDD]/75 cursor-pointer transition-colors"
+                  onClick={() => runNav(() => navigate('litters'))}
+                  className="w-full text-left p-3 rounded-xl hover:bg-[#E8EBEF]/75 cursor-pointer transition-colors"
                 >
-                  <p className="text-sm font-bold text-[#241A15]">
+                  <p className="text-sm font-semibold text-[#BD431A]">
+                    {t.nav.breedersMenu.littersLabel}
+                  </p>
+                  <p className="text-xs text-[#485361] mt-0.5 leading-snug">
+                    {t.nav.breedersMenu.littersDesc}
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => runNav(() => navigate('orientation'))}
+                  className="w-full text-left p-3 rounded-xl hover:bg-[#E8EBEF]/75 cursor-pointer transition-colors"
+                >
+                  <p className="text-sm font-semibold text-[#171D26]">
                     {t.nav.breedersMenu.orientationLabel}
                   </p>
-                  <p className="text-xs text-[#5C4E44] mt-0.5 leading-snug">
+                  <p className="text-xs text-[#485361] mt-0.5 leading-snug">
                     {t.nav.breedersMenu.orientationDesc}
                   </p>
                 </button>
@@ -311,18 +329,18 @@ export const MainHeader: React.FC = () => {
             {openDropdown === 'community' && (
               <div
                 role="menu"
-                className="absolute left-0 top-full mt-2 w-72 rounded-2xl bg-[#FFFCF7] border border-[#E9DFD2] shadow-xl p-2 text-[#241A15] z-50"
+                className="absolute left-0 top-full mt-2 w-72 rounded-2xl bg-[#FFFFFF] border border-[#D9DEE5] shadow-xl p-2 text-[#171D26] z-50"
               >
                 <button
                   type="button"
                   role="menuitem"
                   onClick={() => runNav(() => navigate('events'))}
-                  className="w-full text-left p-3 rounded-xl hover:bg-[#F3EBDD]/75 cursor-pointer transition-colors"
+                  className="w-full text-left p-3 rounded-xl hover:bg-[#E8EBEF]/75 cursor-pointer transition-colors"
                 >
-                  <p className="text-sm font-bold text-[#241A15]">
+                  <p className="text-sm font-semibold text-[#171D26]">
                     {t.nav.communityMenu.formingLabel}
                   </p>
-                  <p className="text-xs text-[#5C4E44] mt-0.5 leading-snug">
+                  <p className="text-xs text-[#485361] mt-0.5 leading-snug">
                     {t.nav.communityMenu.formingDesc}
                   </p>
                 </button>
@@ -330,12 +348,12 @@ export const MainHeader: React.FC = () => {
                   type="button"
                   role="menuitem"
                   onClick={() => runNav(() => navigate('requests'))}
-                  className="w-full text-left p-3 rounded-xl hover:bg-[#F3EBDD]/75 cursor-pointer transition-colors"
+                  className="w-full text-left p-3 rounded-xl hover:bg-[#E8EBEF]/75 cursor-pointer transition-colors"
                 >
-                  <p className="text-sm font-bold text-[#9E4702]">
+                  <p className="text-sm font-semibold text-[#BD431A]">
                     {t.nav.communityMenu.requestLabel}
                   </p>
-                  <p className="text-xs text-[#5C4E44] mt-0.5 leading-snug">
+                  <p className="text-xs text-[#485361] mt-0.5 leading-snug">
                     {t.nav.communityMenu.requestDesc}
                   </p>
                 </button>
@@ -356,10 +374,10 @@ export const MainHeader: React.FC = () => {
         {/* Right: Language + Accedi + Inizia */}
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
           <div
-            className={`inline-flex items-center rounded-full p-0.5 border ${
+            className={`inline-flex items-center rounded-[10px] p-0.5 border ${
               isDarkSurface
-                ? 'border-[#FFFCF7]/30 bg-[#160E09]/40'
-                : 'border-[#E9DFD2] bg-[#FFFCF7]'
+                ? 'border-[#F8F8F4]/30 bg-[#0C1017]/50'
+                : 'border-[#D9DEE5] bg-[#FFFFFF]'
             }`}
             role="group"
             aria-label={
@@ -371,14 +389,14 @@ export const MainHeader: React.FC = () => {
               aria-pressed={state.language === 'it'}
               aria-label="Italiano"
               onClick={() => setLanguage('it')}
-              className={`px-2.5 py-1 text-[11px] font-bold rounded-full transition-colors cursor-pointer min-h-[30px] min-w-[32px] ${
+              className={`px-2.5 py-1 text-[11px] font-semibold rounded-[8px] transition-colors cursor-pointer min-h-[30px] min-w-[32px] ${
                 state.language === 'it'
                   ? isDarkSurface
-                    ? 'bg-[#FFB347] text-[#211710]'
-                    : 'bg-[#211710] text-[#FFFCF7]'
+                    ? 'bg-[#FF6B35] text-[#171D26]'
+                    : 'bg-[#171D26] text-[#F8F8F4]'
                   : isDarkSurface
-                  ? 'text-[#FFFCF7]/90 hover:text-[#FFFCF7]'
-                  : 'text-[#5C4E44] hover:text-[#241A15]'
+                  ? 'text-[#F8F8F4]/90 hover:text-[#F8F8F4]'
+                  : 'text-[#485361] hover:text-[#171D26]'
               }`}
             >
               IT
@@ -388,14 +406,14 @@ export const MainHeader: React.FC = () => {
               aria-pressed={state.language === 'en'}
               aria-label="English"
               onClick={() => setLanguage('en')}
-              className={`px-2.5 py-1 text-[11px] font-bold rounded-full transition-colors cursor-pointer min-h-[30px] min-w-[32px] ${
+              className={`px-2.5 py-1 text-[11px] font-semibold rounded-[8px] transition-colors cursor-pointer min-h-[30px] min-w-[32px] ${
                 state.language === 'en'
                   ? isDarkSurface
-                    ? 'bg-[#FFB347] text-[#211710]'
-                    : 'bg-[#211710] text-[#FFFCF7]'
+                    ? 'bg-[#FF6B35] text-[#171D26]'
+                    : 'bg-[#171D26] text-[#F8F8F4]'
                   : isDarkSurface
-                  ? 'text-[#FFFCF7]/90 hover:text-[#FFFCF7]'
-                  : 'text-[#5C4E44] hover:text-[#241A15]'
+                  ? 'text-[#F8F8F4]/90 hover:text-[#F8F8F4]'
+                  : 'text-[#485361] hover:text-[#171D26]'
               }`}
             >
               EN
@@ -411,10 +429,10 @@ export const MainHeader: React.FC = () => {
             <button
               type="button"
               onClick={() => runNav(() => navigate('dashboard'))}
-              className={`inline-flex items-center justify-center px-5 py-2.5 rounded-full text-sm font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[42px] shadow-xs ${
+              className={`inline-flex items-center justify-center px-5 py-2.5 rounded-[12px] text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[42px] shadow-xs ${
                 nav.route === 'dashboard'
-                  ? 'bg-[#211710] text-[#FFFCF7]'
-                  : 'bg-[#FFB347] hover:bg-[#FFC266] text-[#211710]'
+                  ? 'bg-[#171D26] text-[#F8F8F4]'
+                  : 'bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26]'
               }`}
               title={`${activeAccount.name} · ${t.demoMenu.roles[activeAccount.activeRole]}`}
             >
@@ -426,10 +444,10 @@ export const MainHeader: React.FC = () => {
             ref={mobileToggleRef}
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className={`min-[1160px]:hidden inline-flex items-center justify-center p-2 rounded-full border cursor-pointer min-h-[44px] min-w-[44px] ${
+            className={`min-[1160px]:hidden inline-flex items-center justify-center p-2 rounded-[12px] border cursor-pointer min-h-[44px] min-w-[44px] ${
               isDarkSurface
-                ? 'border-[#FFFCF7]/35 bg-[#160E09]/40 text-[#FFFCF7] hover:bg-[#2E2118]'
-                : 'border-[#E9DFD2] bg-[#FFFCF7] text-[#241A15] hover:bg-[#F3EBDD]'
+                ? 'border-[#F8F8F4]/35 bg-[#0C1017]/50 text-[#F8F8F4] hover:bg-[#252D38]'
+                : 'border-[#D9DEE5] bg-[#FFFFFF] text-[#171D26] hover:bg-[#E8EBEF]'
             }`}
             aria-label={t.nav.more}
             aria-expanded={mobileMenuOpen}
@@ -446,12 +464,12 @@ export const MainHeader: React.FC = () => {
           id="kynexa-mobile-menu"
           role="dialog"
           aria-label={t.nav.more}
-          className="min-[1160px]:hidden border-t border-[#E9DFD2] bg-[#FAF7F1] text-[#241A15] shadow-2xl max-h-[calc(100dvh-64px)] overflow-y-auto"
+          className="min-[1160px]:hidden border-t border-[#D9DEE5] bg-[#F8F8F4] text-[#171D26] shadow-2xl max-h-[calc(100dvh-64px)] overflow-y-auto"
         >
           <div className="max-w-[1440px] mx-auto px-5 sm:px-8 py-5 space-y-5">
             {/* Group 1: Primary Platform Destinations */}
             <div className="space-y-2.5">
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#9E4702]">
+              <p className="kynexa-eyebrow text-[#BD431A]">
                 {t.nav.mobileSections.primary}
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -461,30 +479,30 @@ export const MainHeader: React.FC = () => {
                   onClick={() =>
                     runNav(() => navigate('explore', undefined, {tab: 'all'}))
                   }
-                  className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-[#E9DFD2] bg-[#FFFCF7] hover:border-[#9E4702] text-left min-h-[48px] cursor-pointer"
+                  className="flex items-center justify-between gap-3 px-4 py-3 rounded-[12px] border border-[#D9DEE5] bg-[#FFFFFF] hover:border-[#BD431A] text-left min-h-[48px] cursor-pointer"
                 >
-                  <span className="inline-flex items-center gap-2.5 text-sm font-bold text-[#241A15]">
-                    <Compass className="w-4 h-4 text-[#9E4702]" aria-hidden="true" />
+                  <span className="inline-flex items-center gap-2.5 text-sm font-semibold text-[#171D26]">
+                    <Compass className="w-4 h-4 text-[#BD431A]" aria-hidden="true" />
                     <span>{t.nav.explore}</span>
                   </span>
-                  <ChevronRight className="w-4 h-4 text-[#68594F]" aria-hidden="true" />
+                  <ChevronRight className="w-4 h-4 text-[#626D7B]" aria-hidden="true" />
                 </button>
 
                 <button
                   type="button"
                   onClick={goToAcademy}
                   aria-current={isAcademyActive ? 'page' : undefined}
-                  className={`flex items-center justify-between gap-3 px-4 py-3 rounded-xl border text-left min-h-[48px] cursor-pointer ${
+                  className={`flex items-center justify-between gap-3 px-4 py-3 rounded-[12px] border text-left min-h-[48px] cursor-pointer ${
                     isAcademyActive
-                      ? 'border-[#9E4702] bg-[#FFB347]/15'
-                      : 'border-[#E9DFD2] bg-[#FFFCF7] hover:border-[#9E4702]'
+                      ? 'border-[#BD431A] bg-[#FFF3ED]'
+                      : 'border-[#D9DEE5] bg-[#FFFFFF] hover:border-[#BD431A]'
                   }`}
                 >
-                  <span className="inline-flex items-center gap-2.5 text-sm font-bold text-[#241A15]">
-                    <GraduationCap className="w-4 h-4 text-[#9E4702]" aria-hidden="true" />
+                  <span className="inline-flex items-center gap-2.5 text-sm font-semibold text-[#171D26]">
+                    <GraduationCap className="w-4 h-4 text-[#BD431A]" aria-hidden="true" />
                     <span>{t.nav.academy}</span>
                   </span>
-                  <ChevronRight className="w-4 h-4 text-[#68594F]" aria-hidden="true" />
+                  <ChevronRight className="w-4 h-4 text-[#626D7B]" aria-hidden="true" />
                 </button>
 
                 <button
@@ -492,73 +510,81 @@ export const MainHeader: React.FC = () => {
                   onClick={() =>
                     runNav(() => navigate('explore', undefined, {tab: 'trainers'}))
                   }
-                  className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-[#E9DFD2] bg-[#FFFCF7] hover:border-[#9E4702] text-left min-h-[48px] cursor-pointer"
+                  className="flex items-center justify-between gap-3 px-4 py-3 rounded-[12px] border border-[#D9DEE5] bg-[#FFFFFF] hover:border-[#BD431A] text-left min-h-[48px] cursor-pointer"
                 >
-                  <span className="inline-flex items-center gap-2.5 text-sm font-bold text-[#241A15]">
-                    <Users className="w-4 h-4 text-[#9E4702]" aria-hidden="true" />
+                  <span className="inline-flex items-center gap-2.5 text-sm font-semibold text-[#171D26]">
+                    <Users className="w-4 h-4 text-[#BD431A]" aria-hidden="true" />
                     <span>{t.nav.professionals}</span>
                   </span>
-                  <ChevronRight className="w-4 h-4 text-[#68594F]" aria-hidden="true" />
+                  <ChevronRight className="w-4 h-4 text-[#626D7B]" aria-hidden="true" />
                 </button>
 
                 <button
                   type="button"
                   onClick={() => runNav(() => navigate('breeders'))}
-                  className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-[#E9DFD2] bg-[#FFFCF7] hover:border-[#9E4702] text-left min-h-[48px] cursor-pointer"
+                  className="flex items-center justify-between gap-3 px-4 py-3 rounded-[12px] border border-[#D9DEE5] bg-[#FFFFFF] hover:border-[#BD431A] text-left min-h-[48px] cursor-pointer"
                 >
-                  <span className="inline-flex items-center gap-2.5 text-sm font-bold text-[#241A15]">
-                    <HeartHandshake className="w-4 h-4 text-[#9E4702]" aria-hidden="true" />
+                  <span className="inline-flex items-center gap-2.5 text-sm font-semibold text-[#171D26]">
+                    <HeartHandshake className="w-4 h-4 text-[#BD431A]" aria-hidden="true" />
                     <span>{t.nav.breeders}</span>
                   </span>
-                  <ChevronRight className="w-4 h-4 text-[#68594F]" aria-hidden="true" />
+                  <ChevronRight className="w-4 h-4 text-[#626D7B]" aria-hidden="true" />
                 </button>
               </div>
             </div>
 
             {/* Group 2: Community & Editorial */}
-            <div className="space-y-2.5 pt-3 border-t border-[#E9DFD2]">
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#68594F]">
+            <div className="space-y-2.5 pt-3 border-t border-[#D9DEE5]">
+              <p className="kynexa-eyebrow text-[#626D7B]">
                 {t.nav.mobileSections.secondary}
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <button
                   type="button"
                   onClick={() => runNav(() => navigate('events'))}
-                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#F3EBDD]/65 hover:bg-[#F3EBDD] text-xs font-semibold text-[#241A15] text-left min-h-[44px] cursor-pointer"
+                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-[10px] bg-[#E8EBEF] hover:bg-[#CDD2D9] text-xs font-semibold text-[#171D26] text-left min-h-[44px] cursor-pointer"
                 >
-                  <CalendarDays className="w-3.5 h-3.5 text-[#9E4702] shrink-0" aria-hidden="true" />
+                  <CalendarDays className="w-3.5 h-3.5 text-[#BD431A] shrink-0" aria-hidden="true" />
                   <span>{t.nav.events}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => runNav(() => navigate('magazine'))}
-                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#F3EBDD]/65 hover:bg-[#F3EBDD] text-xs font-semibold text-[#241A15] text-left min-h-[44px] cursor-pointer"
+                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-[10px] bg-[#E8EBEF] hover:bg-[#CDD2D9] text-xs font-semibold text-[#171D26] text-left min-h-[44px] cursor-pointer"
                 >
-                  <BookOpen className="w-3.5 h-3.5 text-[#9E4702] shrink-0" aria-hidden="true" />
+                  <BookOpen className="w-3.5 h-3.5 text-[#BD431A] shrink-0" aria-hidden="true" />
                   <span>{t.nav.magazine}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => runNav(() => navigate('orientation'))}
-                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#F3EBDD]/65 hover:bg-[#F3EBDD] text-xs font-semibold text-[#241A15] text-left min-h-[44px] cursor-pointer"
+                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-[10px] bg-[#E8EBEF] hover:bg-[#CDD2D9] text-xs font-semibold text-[#171D26] text-left min-h-[44px] cursor-pointer"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-[#9E4702] shrink-0" aria-hidden="true" />
+                  <Sparkles className="w-3.5 h-3.5 text-[#BD431A] shrink-0" aria-hidden="true" />
                   <span>{t.nav.orientation}</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => runNav(() => navigate('requests'))}
-                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#F3EBDD]/65 hover:bg-[#F3EBDD] text-xs font-bold text-[#9E4702] text-left min-h-[44px] cursor-pointer"
+                  onClick={() => runNav(() => navigate('litters'))}
+                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-[10px] bg-[#E8EBEF] hover:bg-[#CDD2D9] text-xs font-semibold text-[#171D26] text-left min-h-[44px] cursor-pointer"
                 >
-                  <MessageSquarePlus className="w-3.5 h-3.5 text-[#9E4702] shrink-0" aria-hidden="true" />
+                  <HeartHandshake className="w-3.5 h-3.5 text-[#BD431A] shrink-0" aria-hidden="true" />
+                  <span>{t.nav.breedersMenu.littersLabel}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => runNav(() => navigate('requests'))}
+                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-[10px] bg-[#E8EBEF] hover:bg-[#CDD2D9] text-xs font-semibold text-[#963818] text-left min-h-[44px] cursor-pointer"
+                >
+                  <MessageSquarePlus className="w-3.5 h-3.5 text-[#963818] shrink-0" aria-hidden="true" />
                   <span>{t.nav.requestShort}</span>
                 </button>
               </div>
             </div>
 
             {/* Group 3: Profile & Demo Mode */}
-            <div className="pt-3 border-t border-[#E9DFD2] space-y-2.5">
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#68594F]">
+            <div className="pt-3 border-t border-[#D9DEE5] space-y-2.5">
+              <p className="kynexa-eyebrow text-[#626D7B]">
                 {t.nav.mobileSections.account}
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -569,7 +595,7 @@ export const MainHeader: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => runNav(() => navigate('dashboard'))}
-                  className="w-full py-2.5 px-5 rounded-full bg-[#FFB347] hover:bg-[#FFC266] text-[#211710] text-xs font-bold cursor-pointer min-h-[44px]"
+                  className="w-full py-2.5 px-5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-semibold cursor-pointer min-h-[44px]"
                 >
                   {t.nav.start} · {t.nav.profile} (
                   {t.demoMenu.roles[activeAccount.activeRole]})

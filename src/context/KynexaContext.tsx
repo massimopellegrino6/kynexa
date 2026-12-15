@@ -9,14 +9,23 @@ import {
   IndividualRequest,
   KynexaState,
   Language,
+  Litter,
   OrientationState,
   PageRoute,
+  PuppyCard,
   Role,
   SearchFilters,
   SpotType,
   StageDemand,
   StageProposal,
 } from '../types/kynexa';
+import type {
+  LitterBirthInput,
+  LitterCreationInput,
+  LitterStatus,
+  LitterVisibility,
+  LitterVisibilitySettings,
+} from '../types/litters';
 import {
   AcademyCatalogFilters,
   AcademyCatalogViewState,
@@ -32,6 +41,28 @@ import {
   getCurrentIsoDate,
   isIsoDateExpired,
 } from '../utils/dateUtils';
+import {
+  canOpenLitterApplications,
+  mapDogStageFromAge,
+  registerLitterBirthPure,
+  transitionLitterStatusPure,
+} from '../utils/litterLifecycle';
+import {
+  canEditLitter,
+  canManageLitter,
+  DEFAULT_VISIBILITY_SETTINGS,
+  normalizePuppyStatus,
+} from '../utils/litterPermissions';
+import {validateParentPairing} from '../utils/litterRelationships';
+import {
+  buildLitterSlug,
+  ensureLitterCommunityForLitter,
+  hasActiveApplicationForLitter,
+  isLitterApplicationsOpen,
+  isLitterHistorical,
+  upsertLitterCommunityMember,
+  validateLitterCreationInput,
+} from '../utils/litterUtils';
 import {
   AggregatedDemandStats,
   computeAggregatedStats,
@@ -258,6 +289,28 @@ interface KynexaContextValue {
   ) => ActionResult;
   confirmLitterBirth: (litterId: string, count: number) => ActionResult;
   toggleLitterApplicationsOpen: (litterId: string) => void;
+  createLitter: (
+    input: LitterCreationInput
+  ) => ActionResult & {litterId?: string};
+  updateLitter: (litterId: string, patch: Partial<Litter>) => ActionResult;
+  transitionLitterStatus: (
+    litterId: string,
+    nextStatus: LitterStatus,
+    noteIt?: string,
+    noteEn?: string
+  ) => ActionResult;
+  registerLitterBirth: (input: LitterBirthInput) => ActionResult;
+  updatePuppyCard: (
+    litterId: string,
+    puppyId: string,
+    patch: Partial<PuppyCard>
+  ) => ActionResult;
+  updateLitterVisibility: (
+    litterId: string,
+    visibility: LitterVisibility,
+    visibilitySettings?: Partial<LitterVisibilitySettings>
+  ) => ActionResult;
+  archiveLitter: (litterId: string) => ActionResult;
   sendHandoverInvite: (
     litterId: string,
     puppyId: string,
@@ -1932,11 +1985,34 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     const today = getCurrentIsoDate();
     if (input.litterId) {
       const litter = state.litters.find((l) => l.id === input.litterId);
-      if (litter && litter.status === 'applications_closed') {
+      if (
+        litter &&
+        (isLitterHistorical(litter) ||
+          litter.status === 'applications_closed' ||
+          !isLitterApplicationsOpen(litter))
+      ) {
         const msg = {
           ok: false,
           messageIt: 'Le candidature per questa cucciolata sono chiuse.',
           messageEn: 'Applications for this litter are closed.',
+        };
+        showToast(msg.messageIt, msg.messageEn, 'warning');
+        return msg;
+      }
+
+      if (
+        hasActiveApplicationForLitter(
+          state.breederApplications,
+          activeAccount.id,
+          input.litterId
+        )
+      ) {
+        const msg = {
+          ok: false,
+          messageIt:
+            'Hai già una candidatura attiva per questa cucciolata.',
+          messageEn:
+            'You already have an active application for this litter.',
         };
         showToast(msg.messageIt, msg.messageEn, 'warning');
         return msg;
@@ -2144,9 +2220,423 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     return res;
   };
 
+  const registerLitterBirth: KynexaContextValue['registerLitterBirth'] = (
+    input
+  ) => {
+    const today = getCurrentIsoDate();
+    const litter = state.litters.find((l) => l.id === input.litterId);
+    if (!litter) {
+      return {
+        ok: false,
+        messageIt: 'Cucciolata non trovata.',
+        messageEn: 'Litter not found.',
+      };
+    }
+    if (!canManageLitter(activeAccount, litter, state.breeders)) {
+      const msg = {
+        ok: false,
+        messageIt:
+          'Solo l’allevatore titolare di questa cucciolata può registrarne la nascita.',
+        messageEn:
+          'Only the owning breeder of this litter can register its birth.',
+      };
+      showToast(msg.messageIt, msg.messageEn, 'warning');
+      return msg;
+    }
+
+    const breeder = state.breeders.find((b) => b.id === litter.breederId);
+    const result = registerLitterBirthPure(
+      litter,
+      input,
+      breeder,
+      activeAccount.id,
+      state.dogs,
+      IMAGES.breedersLagottoLitter,
+      today
+    );
+
+    if (!result.ok || !result.litter) {
+      const msg = {
+        ok: false,
+        messageIt: result.error?.messageIt || 'Impossibile registrare la nascita.',
+        messageEn: result.error?.messageEn || 'Unable to register litter birth.',
+      };
+      showToast(msg.messageIt, msg.messageEn, 'warning');
+      return msg;
+    }
+
+    const createdLitter = result.litter;
+    const createdDogs = result.newDogs || [];
+
+    setState((prev) => {
+      const synced = ensureLitterCommunityForLitter(
+        createdLitter,
+        breeder?.accountId || prev.activeAccountId,
+        prev.litterCommunities || [],
+        prev.litterCommunityMemberships || [],
+        today
+      );
+      return {
+        ...prev,
+        dogs: [...prev.dogs, ...createdDogs],
+        litters: prev.litters.map((l) =>
+          l.id === createdLitter.id
+            ? {...createdLitter, communityId: synced.communityId}
+            : l
+        ),
+        litterCommunities: synced.communities,
+        litterCommunityMemberships: synced.memberships,
+      };
+    });
+
+    const res = {
+      ok: true,
+      messageIt: `Nascita registrata: create ${createdLitter.puppies.length} identità individuali cucciolo (1:1).`,
+      messageEn: `Birth registered: created ${createdLitter.puppies.length} individual puppy identities (1:1).`,
+    };
+    showToast(res.messageIt, res.messageEn, 'success');
+    return res;
+  };
+
   const confirmLitterBirth: KynexaContextValue['confirmLitterBirth'] = (
     litterId,
     count
+  ) => {
+    const today = getCurrentIsoDate();
+    return registerLitterBirth({
+      litterId,
+      actualBirthDate: today,
+      totalPuppies: Math.max(1, Math.min(count, 10)),
+      puppies: [],
+      openApplicationsAfterBirth: false,
+    });
+  };
+
+  const toggleLitterApplicationsOpen: KynexaContextValue['toggleLitterApplicationsOpen'] = (
+    litterId
+  ) => {
+    const litter = state.litters.find((l) => l.id === litterId);
+    if (!litter) return;
+    if (!canManageLitter(activeAccount, litter, state.breeders)) {
+      showToast(
+        'Non hai i permessi per modificare questa cucciolata.',
+        'You do not have permission to manage this litter.',
+        'warning'
+      );
+      return;
+    }
+    const currentlyOpen = isLitterApplicationsOpen(litter);
+    if (!currentlyOpen) {
+      const openCheck = canOpenLitterApplications(litter);
+      if (!openCheck.valid) {
+        showToast(
+          openCheck.messageIt || 'Impossibile riaprire le candidature.',
+          openCheck.messageEn || 'Cannot reopen applications.',
+          'warning'
+        );
+        return;
+      }
+    }
+
+    const today = getCurrentIsoDate();
+    setState((prev) => ({
+      ...prev,
+      litters: prev.litters.map((l) => {
+        if (l.id !== litterId) return l;
+        const nextOpen = !currentlyOpen;
+        const nextStatus: LitterStatus = nextOpen
+          ? 'applications_open'
+          : l.birthConfirmed
+          ? 'growing'
+          : 'applications_closed';
+        return {
+          ...l,
+          applicationsOpen: nextOpen,
+          status: nextStatus,
+          updatedAt: today,
+          statusHistory: [
+            ...(l.statusHistory || []),
+            {
+              id: `lhist_${l.id}_${Date.now()}`,
+              fromStatus: l.status,
+              toStatus: nextStatus,
+              changedAt: today,
+              changedByAccountId: activeAccount.id,
+              noteIt: nextOpen
+                ? 'Candidature conoscitive aperte.'
+                : 'Candidature conoscitive chiuse.',
+              noteEn: nextOpen
+                ? 'Introductory applications opened.'
+                : 'Introductory applications closed.',
+              isPublic: true,
+            },
+          ],
+        };
+      }),
+    }));
+    showToast(
+      'Stato candidature cucciolata aggiornato.',
+      'Litter application window updated.',
+      'info'
+    );
+  };
+
+  const createLitter: KynexaContextValue['createLitter'] = (input) => {
+    if (!activeAccount.roles.includes('breeder')) {
+      const msg = {
+        ok: false,
+        messageIt:
+          'Solo un account con ruolo Allevatore può creare o registrare una cucciolata.',
+        messageEn:
+          'Only an account with the Breeder role can create or register a litter.',
+      };
+      showToast(msg.messageIt, msg.messageEn, 'warning');
+      return msg;
+    }
+
+    const breeder =
+      state.breeders.find((b) => b.id === activeAccount.linkedBreederId) ||
+      state.breeders.find((b) => b.accountId === activeAccount.id);
+
+    if (!breeder) {
+      const msg = {
+        ok: false,
+        messageIt: 'Profilo allevamento non associato a questo account.',
+        messageEn: 'No breeder profile linked to this account.',
+      };
+      showToast(msg.messageIt, msg.messageEn, 'warning');
+      return msg;
+    }
+
+    const today = getCurrentIsoDate();
+    const validation = validateLitterCreationInput(input, today);
+    if (!validation.valid) {
+      const msg = {
+        ok: false,
+        messageIt: validation.messageIt || 'Dati cucciolata non validi.',
+        messageEn: validation.messageEn || 'Invalid litter data.',
+      };
+      showToast(msg.messageIt, msg.messageEn, 'warning');
+      return msg;
+    }
+
+    const parentCheck = validateParentPairing(
+      input.motherRef,
+      input.fatherRef,
+      state.dogs,
+      state.litters,
+      breeder,
+      [],
+      input.actualBirthDate
+    );
+    if (!parentCheck.valid) {
+      const msg = {
+        ok: false,
+        messageIt: parentCheck.messageIt || 'Relazione genitori non valida.',
+        messageEn: parentCheck.messageEn || 'Invalid parent pairing.',
+      };
+      showToast(msg.messageIt, msg.messageEn, 'warning');
+      return msg;
+    }
+
+    const litterId = `lit_${Date.now()}`;
+    const titleIt = input.titleIt.trim() || input.titleEn.trim();
+    const titleEn = input.titleEn.trim() || input.titleIt.trim();
+    const isHist =
+      input.mode === 'historical' ||
+      input.status === 'historical' ||
+      input.status === 'completed';
+    const hasBirth =
+      isHist ||
+      Boolean(input.actualBirthDate) ||
+      input.status === 'born' ||
+      input.status === 'growing' ||
+      input.status === 'ready_for_home' ||
+      input.status === 'assigned';
+
+    const birthIso = input.actualBirthDate
+      ? input.actualBirthDate.slice(0, 10)
+      : undefined;
+    const birthYear = birthIso
+      ? Number(birthIso.slice(0, 4))
+      : new Date().getFullYear();
+
+    const puppiesToCreate = input.initialPuppies || [];
+    const createdDogs: DogProfile[] = [];
+    const createdPuppies: PuppyCard[] = puppiesToCreate.map((spec, idx) => {
+      const pupId = `pup_${litterId}_${idx + 1}`;
+      const dogId = `dog_${litterId}_${idx + 1}`;
+      const finalStatus =
+        spec.status ||
+        (isHist ? 'placement_completed' : 'available_for_application');
+      const isRetained = finalStatus === 'retained_by_breeder';
+      const display =
+        spec.name.trim() || spec.temporaryName?.trim() || `Cucciolo ${idx + 1}`;
+      const photo = spec.photoUrl || input.coverImageUrl || IMAGES.breedersLagottoLitter;
+
+      createdDogs.push({
+        id: dogId,
+        ownerAccountId: isRetained ? activeAccount.id : '',
+        currentOwnerAccountId: isRetained ? activeAccount.id : undefined,
+        originalBreederId: breeder.id,
+        name: display,
+        temporaryName: spec.temporaryName || display,
+        registeredName: spec.registeredName,
+        displayName: display,
+        collarColor: spec.collarColor,
+        coatColorIt: spec.coatIt,
+        coatColorEn: spec.coatEn,
+        birthYear,
+        birthDate: birthIso,
+        birthWeightGrams: spec.birthWeightGrams,
+        breedIt: input.breed,
+        breedEn: input.breed,
+        sex: spec.sex,
+        origin: 'breeder',
+        originLabelIt: `Nato presso ${breeder.kennelName}`,
+        originLabelEn: `Born at ${breeder.kennelName}`,
+        photoUrl: photo,
+        interests: isHist
+          ? ['Vita in famiglia', 'Ricerca olfattiva']
+          : ['Socializzazione primaria'],
+        experienceIt: `${titleIt} · ${breeder.kennelName}`,
+        experienceEn: `${titleEn} · ${breeder.kennelName}`,
+        archived: false,
+        publicVisible: false,
+        litterId,
+        breederName: breeder.kennelName,
+        motherRef: input.motherRef,
+        fatherRef: input.fatherRef,
+        lifecycleStage: mapDogStageFromAge(birthIso, today),
+        individualStatus: finalStatus,
+        diaryEntries: [],
+        permissionGrants: [],
+      });
+
+      return {
+        id: pupId,
+        dogId,
+        name: display,
+        temporaryName: spec.temporaryName || display,
+        registeredName: spec.registeredName,
+        collarColor: spec.collarColor,
+        sex: spec.sex,
+        coatIt: spec.coatIt || 'Standard di razza',
+        coatEn: spec.coatEn || 'Breed standard coat',
+        birthWeightGrams: spec.birthWeightGrams,
+        photoUrl: photo,
+        status: finalStatus,
+        assignedToAccountId: isRetained ? activeAccount.id : undefined,
+        notesPublicIt: spec.notesPublicIt,
+        notesPublicEn: spec.notesPublicEn,
+        notesPrivateIt: spec.notesPrivateIt,
+      };
+    });
+
+    const newLitter: Litter = {
+      id: litterId,
+      slug: buildLitterSlug(titleIt, litterId),
+      breederId: breeder.id,
+      breed: input.breed.trim(),
+      titleIt,
+      titleEn,
+      plannedPeriod:
+        input.plannedPeriod.trim() ||
+        (birthIso ? birthIso.slice(0, 7) : 'Da definire'),
+      region: input.region.trim() || breeder.region,
+      city: input.city.trim() || breeder.city,
+      country: input.country.trim() || breeder.country,
+      status: isHist ? 'historical' : input.status,
+      applicationsOpen: isHist ? false : Boolean(input.applicationsOpen),
+      matingDate: input.matingDate,
+      expectedDate: input.expectedDate,
+      actualBirthDate: birthIso,
+      expectedPuppiesCount: Math.max(
+        input.expectedPuppiesCount || 0,
+        createdPuppies.length
+      ),
+      maleCount:
+        input.maleCount ??
+        createdPuppies.filter((p) => p.sex === 'M').length,
+      femaleCount:
+        input.femaleCount ??
+        createdPuppies.filter((p) => p.sex === 'F').length,
+      birthConfirmed: hasBirth,
+      storyIt: input.storyIt,
+      storyEn: input.storyEn || input.storyIt,
+      selectionCriteriaIt: input.selectionCriteriaIt,
+      selectionCriteriaEn: input.selectionCriteriaEn,
+      coverImageUrl: input.coverImageUrl || IMAGES.breedersLagottoLitter,
+      visibility: input.visibility,
+      visibilitySettings: {
+        ...DEFAULT_VISIBILITY_SETTINGS,
+        ...input.visibilitySettings,
+      },
+      motherRef: input.motherRef,
+      fatherRef: input.fatherRef,
+      statusHistory: [
+        {
+          id: `lhist_${litterId}_init`,
+          toStatus: isHist ? 'historical' : input.status,
+          changedAt: birthIso || today,
+          changedByAccountId: activeAccount.id,
+          noteIt: isHist
+            ? 'Cucciolata storica registrata nell’archivio dell’allevamento.'
+            : 'Cucciolata creata su KineXa.',
+          noteEn: isHist
+            ? 'Historical litter recorded in kennel archive.'
+            : 'Litter created on KineXa.',
+          isPublic: input.visibility === 'public',
+        },
+      ],
+      isHistorical: isHist,
+      archived: false,
+      communityId: `comm_${litterId}`,
+      createdAt: today,
+      updatedAt: today,
+      puppies: createdPuppies,
+      groupJoinedIds: [],
+      groupUpdatesSharedIds: [],
+      totalPlacedFamilies: isHist
+        ? createdPuppies.filter((p) => p.status === 'placement_completed')
+            .length
+        : 0,
+    };
+
+    setState((prev) => {
+      const synced = ensureLitterCommunityForLitter(
+        newLitter,
+        activeAccount.id,
+        prev.litterCommunities || [],
+        prev.litterCommunityMemberships || [],
+        today
+      );
+      return {
+        ...prev,
+        dogs: [...prev.dogs, ...createdDogs],
+        litters: [newLitter, ...prev.litters],
+        litterCommunities: synced.communities,
+        litterCommunityMemberships: synced.memberships,
+      };
+    });
+
+    const res = {
+      ok: true,
+      litterId,
+      messageIt: isHist
+        ? `Cucciolata storica "${titleIt}" registrata con ${createdDogs.length} schede cane.`
+        : `Cucciolata "${titleIt}" salvata correttamente.`,
+      messageEn: isHist
+        ? `Historical litter "${titleEn}" recorded with ${createdDogs.length} dog profiles.`
+        : `Litter "${titleEn}" saved successfully.`,
+    };
+    showToast(res.messageIt, res.messageEn, 'success');
+    return res;
+  };
+
+  const updateLitter: KynexaContextValue['updateLitter'] = (
+    litterId,
+    patch
   ) => {
     const litter = state.litters.find((l) => l.id === litterId);
     if (!litter) {
@@ -2156,47 +2646,53 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
         messageEn: 'Litter not found.',
       };
     }
-    if (litter.birthConfirmed) {
+    if (!canEditLitter(activeAccount, litter, state.breeders)) {
       const msg = {
         ok: false,
-        messageIt: 'Nascita già confermata: nessuna scheda duplicata generata.',
-        messageEn: 'Birth already confirmed: no duplicate puppy cards generated.',
+        messageIt: 'Non autorizzato a modificare questa cucciolata.',
+        messageEn: 'Not authorized to edit this litter.',
       };
       showToast(msg.messageIt, msg.messageEn, 'warning');
       return msg;
     }
 
-    const puppyNames = [
-      'Bruma',
-      'Ginepro',
-      'Timo',
-      'Castagna',
-      'Mirtillo',
-      'Nocciolo',
-      'Luce',
-      'Bosco',
-    ];
-    const generatedPuppies = Array.from({
-      length: Math.max(1, Math.min(count, 10)),
-    }).map((_, i) => ({
-      id: `pup_${litterId}_${i + 1}`,
-      name: puppyNames[i % puppyNames.length],
-      sex: (i % 2 === 0 ? 'M' : 'F') as 'M' | 'F',
-      coatIt: i % 2 === 0 ? 'Marrone roano' : 'Bianco arancio',
-      coatEn: i % 2 === 0 ? 'Brown roan' : 'White & orange',
-      status: 'available' as const,
-    }));
+    const breeder = state.breeders.find((b) => b.id === litter.breederId);
+    const nextMother =
+      patch.motherRef !== undefined ? patch.motherRef : litter.motherRef;
+    const nextFather =
+      patch.fatherRef !== undefined ? patch.fatherRef : litter.fatherRef;
+    const puppyDogIds = litter.puppies
+      .map((p) => p.dogId)
+      .filter((id): id is string => Boolean(id));
 
+    const parentCheck = validateParentPairing(
+      nextMother,
+      nextFather,
+      state.dogs,
+      state.litters,
+      breeder,
+      puppyDogIds,
+      patch.actualBirthDate ?? litter.actualBirthDate
+    );
+    if (!parentCheck.valid) {
+      const msg = {
+        ok: false,
+        messageIt: parentCheck.messageIt || 'Genitori non validi.',
+        messageEn: parentCheck.messageEn || 'Invalid parent selection.',
+      };
+      showToast(msg.messageIt, msg.messageEn, 'warning');
+      return msg;
+    }
+
+    const today = getCurrentIsoDate();
     setState((prev) => ({
       ...prev,
       litters: prev.litters.map((l) =>
         l.id === litterId
           ? {
               ...l,
-              status: 'born',
-              birthConfirmed: true,
-              expectedPuppiesCount: generatedPuppies.length,
-              puppies: generatedPuppies,
+              ...patch,
+              updatedAt: today,
             }
           : l
       ),
@@ -2204,35 +2700,251 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
 
     const res = {
       ok: true,
-      messageIt: `Nascita confermata: generate ${generatedPuppies.length} schede cucciolo modificabili.`,
-      messageEn: `Birth confirmed: generated ${generatedPuppies.length} editable puppy cards.`,
+      messageIt: 'Scheda cucciolata aggiornata.',
+      messageEn: 'Litter profile updated.',
     };
     showToast(res.messageIt, res.messageEn, 'success');
     return res;
   };
 
-  const toggleLitterApplicationsOpen: KynexaContextValue['toggleLitterApplicationsOpen'] = (
-    litterId
+  const transitionLitterStatus: KynexaContextValue['transitionLitterStatus'] = (
+    litterId,
+    nextStatus,
+    noteIt,
+    noteEn
   ) => {
+    const litter = state.litters.find((l) => l.id === litterId);
+    if (!litter) {
+      return {
+        ok: false,
+        messageIt: 'Cucciolata non trovata.',
+        messageEn: 'Litter not found.',
+      };
+    }
+    if (!canManageLitter(activeAccount, litter, state.breeders)) {
+      const msg = {
+        ok: false,
+        messageIt: 'Accesso riservato all’allevatore titolare.',
+        messageEn: 'Restricted to the owning breeder.',
+      };
+      showToast(msg.messageIt, msg.messageEn, 'warning');
+      return msg;
+    }
+
+    const today = getCurrentIsoDate();
+    const res = transitionLitterStatusPure(
+      litter,
+      nextStatus,
+      activeAccount.id,
+      {noteIt, noteEn, referenceDate: today}
+    );
+    if (!res.ok || !res.litter) {
+      const errMsg = {
+        ok: false,
+        messageIt: res.error?.messageIt || 'Cambio stato non valido.',
+        messageEn: res.error?.messageEn || 'Invalid status transition.',
+      };
+      showToast(errMsg.messageIt, errMsg.messageEn, 'warning');
+      return errMsg;
+    }
+
+    const updated = res.litter;
+    const breeder = state.breeders.find((b) => b.id === updated.breederId);
+    setState((prev) => {
+      const synced = ensureLitterCommunityForLitter(
+        updated,
+        breeder?.accountId || prev.activeAccountId,
+        prev.litterCommunities || [],
+        prev.litterCommunityMemberships || [],
+        today
+      );
+      return {
+        ...prev,
+        litters: prev.litters.map((l) => (l.id === litterId ? updated : l)),
+        litterCommunities: synced.communities,
+        litterCommunityMemberships: synced.memberships,
+      };
+    });
+
+    const okMsg = {
+      ok: true,
+      messageIt: 'Stato della cucciolata aggiornato.',
+      messageEn: 'Litter lifecycle status updated.',
+    };
+    showToast(okMsg.messageIt, okMsg.messageEn, 'success');
+    return okMsg;
+  };
+
+  const updatePuppyCard: KynexaContextValue['updatePuppyCard'] = (
+    litterId,
+    puppyId,
+    patch
+  ) => {
+    const litter = state.litters.find((l) => l.id === litterId);
+    if (!litter || !canManageLitter(activeAccount, litter, state.breeders)) {
+      const msg = {
+        ok: false,
+        messageIt: 'Non autorizzato a modificare questo cucciolo.',
+        messageEn: 'Not authorized to update this puppy.',
+      };
+      showToast(msg.messageIt, msg.messageEn, 'warning');
+      return msg;
+    }
+
+    const targetPuppy = litter.puppies.find((p) => p.id === puppyId);
+    if (!targetPuppy) {
+      return {
+        ok: false,
+        messageIt: 'Cucciolo non trovato.',
+        messageEn: 'Puppy not found.',
+      };
+    }
+
+    const today = getCurrentIsoDate();
+    const mergedPuppy: PuppyCard = {...targetPuppy, ...patch};
+    const normStatus = normalizePuppyStatus(mergedPuppy.status);
+
+    setState((prev) => {
+      const updatedLitters = prev.litters.map((l) =>
+        l.id === litterId
+          ? {
+              ...l,
+              updatedAt: today,
+              puppies: l.puppies.map((p) =>
+                p.id === puppyId ? mergedPuppy : p
+              ),
+            }
+          : l
+      );
+
+      // Synchronize 1:1 DogProfile identity cleanly without duplicating
+      const updatedDogs = prev.dogs.map((d) => {
+        if (d.id !== mergedPuppy.dogId) return d;
+        const retainedOwner =
+          normStatus === 'retained_by_breeder' ? activeAccount.id : undefined;
+        const nextOwner =
+          mergedPuppy.assignedToAccountId ||
+          retainedOwner ||
+          (normStatus === 'placement_completed'
+            ? d.currentOwnerAccountId
+            : undefined);
+        return {
+          ...d,
+          name: mergedPuppy.name || d.name,
+          temporaryName: mergedPuppy.temporaryName || mergedPuppy.name || d.temporaryName,
+          registeredName: mergedPuppy.registeredName ?? d.registeredName,
+          displayName: mergedPuppy.name || d.displayName,
+          collarColor: mergedPuppy.collarColor ?? d.collarColor,
+          coatColorIt: mergedPuppy.coatIt || d.coatColorIt,
+          coatColorEn: mergedPuppy.coatEn || d.coatColorEn,
+          birthWeightGrams: mergedPuppy.birthWeightGrams ?? d.birthWeightGrams,
+          photoUrl: mergedPuppy.photoUrl || d.photoUrl,
+          sex: mergedPuppy.sex || d.sex,
+          individualStatus: normStatus,
+          currentOwnerAccountId: nextOwner,
+          ownerAccountId: nextOwner || '',
+        };
+      });
+
+      return {
+        ...prev,
+        litters: updatedLitters,
+        dogs: updatedDogs,
+      };
+    });
+
+    const okMsg = {
+      ok: true,
+      messageIt: `Scheda di ${mergedPuppy.name} aggiornata e sincronizzata.`,
+      messageEn: `${mergedPuppy.name}'s profile updated and synced.`,
+    };
+    showToast(okMsg.messageIt, okMsg.messageEn, 'success');
+    return okMsg;
+  };
+
+  const updateLitterVisibility: KynexaContextValue['updateLitterVisibility'] = (
+    litterId,
+    visibility,
+    visibilitySettings
+  ) => {
+    const litter = state.litters.find((l) => l.id === litterId);
+    if (!litter || !canManageLitter(activeAccount, litter, state.breeders)) {
+      const msg = {
+        ok: false,
+        messageIt: 'Non autorizzato a cambiare la visibilità.',
+        messageEn: 'Not authorized to change visibility.',
+      };
+      showToast(msg.messageIt, msg.messageEn, 'warning');
+      return msg;
+    }
+
+    const today = getCurrentIsoDate();
     setState((prev) => ({
       ...prev,
       litters: prev.litters.map((l) =>
         l.id === litterId
           ? {
               ...l,
-              status:
-                l.status === 'applications_closed'
-                  ? 'applications_open'
-                  : 'applications_closed',
+              visibility,
+              visibilitySettings: {
+                ...DEFAULT_VISIBILITY_SETTINGS,
+                ...(l.visibilitySettings || {}),
+                ...(visibilitySettings || {}),
+              },
+              updatedAt: today,
             }
           : l
       ),
     }));
-    showToast(
-      'Stato candidature cucciolata aggiornato.',
-      'Litter application window updated.',
-      'info'
-    );
+
+    const okMsg = {
+      ok: true,
+      messageIt: 'Impostazioni di visibilità aggiornate.',
+      messageEn: 'Visibility settings updated.',
+    };
+    showToast(okMsg.messageIt, okMsg.messageEn, 'success');
+    return okMsg;
+  };
+
+  const archiveLitter: KynexaContextValue['archiveLitter'] = (litterId) => {
+    const litter = state.litters.find((l) => l.id === litterId);
+    if (!litter || !canManageLitter(activeAccount, litter, state.breeders)) {
+      const msg = {
+        ok: false,
+        messageIt: 'Non autorizzato ad archiviare questa cucciolata.',
+        messageEn: 'Not authorized to archive this litter.',
+      };
+      showToast(msg.messageIt, msg.messageEn, 'warning');
+      return msg;
+    }
+
+    const today = getCurrentIsoDate();
+    setState((prev) => ({
+      ...prev,
+      litters: prev.litters.map((l) =>
+        l.id === litterId
+          ? {
+              ...l,
+              archived: true,
+              applicationsOpen: false,
+              visibility: 'private',
+              status: 'archived',
+              updatedAt: today,
+            }
+          : l
+      ),
+      litterCommunities: (prev.litterCommunities || []).map((c) =>
+        c.litterId === litterId ? {...c, status: 'archived'} : c
+      ),
+    }));
+
+    const okMsg = {
+      ok: true,
+      messageIt: 'Cucciolata archiviata e nascosta dagli elenchi pubblici.',
+      messageEn: 'Litter archived and hidden from public listings.',
+    };
+    showToast(okMsg.messageIt, okMsg.messageEn, 'info');
+    return okMsg;
   };
 
   const sendHandoverInvite: KynexaContextValue['sendHandoverInvite'] = (
@@ -2252,11 +2964,26 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
       };
     }
 
-    if (puppy.status === 'handed_over') {
+    if (!canManageLitter(activeAccount, litter, state.breeders)) {
       const msg = {
         ok: false,
-        messageIt: 'Questo cucciolo risulta già trasferito.',
-        messageEn: 'This puppy has already been transferred.',
+        messageIt: 'Solo l’allevatore titolare può inviare il passaggio scheda.',
+        messageEn: 'Only the owning breeder can initiate a card handover.',
+      };
+      showToast(msg.messageIt, msg.messageEn, 'warning');
+      return msg;
+    }
+
+    const normStatus = normalizePuppyStatus(puppy.status);
+    if (
+      normStatus === 'placement_completed' ||
+      normStatus === 'retained_by_breeder' ||
+      normStatus === 'unavailable'
+    ) {
+      const msg = {
+        ok: false,
+        messageIt: 'Questo cucciolo non è più trasferibile.',
+        messageEn: 'This puppy is no longer transferable.',
       };
       showToast(msg.messageIt, msg.messageEn, 'warning');
       return msg;
@@ -2358,40 +3085,86 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
 
     const litter = state.litters.find((l) => l.id === invite.litterId);
     const puppy = litter?.puppies.find((p) => p.id === invite.puppyId);
-
-    const newDog: DogProfile = {
-      id: `dog_${invite.puppyId}_${Date.now()}`,
-      ownerAccountId: activeAccount.id,
-      name: invite.puppyName,
-      birthYear: new Date().getFullYear(),
-      breedIt: invite.breed,
-      breedEn: invite.breed,
-      sex: puppy?.sex || 'M',
-      origin: 'breeder',
-      originLabelIt: `Passaggio scheda da ${invite.breederName} (note interne allevatore escluse)`,
-      originLabelEn: `Card handover from ${invite.breederName} (internal breeder notes excluded)`,
-      photoUrl: IMAGES.lagottoBreeder,
-      interests: ['Nosework', 'Vita in famiglia'],
-      experienceIt:
-        'Cucciolo affidato con scheda sanitaria di base. Aggiornamenti futuri gestiti dal proprietario.',
-      experienceEn:
-        'Puppy placed with baseline health card. Future updates remain private unless shared.',
-      archived: false,
-      publicVisible: false,
-      litterId: invite.litterId,
-      breederName: invite.breederName,
-      diaryEntries: [],
-      permissionGrants: [],
-    };
+    const existingDog = puppy?.dogId
+      ? state.dogs.find((d) => d.id === puppy.dogId)
+      : undefined;
+    const resolvedDogId =
+      existingDog?.id || `dog_${invite.puppyId}_${Date.now()}`;
 
     setState((prev) => {
       const acc = prev.accounts[prev.activeAccountId];
       const nextRoles = acc.roles.includes('owner')
         ? acc.roles
         : [...acc.roles, 'owner' as Role];
+
+      const nextDogs = existingDog
+        ? prev.dogs.map((d) =>
+            d.id === existingDog.id
+              ? {
+                  ...d,
+                  ownerAccountId: acc.id,
+                  currentOwnerAccountId: acc.id,
+                  individualStatus: 'placement_completed' as const,
+                  originLabelIt: `Passaggio scheda da ${invite.breederName} (note interne allevatore escluse)`,
+                  originLabelEn: `Card handover from ${invite.breederName} (internal breeder notes excluded)`,
+                  lifecycleStage: mapDogStageFromAge(d.birthDate, today),
+                }
+              : d
+          )
+        : [
+            ...prev.dogs,
+            {
+              id: resolvedDogId,
+              ownerAccountId: acc.id,
+              currentOwnerAccountId: acc.id,
+              originalBreederId: invite.breederId,
+              name: invite.puppyName,
+              temporaryName: invite.puppyName,
+              birthYear: litter?.actualBirthDate
+                ? Number(litter.actualBirthDate.slice(0, 4))
+                : new Date().getFullYear(),
+              birthDate: litter?.actualBirthDate,
+              breedIt: invite.breed,
+              breedEn: invite.breed,
+              sex: puppy?.sex || 'M',
+              origin: 'breeder' as const,
+              originLabelIt: `Passaggio scheda da ${invite.breederName} (note interne allevatore escluse)`,
+              originLabelEn: `Card handover from ${invite.breederName} (internal breeder notes excluded)`,
+              photoUrl: puppy?.photoUrl || IMAGES.lagottoBreeder,
+              interests: ['Nosework', 'Vita in famiglia'],
+              experienceIt:
+                'Cucciolo affidato con scheda sanitaria di base. Aggiornamenti futuri gestiti dal proprietario.',
+              experienceEn:
+                'Puppy placed with baseline health card. Future updates remain private unless shared.',
+              archived: false,
+              publicVisible: false,
+              litterId: invite.litterId,
+              breederName: invite.breederName,
+              motherRef: litter?.motherRef,
+              fatherRef: litter?.fatherRef,
+              lifecycleStage: mapDogStageFromAge(litter?.actualBirthDate, today),
+              individualStatus: 'placement_completed' as const,
+              diaryEntries: [],
+              permissionGrants: [],
+            },
+          ];
+
+      const commSync = upsertLitterCommunityMember(
+        prev.litterCommunityMemberships || [],
+        prev.litterCommunities || [],
+        {
+          litterId: invite.litterId,
+          accountId: acc.id,
+          dogId: resolvedDogId,
+          role: 'family',
+          status: joinGroup ? 'active' : 'left',
+          referenceDate: today,
+        }
+      );
+
       return {
         ...prev,
-        dogs: [...prev.dogs, newDog],
+        dogs: nextDogs,
         accounts: {
           ...prev.accounts,
           [acc.id]: {
@@ -2414,7 +3187,12 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
                 ...l,
                 puppies: l.puppies.map((p) =>
                   p.id === invite.puppyId
-                    ? {...p, status: 'handed_over', assignedToAccountId: acc.id}
+                    ? {
+                        ...p,
+                        dogId: resolvedDogId,
+                        status: 'placement_completed' as const,
+                        assignedToAccountId: acc.id,
+                      }
                     : p
                 ),
                 groupJoinedIds: joinGroup
@@ -2423,6 +3201,8 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
               }
             : l
         ),
+        litterCommunities: commSync.communities,
+        litterCommunityMemberships: commSync.memberships,
       };
     });
 
@@ -2456,14 +3236,53 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
   };
 
   const toggleLitterGroupMembership = (inviteId: string, join: boolean) => {
-    setState((prev) => ({
-      ...prev,
-      handoverInvites: prev.handoverInvites.map((h) =>
-        h.id === inviteId
-          ? {...h, groupLitterInviteStatus: join ? 'joined' : 'declined'}
-          : h
-      ),
-    }));
+    const today = getCurrentIsoDate();
+    const targetInvite = state.handoverInvites.find((h) => h.id === inviteId);
+    setState((prev) => {
+      const nextLitters = targetInvite
+        ? prev.litters.map((l) =>
+            l.id === targetInvite.litterId
+              ? {
+                  ...l,
+                  groupJoinedIds: join
+                    ? Array.from(
+                        new Set([...l.groupJoinedIds, prev.activeAccountId])
+                      )
+                    : l.groupJoinedIds.filter((id) => id !== prev.activeAccountId),
+                }
+              : l
+          )
+        : prev.litters;
+
+      const commSync = targetInvite
+        ? upsertLitterCommunityMember(
+            prev.litterCommunityMemberships || [],
+            prev.litterCommunities || [],
+            {
+              litterId: targetInvite.litterId,
+              accountId: prev.activeAccountId,
+              role: 'family',
+              status: join ? 'active' : 'left',
+              referenceDate: today,
+            }
+          )
+        : {
+            communities: prev.litterCommunities || [],
+            memberships: prev.litterCommunityMemberships || [],
+          };
+
+      return {
+        ...prev,
+        litters: nextLitters,
+        litterCommunities: commSync.communities,
+        litterCommunityMemberships: commSync.memberships,
+        handoverInvites: prev.handoverInvites.map((h) =>
+          h.id === inviteId
+            ? {...h, groupLitterInviteStatus: join ? 'joined' : 'declined'}
+            : h
+        ),
+      };
+    });
     showToast(
       join
         ? 'Iscrizione al gruppo privato della cucciolata attivata.'
@@ -2562,6 +3381,13 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
         respondBreederReferralConsent,
         confirmLitterBirth,
         toggleLitterApplicationsOpen,
+        createLitter,
+        updateLitter,
+        transitionLitterStatus,
+        registerLitterBirth,
+        updatePuppyCard,
+        updateLitterVisibility,
+        archiveLitter,
         sendHandoverInvite,
         acceptHandoverInvite,
         revokeHandoverInvite,

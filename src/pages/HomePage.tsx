@@ -10,7 +10,7 @@ import {TerritoryBanner} from '../components/home/TerritoryBanner';
 
 export const HomePage: React.FC = () => {
   return (
-    <div className="bg-[#FAF7F1] text-[#241A15] overflow-x-clip">
+    <div className="bg-[#F8F8F4] text-[#171D26] overflow-x-clip">
       <HomeHero />
       <AcademyPreview />
       <LittersPreview />
