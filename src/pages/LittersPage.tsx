@@ -156,7 +156,7 @@ export const LittersPage: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('litter_create')}
-              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
+              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
             >
               {t.workspace.newLitterCta}
             </button>
@@ -278,7 +278,7 @@ export const LittersPage: React.FC = () => {
             <button
               type="button"
               onClick={resetFilters}
-              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer min-h-[44px]"
+              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-bold cursor-pointer min-h-[44px]"
             >
               {t.catalog.resetFilters}
             </button>

@@ -35,7 +35,7 @@ export const NotFoundPage: React.FC = () => {
               e.preventDefault();
               navigate('home');
             }}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-sm font-semibold min-h-[44px] transition-colors"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-sm font-semibold min-h-[44px] transition-colors"
           >
             <Home className="w-4 h-4" aria-hidden="true" />
             <span>{isIt ? 'Torna alla Home' : 'Back to Home'}</span>

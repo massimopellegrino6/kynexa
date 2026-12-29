@@ -386,7 +386,11 @@ export const buildInternalDemandClusters = (
     if (a.visibleToTrainer !== b.visibleToTrainer) {
       return a.visibleToTrainer ? -1 : 1;
     }
-    if (b.uniqueParticipantsCount !== a.uniqueParticipantsCount) {
+    if (
+      a.visibleToTrainer &&
+      b.visibleToTrainer &&
+      b.uniqueParticipantsCount !== a.uniqueParticipantsCount
+    ) {
       return b.uniqueParticipantsCount - a.uniqueParticipantsCount;
     }
     if (a.dateWindowStart !== b.dateWindowStart) {

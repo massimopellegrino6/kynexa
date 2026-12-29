@@ -168,7 +168,7 @@ const TrainerEventsContent: React.FC<{trainer: TrainerProfile}> = ({
                         type="button"
                         disabled={!cap.thresholdReached}
                         onClick={() => confirmProposalAsTrainer(prop.id)}
-                        className="px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#D44818] disabled:bg-[#E8EBEF] disabled:text-[#626D7B] text-[#171D26] text-xs font-bold cursor-pointer disabled:cursor-not-allowed min-h-[40px] transition-colors"
+                        className="px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] disabled:bg-[#E8EBEF] disabled:text-[#626D7B] text-[#171D26] text-xs font-bold cursor-pointer disabled:cursor-not-allowed min-h-[40px] transition-colors"
                       >
                         {cap.thresholdReached
                           ? isIt

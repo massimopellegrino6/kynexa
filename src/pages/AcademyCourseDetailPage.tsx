@@ -627,7 +627,7 @@ export const AcademyCourseDetailPage: React.FC = () => {
                     ref={heroPrimaryCtaRef}
                     type="button"
                     onClick={(e) => openEnrollmentNoticeModal(e.currentTarget)}
-                    className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#FFFFFF] text-sm font-semibold cursor-pointer min-h-[48px] shadow-xs transition-colors"
+                    className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-sm font-semibold cursor-pointer min-h-[48px] shadow-xs transition-colors"
                   >
                     <span>{isFree ? cd.enrollFreeCta : cd.buyCourseCta}</span>
                     <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -1244,7 +1244,7 @@ export const AcademyCourseDetailPage: React.FC = () => {
                           )
                         )
                       }
-                      className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#FFFFFF] text-xs font-semibold cursor-pointer min-h-[42px]"
+                      className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-semibold cursor-pointer min-h-[42px]"
                     >
                       <span>{cd.territorialRequestCta}</span>
                       <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1328,7 +1328,7 @@ export const AcademyCourseDetailPage: React.FC = () => {
             <button
               type="button"
               onClick={(e) => openEnrollmentNoticeModal(e.currentTarget)}
-              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#FFFFFF] text-xs font-semibold cursor-pointer shrink-0 min-h-[42px] whitespace-nowrap"
+              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-semibold cursor-pointer shrink-0 min-h-[42px] whitespace-nowrap"
             >
               {isFree ? cd.enrollFreeCta : cd.buyCourseCta}
             </button>

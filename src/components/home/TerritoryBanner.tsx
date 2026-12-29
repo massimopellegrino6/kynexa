@@ -53,7 +53,7 @@ export const TerritoryBanner: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('events')}
-              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#FFFFFF] text-sm font-semibold cursor-pointer min-h-[46px] transition-colors shadow-md"
+              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-sm font-semibold cursor-pointer min-h-[46px] transition-colors shadow-md"
             >
               <span>{t.cta}</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />

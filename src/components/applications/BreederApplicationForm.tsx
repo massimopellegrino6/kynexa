@@ -445,7 +445,7 @@ export const BreederApplicationForm: React.FC<BreederApplicationFormProps> = ({
       <div className="flex flex-wrap gap-2.5">
         <button
           type="submit"
-          className="flex-1 sm:flex-none px-6 py-3 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-sm font-bold cursor-pointer min-h-[46px] transition-colors"
+          className="flex-1 sm:flex-none px-6 py-3 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-sm font-bold cursor-pointer min-h-[46px] transition-colors"
         >
           {submitLabel ||
             (effectiveLitter

@@ -59,7 +59,7 @@ export const HomeHero: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('events')}
-              className="inline-flex items-center justify-center px-5 py-3 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#FFFFFF] text-[15px] font-semibold cursor-pointer min-h-[46px] transition-colors whitespace-nowrap"
+              className="inline-flex items-center justify-center px-5 py-3 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-[15px] font-semibold cursor-pointer min-h-[46px] transition-colors whitespace-nowrap"
             >
               {v2.heroCtaPrimary}
             </button>
@@ -130,7 +130,7 @@ export const HomeHero: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('events')}
-                className="inline-flex items-center justify-center px-7 lg:px-8 py-3.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#FFFFFF] text-[16px] font-semibold cursor-pointer min-h-[52px] transition-colors whitespace-nowrap shadow-md"
+                className="inline-flex items-center justify-center px-7 lg:px-8 py-3.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-[16px] font-semibold cursor-pointer min-h-[52px] transition-colors whitespace-nowrap shadow-md"
               >
                 {v2.heroCtaPrimary}
               </button>

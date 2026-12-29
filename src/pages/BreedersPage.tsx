@@ -172,7 +172,7 @@ export const BreedersPage: React.FC = () => {
                                     .getElementById('breeder-apply-form')
                                     ?.scrollIntoView({behavior: 'smooth'});
                                 }}
-                                className="px-4 py-1.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] font-bold cursor-pointer whitespace-nowrap transition-colors"
+                                className="px-4 py-1.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] font-bold cursor-pointer whitespace-nowrap transition-colors"
                               >
                                 {isIt ? 'Candidati' : 'Apply'}
                               </button>
@@ -310,7 +310,7 @@ export const BreedersPage: React.FC = () => {
                             onClick={() =>
                               respondApplicationAsApplicant(app.id, 'accept_interview')
                             }
-                            className="px-4 py-1.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer transition-colors"
+                            className="px-4 py-1.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-bold cursor-pointer transition-colors"
                           >
                             {isIt ? 'Accetta colloquio' : 'Accept interview'}
                           </button>
@@ -361,7 +361,7 @@ export const BreedersPage: React.FC = () => {
                           onClick={() =>
                             respondApplicationAsApplicant(app.id, 'accept_group_meeting')
                           }
-                          className="px-4 py-1.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer transition-colors"
+                          className="px-4 py-1.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-bold cursor-pointer transition-colors"
                         >
                           {isIt ? 'Partecipa all’incontro' : 'Join meeting'}
                         </button>
@@ -400,7 +400,7 @@ export const BreedersPage: React.FC = () => {
                               onClick={() =>
                                 respondBreederReferralConsent(app.id, 'authorized')
                               }
-                              className="px-3.5 py-1.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer transition-colors"
+                              className="px-3.5 py-1.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-bold cursor-pointer transition-colors"
                             >
                               {isIt ? 'Autorizza passaggio' : 'Authorize handover'}
                             </button>

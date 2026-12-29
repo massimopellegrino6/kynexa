@@ -128,7 +128,7 @@ const TrainerClientRequestsContent: React.FC<{trainer: TrainerProfile}> = ({
                   <button
                     type="button"
                     onClick={() => updateIndividualRequestStatus(req.id, 'accepted')}
-                    className="px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#D44818] text-[#171D26] font-bold cursor-pointer min-h-[40px] transition-colors"
+                    className="px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] font-bold cursor-pointer min-h-[40px] transition-colors"
                   >
                     {isIt ? 'Accetta incarico' : 'Accept request'}
                   </button>

@@ -220,7 +220,7 @@ export const LitterManagementPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowBirthForm((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#D44818] text-[#171D26] text-xs font-bold cursor-pointer min-h-[40px] transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-bold cursor-pointer min-h-[40px] transition-colors"
             >
               <Baby className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{t.workspace.cardActions.registerBirth}</span>
@@ -440,7 +440,7 @@ export const LitterManagementPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowBirthForm(true)}
-                className="px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#D44818] text-[#171D26] text-xs font-bold cursor-pointer transition-colors"
+                className="px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-bold cursor-pointer transition-colors"
               >
                 {t.workspace.cardActions.registerBirth}
               </button>
@@ -528,7 +528,7 @@ export const LitterManagementPage: React.FC = () => {
                                 handoverPuppyId: pup.id,
                               })
                             }
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-[10px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#D44818] text-[#171D26] text-xs font-bold cursor-pointer transition-colors"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-[10px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-bold cursor-pointer transition-colors"
                           >
                             <Send className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>{isIt ? 'Affida' : 'Handover'}</span>
@@ -646,7 +646,7 @@ export const LitterManagementPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => savePuppyEdit(pup.id)}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#D44818] text-[#171D26] text-xs font-bold cursor-pointer transition-colors"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-bold cursor-pointer transition-colors"
                           >
                             <Check className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>{isIt ? 'Salva cucciolo' : 'Save puppy'}</span>

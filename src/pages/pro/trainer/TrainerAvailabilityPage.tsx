@@ -73,7 +73,7 @@ export const TrainerAvailabilityPage: React.FC = () => {
                       }
                       className={`px-5 py-2.5 rounded-[12px] text-xs font-bold cursor-pointer min-h-[42px] shrink-0 transition-colors ${
                         isActive
-                          ? 'bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#D44818] text-[#171D26]'
+                          ? 'bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26]'
                           : 'bg-white border border-[#626D7B] hover:bg-[#E8EBEF] text-[#171D26]'
                       }`}
                     >

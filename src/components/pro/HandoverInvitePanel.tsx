@@ -301,7 +301,7 @@ export const HandoverInvitePanel: React.FC<HandoverInvitePanelProps> = ({
         <button
           type="submit"
           disabled={!canSubmit}
-          className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#D44818] disabled:bg-[#E8EBEF] disabled:text-[#626D7B] text-[#171D26] text-xs font-bold cursor-pointer disabled:cursor-not-allowed min-h-[42px] transition-colors shrink-0"
+          className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] disabled:bg-[#E8EBEF] disabled:text-[#626D7B] text-[#171D26] text-xs font-bold cursor-pointer disabled:cursor-not-allowed min-h-[42px] transition-colors shrink-0"
         >
           <Send className="w-3.5 h-3.5" aria-hidden="true" />
           <span>{isIt ? 'Crea invito di affido' : 'Create handover invite'}</span>

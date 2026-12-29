@@ -89,7 +89,7 @@ const BreederLittersContent: React.FC<{breeder: BreederProfile}> = ({
           <button
             type="button"
             onClick={() => navigate('litter_create')}
-            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#D44818] text-[#171D26] text-xs font-bold cursor-pointer min-h-[42px] transition-colors"
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-bold cursor-pointer min-h-[42px] transition-colors"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             <span>{lt.workspace.newLitterCta}</span>

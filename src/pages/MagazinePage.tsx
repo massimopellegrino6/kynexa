@@ -36,7 +36,7 @@ export const MagazinePage: React.FC<{isDetail?: boolean}> = ({isDetail}) => {
             <button
               type="button"
               onClick={() => navigate('magazine')}
-              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer"
+              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-bold cursor-pointer"
             >
               {isIt ? 'Torna al Magazine' : 'Back to Magazine'}
             </button>
@@ -173,7 +173,7 @@ export const MagazinePage: React.FC<{isDetail?: boolean}> = ({isDetail}) => {
                   requestMode: 'group',
                 })
               }
-              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
+              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
             >
               {isIt
                 ? `Richiedi un'attività di ${article.discipline}`

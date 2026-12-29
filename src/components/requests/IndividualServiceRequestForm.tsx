@@ -299,7 +299,7 @@ export const IndividualServiceRequestForm: React.FC<
 
       <button
         type="submit"
-        className="w-full px-6 py-3.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-sm font-bold cursor-pointer min-h-[48px] transition-colors"
+        className="w-full px-6 py-3.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-sm font-bold cursor-pointer min-h-[48px] transition-colors"
       >
         {isIt ? 'Invia richiesta di servizio' : 'Send service request'}
       </button>

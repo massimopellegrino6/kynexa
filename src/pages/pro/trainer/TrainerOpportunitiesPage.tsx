@@ -176,7 +176,7 @@ const TrainerOpportunitiesContent: React.FC<{trainer: TrainerProfile}> = ({
         <button
           type="button"
           onClick={() => setShowCreateForm((v) => !v)}
-          className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#D44818] text-[#171D26] text-xs font-bold cursor-pointer min-h-[42px] shrink-0 transition-colors"
+          className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-bold cursor-pointer min-h-[42px] shrink-0 transition-colors"
         >
           {showCreateForm ? (
             <>
@@ -509,7 +509,7 @@ const TrainerOpportunitiesContent: React.FC<{trainer: TrainerProfile}> = ({
             </label>
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#D44818] text-[#171D26] text-xs font-bold cursor-pointer min-h-[42px] transition-colors shrink-0"
+              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-bold cursor-pointer min-h-[42px] transition-colors shrink-0"
             >
               {isIt ? 'Pubblica proposta' : 'Publish proposal'}
             </button>
@@ -606,7 +606,7 @@ const TrainerOpportunitiesContent: React.FC<{trainer: TrainerProfile}> = ({
                 <button
                   type="button"
                   onClick={() => prefillFromCluster(cluster)}
-                  className="w-full px-4 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#D44818] text-[#171D26] text-xs font-bold cursor-pointer min-h-[42px] transition-colors"
+                  className="w-full px-4 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-bold cursor-pointer min-h-[42px] transition-colors"
                 >
                   {isIt
                     ? 'Avvia proposta da questa domanda'

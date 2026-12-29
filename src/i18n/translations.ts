@@ -375,7 +375,7 @@ export const copy: Record<
       publishRequest: 'Pubblica richiesta',
       requestShort: 'Richiedi',
       profile: 'Profilo',
-      myArea: 'Area mia',
+      myArea: 'Area Personale',
       personalArea: 'Area personale',
       trainerWorkspace: 'Area addestratore',
       breederWorkspace: 'Area allevatore',

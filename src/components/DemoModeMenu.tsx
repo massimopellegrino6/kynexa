@@ -242,7 +242,7 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
                         }}
                         className={`px-4 py-2 rounded-[12px] text-xs font-semibold cursor-pointer min-h-[42px] whitespace-nowrap transition-colors ${
                           active
-                            ? 'bg-[#FF6B35] text-[#FFFFFF]'
+                            ? 'bg-[#FF6B35] text-[#171D26]'
                             : 'bg-[#FFFFFF] border border-[#D9DEE5] text-[#171D26] hover:border-[#BD431A]'
                         }`}
                       >
@@ -298,7 +298,7 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
                 <button
                   type="button"
                   onClick={handleLoadBolognaScenario}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#FFFFFF] text-xs font-semibold cursor-pointer min-h-[44px]"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-semibold cursor-pointer min-h-[44px]"
                 >
                   <Sparkles className="w-4 h-4" aria-hidden="true" />
                   <span>{t.demoMenu.scenarioBtn}</span>

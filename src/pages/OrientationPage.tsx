@@ -328,7 +328,7 @@ export const OrientationPage: React.FC = () => {
           <button
             type="button"
             onClick={handleSaveSnapshot}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-sm font-bold cursor-pointer min-h-[44px] transition-colors"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-sm font-bold cursor-pointer min-h-[44px] transition-colors"
           >
             <Save className="w-4 h-4" aria-hidden="true" />
             <span>

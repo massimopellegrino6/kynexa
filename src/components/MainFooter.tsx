@@ -101,7 +101,7 @@ export const MainFooter: React.FC = () => {
                             onClick={() => setLanguage('it')}
                             className={`px-2.5 py-1 text-xs font-semibold rounded-[8px] cursor-pointer transition-colors ${
                               state.language === 'it'
-                                ? 'bg-[#FF6B35] text-[#FFFFFF]'
+                                ? 'bg-[#FF6B35] text-[#171D26]'
                                 : 'text-[#D9DEE5] hover:text-[#F8F8F4]'
                             }`}
                           >
@@ -113,7 +113,7 @@ export const MainFooter: React.FC = () => {
                             onClick={() => setLanguage('en')}
                             className={`px-2.5 py-1 text-xs font-semibold rounded-[8px] cursor-pointer transition-colors ${
                               state.language === 'en'
-                                ? 'bg-[#FF6B35] text-[#FFFFFF]'
+                                ? 'bg-[#FF6B35] text-[#171D26]'
                                 : 'text-[#D9DEE5] hover:text-[#F8F8F4]'
                             }`}
                           >

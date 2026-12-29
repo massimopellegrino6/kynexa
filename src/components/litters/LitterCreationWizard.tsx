@@ -1356,7 +1356,7 @@ export const LitterCreationWizard: React.FC<LitterCreationWizardProps> = ({
               <button
                 type="button"
                 onClick={() => handleSubmit()}
-                className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer min-h-[42px]"
+                className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-bold cursor-pointer min-h-[42px]"
               >
                 <Check className="w-4 h-4" aria-hidden="true" />
                 <span>

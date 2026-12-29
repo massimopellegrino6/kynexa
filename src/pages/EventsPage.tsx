@@ -322,7 +322,7 @@ export const EventsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => acceptWaitlistOffer(prop.id)}
-                className="px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] font-bold cursor-pointer min-h-[44px] transition-colors"
+                className="px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] font-bold cursor-pointer min-h-[44px] transition-colors"
               >
                 {isIt ? 'Accetta posto liberato' : 'Accept offered seat'}
               </button>
@@ -443,7 +443,7 @@ export const EventsPage: React.FC = () => {
                 onClick={() =>
                   joinOrConfirmProposal(prop.id, chosenSpot, chosenDogId)
                 }
-                className="flex-1 px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
+                className="flex-1 px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
               >
                 {needsReconfirm
                   ? isIt
@@ -669,7 +669,7 @@ export const EventsPage: React.FC = () => {
         <button
           type="button"
           onClick={openRequestWithFilters}
-          className="px-6 py-3 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-sm font-bold cursor-pointer min-h-[46px] self-start md:self-auto whitespace-nowrap transition-colors"
+          className="px-6 py-3 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-sm font-bold cursor-pointer min-h-[46px] self-start md:self-auto whitespace-nowrap transition-colors"
         >
           {isIt ? "Richiedi un'attività" : 'Request an activity'}
         </button>
@@ -876,7 +876,7 @@ export const EventsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={openRequestWithFilters}
-                className="px-6 py-3.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-sm font-bold cursor-pointer min-h-[46px] whitespace-nowrap transition-colors"
+                className="px-6 py-3.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-sm font-bold cursor-pointer min-h-[46px] whitespace-nowrap transition-colors"
               >
                 {isIt ? 'Richiedi questa attività' : 'Request this activity'}
               </button>

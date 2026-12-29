@@ -9,6 +9,7 @@ import {
 import {useKynexa} from '../context/KynexaContext';
 import {copy} from '../i18n/translations';
 import {
+  getActiveMobileTab,
   getActivePrimaryNav,
   getDesktopPrimaryNavItems,
   hasDarkHeader,
@@ -109,14 +110,7 @@ export const MainHeader: React.FC = () => {
     }`;
   };
 
-  const isAreaActive =
-    nav.route === 'dashboard' ||
-    nav.route === 'orientation' ||
-    nav.route === 'trainer_workspace' ||
-    nav.route === 'breeder_workspace' ||
-    nav.route === 'litter_create' ||
-    nav.route === 'litter_manage' ||
-    nav.route === 'litter_edit';
+  const isAreaActive = getActiveMobileTab(nav.route) === 'dashboard';
 
   return (
     <header ref={headerRef} className={headerShellClass}>
@@ -194,7 +188,7 @@ export const MainHeader: React.FC = () => {
               className={`px-2.5 py-1 text-[11px] font-semibold rounded-[8px] transition-colors cursor-pointer min-h-[30px] min-w-[32px] ${
                 state.language === 'it'
                   ? isDarkSurface
-                    ? 'bg-[#FF6B35] text-[#FFFFFF]'
+                    ? 'bg-[#FF6B35] text-[#171D26]'
                     : 'bg-[#171D26] text-[#F8F8F4]'
                   : isDarkSurface
                   ? 'text-[#F8F8F4]/90 hover:text-[#F8F8F4]'
@@ -211,7 +205,7 @@ export const MainHeader: React.FC = () => {
               className={`px-2.5 py-1 text-[11px] font-semibold rounded-[8px] transition-colors cursor-pointer min-h-[30px] min-w-[32px] ${
                 state.language === 'en'
                   ? isDarkSurface
-                    ? 'bg-[#FF6B35] text-[#FFFFFF]'
+                    ? 'bg-[#FF6B35] text-[#171D26]'
                     : 'bg-[#171D26] text-[#F8F8F4]'
                   : isDarkSurface
                   ? 'text-[#F8F8F4]/90 hover:text-[#F8F8F4]'
@@ -235,7 +229,7 @@ export const MainHeader: React.FC = () => {
               className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[12px] text-sm font-semibold transition-colors whitespace-nowrap shrink-0 min-h-[42px] shadow-xs ${
                 isAreaActive
                   ? 'bg-[#171D26] text-[#F8F8F4]'
-                  : 'bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#FFFFFF]'
+                  : 'bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26]'
               }`}
               title={`${activeAccount.name} · ${t.demoMenu.roles[activeAccount.activeRole]}`}
             >
@@ -367,7 +361,7 @@ export const MainHeader: React.FC = () => {
                 <a
                   href={buildUrlFromRoute('dashboard')}
                   onClick={(e) => handleLinkClick(e, () => navigate('dashboard'))}
-                  className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#FFFFFF] text-xs font-semibold min-h-[44px]"
+                  className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-semibold min-h-[44px]"
                 >
                   <UserCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>

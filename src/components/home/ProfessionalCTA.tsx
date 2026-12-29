@@ -80,7 +80,7 @@ export const ProfessionalCTA: React.FC = () => {
             ref={triggerRef}
             type="button"
             onClick={handleEnterAsPro}
-            className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#FFFFFF] text-sm font-semibold cursor-pointer min-h-[48px] transition-colors whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-sm font-semibold cursor-pointer min-h-[48px] transition-colors whitespace-nowrap"
           >
             <span>{t.ctaPrimary}</span>
             <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
@@ -144,7 +144,7 @@ export const ProfessionalCTA: React.FC = () => {
               <button
                 type="button"
                 onClick={confirmRoleSwitch}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#FFFFFF] text-xs font-semibold cursor-pointer min-h-[44px]"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-semibold cursor-pointer min-h-[44px]"
               >
                 <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                 <span>{t.switchRoleConfirm}</span>

@@ -54,7 +54,7 @@ export const ProfileDetailPage: React.FC<{
             <button
               type="button"
               onClick={() => navigate('professionals')}
-              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer"
+              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-bold cursor-pointer"
             >
               {t.nav.professionals}
             </button>
@@ -129,7 +129,7 @@ export const ProfileDetailPage: React.FC<{
                     requestMode: 'individual',
                   })
                 }
-                className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
+                className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
               >
                 {isIt ? 'Richiedi un servizio' : 'Request a service'}
               </button>
@@ -354,7 +354,7 @@ export const ProfileDetailPage: React.FC<{
             <button
               type="button"
               onClick={() => navigate('breeders')}
-              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer"
+              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-bold cursor-pointer"
             >
               {isIt ? 'Vai agli allevatori' : 'Browse breeders'}
             </button>
@@ -409,7 +409,7 @@ export const ProfileDetailPage: React.FC<{
               <button
                 type="button"
                 onClick={() => setShowGeneralBreederForm((prev) => !prev)}
-                className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
+                className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
               >
                 {isIt
                   ? 'Candidatura generale all’allevamento'
@@ -585,7 +585,7 @@ export const ProfileDetailPage: React.FC<{
           <button
             type="button"
             onClick={() => navigate('dashboard')}
-            className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer"
+            className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-bold cursor-pointer"
           >
             {t.nav.personalArea}
           </button>
@@ -959,7 +959,7 @@ export const ProfileDetailPage: React.FC<{
               </label>
               <button
                 type="submit"
-                className="px-5 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer min-h-[40px] transition-colors"
+                className="px-5 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-bold cursor-pointer min-h-[40px] transition-colors"
               >
                 {isIt ? 'Salva nel diario' : 'Save diary entry'}
               </button>

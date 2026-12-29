@@ -401,7 +401,7 @@ export const LitterDetailPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setShowApplyForm(true)}
-                        className="px-6 py-3 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
+                        className="px-6 py-3 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
                       >
                         {t.detail.applyCta}
                       </button>
