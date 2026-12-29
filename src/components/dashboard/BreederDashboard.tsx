@@ -8,6 +8,7 @@ import {getVisibleApplicationsForBreeder} from '../../utils/breederUtils';
 import {formatLocalDate} from '../../utils/dateUtils';
 import {getLitterVisibility} from '../../utils/litterPermissions';
 import {resolveParentDisplay} from '../../utils/litterRelationships';
+import {getLinkedBreederProfile} from '../../navigation/navigationPermissions';
 import {
   type BreederLitterFilterKey,
   calculateLitterAge,
@@ -42,33 +43,56 @@ export const BreederDashboard: React.FC = () => {
   const [handoverPuppyId, setHandoverPuppyId] = useState('pup_a1');
   const [targetAccountId, setTargetAccountId] = useState('acc_non_owner');
 
-  const breeder =
-    state.breeders.find((b) => b.id === activeAccount.linkedBreederId) ||
-    state.breeders[0];
-  const brLitters = state.litters.filter((l) => l.breederId === breeder.id);
+  const breeder = getLinkedBreederProfile(activeAccount, state.breeders);
+  const brLitters = useMemo(
+    () => (breeder ? state.litters.filter((l) => l.breederId === breeder.id) : []),
+    [state.litters, breeder]
+  );
   const filteredLitters = useMemo(
     () =>
-      filterBreederLitters(brLitters, breeder.id, state.breeders, state.dogs, {
-        statusFilter,
-        query: litterQuery,
-      }),
-    [brLitters, breeder.id, state.breeders, state.dogs, statusFilter, litterQuery]
+      breeder
+        ? filterBreederLitters(brLitters, breeder.id, state.breeders, state.dogs, {
+            statusFilter,
+            query: litterQuery,
+          })
+        : [],
+    [brLitters, breeder, state.breeders, state.dogs, statusFilter, litterQuery]
   );
   const workspaceStats = useMemo(
     () =>
-      computeBreederWorkspaceStats(
-        state.litters,
-        state.breederApplications,
-        state.litterCommunities,
-        breeder.id
-      ),
-    [
-      state.litters,
-      state.breederApplications,
-      state.litterCommunities,
-      breeder.id,
-    ]
+      breeder
+        ? computeBreederWorkspaceStats(
+            state.litters,
+            state.breederApplications,
+            state.litterCommunities,
+            breeder.id
+          )
+        : {
+            totalLitters: 0,
+            activeLitters: 0,
+            totalPuppies: 0,
+            openApplications: 0,
+            activeCommunities: 0,
+          },
+    [state.litters, state.breederApplications, state.litterCommunities, breeder]
   );
+
+  if (!breeder) {
+    return (
+      <div className="kynexa-card-light p-6 sm:p-8 space-y-2">
+        <h2 className="text-lg font-display font-bold text-[#171D26]">
+          {isIt
+            ? 'Profilo allevamento non associato'
+            : 'No linked breeder profile'}
+        </h2>
+        <p className="text-sm text-[#485361]">
+          {isIt
+            ? `L’account ${activeAccount.name} ha il ruolo Allevatore ma non risulta ancora collegato a una scheda allevamento valida.`
+            : `Account ${activeAccount.name} has the Breeder role but is not linked to a valid breeder profile.`}
+        </p>
+      </div>
+    );
+  }
 
   const brApps = getVisibleApplicationsForBreeder(
     state.breederApplications,
@@ -159,7 +183,7 @@ export const BreederDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('litter_create')}
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer min-h-[42px]"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer min-h-[42px]"
                 >
                   <Plus className="w-4 h-4" aria-hidden="true" />
                   <span>{lt.workspace.newLitterCta}</span>
@@ -357,7 +381,7 @@ export const BreederDashboard: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => navigate('litter_manage', lit.id)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer min-h-[38px]"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer min-h-[38px]"
                         >
                           <Baby className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>{lt.workspace.cardActions.registerBirth}</span>
@@ -469,7 +493,7 @@ export const BreederDashboard: React.FC = () => {
                       onClick={() =>
                         updateApplicationAsBreeder(app.id, 'invite_interview')
                       }
-                      className="px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] font-bold cursor-pointer min-h-[38px] transition-colors"
+                      className="px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] font-bold cursor-pointer min-h-[38px] transition-colors"
                     >
                       {isIt ? 'Invita al colloquio' : 'Invite to interview'}
                     </button>
@@ -579,7 +603,7 @@ export const BreederDashboard: React.FC = () => {
                     sendHandoverInvite(autumnLitter.id, handoverPuppyId, targetAccountId);
                   }
                 }}
-                className="w-full px-4 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer min-h-[40px] transition-colors"
+                className="w-full px-4 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer min-h-[40px] transition-colors"
               >
                 {isIt ? 'Invia passaggio' : 'Send handover'}
               </button>

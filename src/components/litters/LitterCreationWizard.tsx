@@ -32,6 +32,7 @@ import {
   findPotentialDuplicateDogs,
   validateParentPairing,
 } from '../../utils/litterRelationships';
+import {getLinkedBreederProfile} from '../../navigation/navigationPermissions';
 import {validateLitterCreationInput} from '../../utils/litterUtils';
 import {ImageWithFallback} from '../ImageWithFallback';
 
@@ -84,9 +85,7 @@ export const LitterCreationWizard: React.FC<LitterCreationWizardProps> = ({
   const today = getCurrentIsoDate();
 
   const breeder =
-    state.breeders.find((b) => b.id === activeAccount.linkedBreederId) ||
-    state.breeders.find((b) => b.accountId === activeAccount.id) ||
-    state.breeders[0];
+    getLinkedBreederProfile(activeAccount, state.breeders) || undefined;
 
   const [step, setStep] = useState(0);
   const [creationMode, setCreationMode] = useState<'active' | 'historical'>(
@@ -1357,7 +1356,7 @@ export const LitterCreationWizard: React.FC<LitterCreationWizardProps> = ({
               <button
                 type="button"
                 onClick={() => handleSubmit()}
-                className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer min-h-[42px]"
+                className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer min-h-[42px]"
               >
                 <Check className="w-4 h-4" aria-hidden="true" />
                 <span>

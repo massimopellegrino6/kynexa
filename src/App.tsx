@@ -51,9 +51,77 @@ const MagazinePage = lazy(() =>
 const DashboardPage = lazy(() =>
   import('./pages/DashboardPage').then((m) => ({default: m.DashboardPage}))
 );
+const MyDogsPage = lazy(() =>
+  import('./pages/account/MyDogsPage').then((m) => ({default: m.MyDogsPage}))
+);
+const MyActivitiesPage = lazy(() =>
+  import('./pages/account/MyActivitiesPage').then((m) => ({
+    default: m.MyActivitiesPage,
+  }))
+);
+const MyRequestsPage = lazy(() =>
+  import('./pages/account/MyRequestsPage').then((m) => ({
+    default: m.MyRequestsPage,
+  }))
+);
+const MyApplicationsPage = lazy(() =>
+  import('./pages/account/MyApplicationsPage').then((m) => ({
+    default: m.MyApplicationsPage,
+  }))
+);
+const TrainerOpportunitiesPage = lazy(() =>
+  import('./pages/pro/trainer/TrainerOpportunitiesPage').then((m) => ({
+    default: m.TrainerOpportunitiesPage,
+  }))
+);
+const TrainerEventsPage = lazy(() =>
+  import('./pages/pro/trainer/TrainerEventsPage').then((m) => ({
+    default: m.TrainerEventsPage,
+  }))
+);
+const TrainerClientRequestsPage = lazy(() =>
+  import('./pages/pro/trainer/TrainerClientRequestsPage').then((m) => ({
+    default: m.TrainerClientRequestsPage,
+  }))
+);
+const TrainerAvailabilityPage = lazy(() =>
+  import('./pages/pro/trainer/TrainerAvailabilityPage').then((m) => ({
+    default: m.TrainerAvailabilityPage,
+  }))
+);
+const TrainerEconomicsPage = lazy(() =>
+  import('./pages/pro/trainer/TrainerEconomicsPage').then((m) => ({
+    default: m.TrainerEconomicsPage,
+  }))
+);
+const BreederLittersPage = lazy(() =>
+  import('./pages/pro/breeder/BreederLittersPage').then((m) => ({
+    default: m.BreederLittersPage,
+  }))
+);
+const BreederApplicationsPage = lazy(() =>
+  import('./pages/pro/breeder/BreederApplicationsPage').then((m) => ({
+    default: m.BreederApplicationsPage,
+  }))
+);
+const BreederHandoversPage = lazy(() =>
+  import('./pages/pro/breeder/BreederHandoversPage').then((m) => ({
+    default: m.BreederHandoversPage,
+  }))
+);
+const BreederFamiliesPage = lazy(() =>
+  import('./pages/pro/breeder/BreederFamiliesPage').then((m) => ({
+    default: m.BreederFamiliesPage,
+  }))
+);
 const ProfileDetailPage = lazy(() =>
   import('./pages/ProfileDetailPage').then((m) => ({
     default: m.ProfileDetailPage,
+  }))
+);
+const NotFoundPage = lazy(() =>
+  import('./pages/NotFoundPage').then((m) => ({
+    default: m.NotFoundPage,
   }))
 );
 
@@ -78,7 +146,9 @@ const AppContent: React.FC = () => {
       case 'home':
         return <HomePage />;
       case 'explore':
-        return <ExplorePage />;
+        return <ExplorePage mode="search" />;
+      case 'professionals':
+        return <ExplorePage mode="professionals" />;
       case 'academy':
         return <AcademyPage />;
       case 'academy_course_detail':
@@ -106,15 +176,46 @@ const AppContent: React.FC = () => {
       case 'article_detail':
         return <MagazinePage isDetail />;
       case 'dashboard':
-        return <DashboardPage />;
+        return <DashboardPage workspace="personal" />;
+      case 'my_dogs':
+        return <MyDogsPage />;
+      case 'my_activities':
+        return <MyActivitiesPage />;
+      case 'my_requests':
+        return <MyRequestsPage />;
+      case 'my_applications':
+        return <MyApplicationsPage />;
+      case 'trainer_workspace':
+        return <DashboardPage workspace="trainer" />;
+      case 'trainer_opportunities':
+        return <TrainerOpportunitiesPage />;
+      case 'trainer_events':
+        return <TrainerEventsPage />;
+      case 'trainer_requests':
+        return <TrainerClientRequestsPage />;
+      case 'trainer_availability':
+        return <TrainerAvailabilityPage />;
+      case 'trainer_economics':
+        return <TrainerEconomicsPage />;
+      case 'breeder_workspace':
+        return <DashboardPage workspace="breeder" />;
+      case 'breeder_litters':
+        return <BreederLittersPage />;
+      case 'breeder_applications':
+        return <BreederApplicationsPage />;
+      case 'breeder_handovers':
+        return <BreederHandoversPage />;
+      case 'breeder_families':
+        return <BreederFamiliesPage />;
       case 'trainer_detail':
         return <ProfileDetailPage kind="trainer" />;
       case 'breeder_detail':
         return <ProfileDetailPage kind="breeder" />;
       case 'dog_detail':
         return <ProfileDetailPage kind="dog" />;
+      case 'not_found':
       default:
-        return <HomePage />;
+        return <NotFoundPage />;
     }
   };
 

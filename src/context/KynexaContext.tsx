@@ -77,6 +77,20 @@ import {
   reconcileDemandsAfterCancellation,
 } from '../utils/matchingUtils';
 import {migrateKynexaState} from '../utils/storageMigration';
+import {buildUrlFromRoute, parseUrlToRoute} from '../navigation/routeCodec';
+import {getLinkedTrainerProfile} from '../navigation/navigationPermissions';
+import {
+  isDogOwnedByAccount,
+  resolveLegacyRequestHashRedirect,
+} from '../utils/personalWorkspaceSelectors';
+import {
+  canManageBreederApplication,
+  canManageStageProposal,
+  canProposeColleagueReferral,
+  canRespondAsReferralColleague,
+  canRevokeHandoverInvite,
+  getAuthorizedTrainerProfile,
+} from '../utils/professionalWorkspaceSelectors';
 
 const STORAGE_KEY = 'kynexa_prototype_state_v1';
 const ACADEMY_PAGE_SIZE = 9;
@@ -343,13 +357,48 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     return createInitialState();
   });
 
-  const [nav, setNav] = useState<NavigationState>({route: 'home'});
+  const [nav, setNav] = useState<NavigationState>(() => {
+    try {
+      if (typeof window !== 'undefined' && window.location) {
+        const parsed = parseUrlToRoute(
+          `${window.location.pathname}${window.location.search}`
+        );
+        return {
+          route: parsed.route,
+          detailId: parsed.detailId,
+          prefilledFilters: parsed.prefilledFilters,
+        };
+      }
+    } catch {
+      // ignore sandbox location errors
+    }
+    return {route: 'home'};
+  });
   const [academyViewState, setAcademyViewState] =
-    useState<AcademyCatalogViewState>({
-      filters: {...DEFAULT_ACADEMY_FILTERS},
-      forceCatalogMode: false,
-      visibleCount: ACADEMY_PAGE_SIZE,
-      scrollY: 0,
+    useState<AcademyCatalogViewState>(() => {
+      let initialQuery = '';
+      try {
+        if (typeof window !== 'undefined' && window.location) {
+          const parsed = parseUrlToRoute(
+            `${window.location.pathname}${window.location.search}`
+          );
+          if (parsed.route === 'academy' && parsed.prefilledFilters?.academyQuery) {
+            initialQuery = parsed.prefilledFilters.academyQuery;
+          }
+        }
+      } catch {
+        // ignore
+      }
+      const filters: AcademyCatalogFilters = {
+        ...DEFAULT_ACADEMY_FILTERS,
+        query: initialQuery,
+      };
+      return {
+        filters,
+        forceCatalogMode: isAcademyCatalogModeActive(filters),
+        visibleCount: ACADEMY_PAGE_SIZE,
+        scrollY: 0,
+      };
     });
   const [pendingAcademyScrollRestore, setPendingAcademyScrollRestore] =
     useState<number | null>(null);
@@ -372,19 +421,87 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     document.documentElement.lang = state.language;
   }, [state.language]);
 
-  // Keep in-memory browser history synced so native Back/Forward works seamlessly
+  // Single unified History API sync supporting direct URLs, refresh, and Back/Forward
   useEffect(() => {
     try {
-      if (!window.history.state?.kynexaNav) {
-        window.history.replaceState({kynexaNav: {route: 'home'}}, '');
+      const legacyRedirect = resolveLegacyRequestHashRedirect(
+        window.location.hash
+      );
+      if (legacyRedirect) {
+        const redirectNav: NavigationState = {
+          route: legacyRedirect.route,
+          prefilledFilters: {personalSection: legacyRedirect.section},
+        };
+        setNav(redirectNav);
+        window.history.replaceState(
+          {kynexaNav: redirectNav},
+          '',
+          buildUrlFromRoute(redirectNav.route, undefined, redirectNav.prefilledFilters)
+        );
+      } else {
+        const currentUrl = `${window.location.pathname}${window.location.search}`;
+        const parsed = parseUrlToRoute(currentUrl);
+        const initialNav: NavigationState = {
+          route: parsed.route,
+          detailId: parsed.detailId,
+          prefilledFilters: parsed.prefilledFilters,
+        };
+        const targetUrl =
+          parsed.isNotFound ? currentUrl : parsed.canonicalUrl;
+        if (!window.history.state?.kynexaNav) {
+          window.history.replaceState({kynexaNav: initialNav}, '', targetUrl);
+        }
       }
     } catch {
       // ignore sandbox history errors
     }
 
+    const handleHashChange = () => {
+      try {
+        const legacyRedirect = resolveLegacyRequestHashRedirect(
+          window.location.hash
+        );
+        if (!legacyRedirect) return;
+        const redirectNav: NavigationState = {
+          route: legacyRedirect.route,
+          prefilledFilters: {personalSection: legacyRedirect.section},
+        };
+        setNav(redirectNav);
+        window.history.replaceState(
+          {kynexaNav: redirectNav},
+          '',
+          buildUrlFromRoute(redirectNav.route, undefined, redirectNav.prefilledFilters)
+        );
+      } catch {
+        // ignore sandbox history errors
+      }
+    };
+
     const handlePopState = (event: PopStateEvent) => {
-      const targetNav = event.state?.kynexaNav as NavigationState | undefined;
-      if (!targetNav || !targetNav.route) return;
+      const legacyRedirect = resolveLegacyRequestHashRedirect(
+        window.location.hash
+      );
+      if (legacyRedirect) {
+        const redirectNav: NavigationState = {
+          route: legacyRedirect.route,
+          prefilledFilters: {personalSection: legacyRedirect.section},
+        };
+        setNav(redirectNav);
+        return;
+      }
+
+      const currentUrl = `${window.location.pathname}${window.location.search}`;
+      const parsed = parseUrlToRoute(currentUrl);
+      const historyNav = event.state?.kynexaNav as NavigationState | undefined;
+      const targetNav: NavigationState =
+        historyNav && historyNav.route
+          ? historyNav
+          : {
+              route: parsed.route,
+              detailId: parsed.detailId,
+              prefilledFilters: parsed.prefilledFilters,
+            };
+
       setNav(targetNav);
       if (targetNav.route === 'academy') {
         setPendingAcademyScrollRestore(academyScrollRef.current);
@@ -395,7 +512,11 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     };
 
     window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    window.addEventListener('hashchange', handleHashChange);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('hashchange', handleHashChange);
+    };
   }, []);
 
   const showToast = (
@@ -418,11 +539,16 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
 
   const pushNavState = (
     nextNav: NavigationState,
-    options?: {skipScrollTop?: boolean}
+    options?: {skipScrollTop?: boolean; urlFiltersOverride?: Partial<SearchFilters>}
   ) => {
     setNav(nextNav);
     try {
-      window.history.pushState({kynexaNav: nextNav}, '');
+      const targetUrl = buildUrlFromRoute(
+        nextNav.route,
+        nextNav.detailId,
+        options?.urlFiltersOverride ?? nextNav.prefilledFilters
+      );
+      window.history.pushState({kynexaNav: nextNav}, '', targetUrl);
     } catch {
       // ignore sandbox history errors
     }
@@ -527,10 +653,17 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
       scrollY: 0,
     });
     setPendingAcademyScrollRestore(null);
-    pushNavState({
-      route: 'academy',
-      previousRoute: nav.route,
-    });
+    pushNavState(
+      {
+        route: 'academy',
+        previousRoute: nav.route,
+      },
+      {
+        urlFiltersOverride: nextFilters.query
+          ? {academyQuery: nextFilters.query}
+          : undefined,
+      }
+    );
   };
 
   const returnFromCourseDetail = () => {
@@ -544,7 +677,12 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
         route: 'academy',
         previousRoute: 'academy_course_detail',
       },
-      {skipScrollTop: true}
+      {
+        skipScrollTop: true,
+        urlFiltersOverride: academyViewState.filters.query
+          ? {academyQuery: academyViewState.filters.query}
+          : undefined,
+      }
     );
   };
 
@@ -822,10 +960,19 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     demandId: string,
     status: StageDemand['status']
   ) => {
+    const target = state.stageDemands.find((d) => d.id === demandId);
+    if (!target || target.requesterId !== activeAccount.id) {
+      showToast(
+        'Operazione non consentita: richiesta non appartenente all’account attivo.',
+        'Action denied: demand does not belong to the active account.',
+        'warning'
+      );
+      return;
+    }
     setState((prev) => ({
       ...prev,
       stageDemands: prev.stageDemands.map((d) => {
-        if (d.id !== demandId) return d;
+        if (d.id !== demandId || d.requesterId !== prev.activeAccountId) return d;
         if (d.status === 'fulfilled' && status === 'active') {
           return d;
         }
@@ -851,8 +998,22 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     input
   ) => {
     const today = getCurrentIsoDate();
-    const trainer =
-      state.trainers.find((t) => t.id === input.trainerId) || state.trainers[0];
+    const authorizedTrainer = getAuthorizedTrainerProfile(
+      activeAccount,
+      state.trainers
+    );
+    const trainer = state.trainers.find((t) => t.id === input.trainerId);
+    if (!trainer || !authorizedTrainer || authorizedTrainer.id !== trainer.id) {
+      const msg = {
+        ok: false,
+        messageIt:
+          'Solo l’addestratore titolare autorizzato può pubblicare proposte per questo profilo.',
+        messageEn:
+          'Only the authorized owning trainer can publish proposals for this profile.',
+      };
+      showToast(msg.messageIt, msg.messageEn, 'warning');
+      return msg;
+    }
 
     const compatibleDemands = state.stageDemands.filter(
       (d) =>
@@ -941,6 +1102,15 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
         messageEn: 'Proposal not found.',
       };
     }
+    if (!canManageStageProposal(activeAccount, proposal, state.trainers)) {
+      const denied = {
+        ok: false,
+        messageIt: 'Solo l’addestratore titolare può simulare aderenti su questa proposta.',
+        messageEn: 'Only the owning trainer can simulate adherents on this proposal.',
+      };
+      showToast(denied.messageIt, denied.messageEn, 'warning');
+      return denied;
+    }
 
     const existingIds = new Set(proposal.participations.map((p) => p.accountId));
     const candidates = state.stageDemands.filter(
@@ -1004,6 +1174,15 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
         messageIt: 'Proposta non trovata.',
         messageEn: 'Proposal not found.',
       };
+    }
+    if (!canManageStageProposal(activeAccount, proposal, state.trainers)) {
+      const denied = {
+        ok: false,
+        messageIt: 'Solo l’addestratore titolare può modificare le condizioni di questa proposta.',
+        messageEn: 'Only the owning trainer can edit conditions for this proposal.',
+      };
+      showToast(denied.messageIt, denied.messageEn, 'warning');
+      return denied;
     }
 
     const changed =
@@ -1437,6 +1616,15 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
         messageEn: 'Proposal not found.',
       };
     }
+    if (!canManageStageProposal(activeAccount, proposal, state.trainers)) {
+      const denied = {
+        ok: false,
+        messageIt: 'Solo l’addestratore titolare può confermare questo stage.',
+        messageEn: 'Only the owning trainer can confirm this workshop.',
+      };
+      showToast(denied.messageIt, denied.messageEn, 'warning');
+      return denied;
+    }
 
     const cap = computeProposalCapacity(proposal);
     if (!cap.thresholdReached) {
@@ -1477,6 +1665,15 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
         messageIt: 'Proposta non trovata.',
         messageEn: 'Proposal not found.',
       };
+    }
+    if (!canManageStageProposal(activeAccount, proposal, state.trainers)) {
+      const denied = {
+        ok: false,
+        messageIt: 'Solo l’addestratore titolare può annullare questa proposta.',
+        messageEn: 'Only the owning trainer can cancel this proposal.',
+      };
+      showToast(denied.messageIt, denied.messageEn, 'warning');
+      return denied;
     }
 
     setState((prev) => {
@@ -1535,7 +1732,16 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     proposalId
   ) => {
     const proposal = state.stageProposals.find((p) => p.id === proposalId);
-    if (!proposal || proposal.status !== 'confirmed') {
+    if (!proposal || !canManageStageProposal(activeAccount, proposal, state.trainers)) {
+      const denied = {
+        ok: false,
+        messageIt: 'Solo l’addestratore titolare può segnare come svolto questo evento.',
+        messageEn: 'Only the owning trainer can mark this event as completed.',
+      };
+      showToast(denied.messageIt, denied.messageEn, 'warning');
+      return denied;
+    }
+    if (proposal.status !== 'confirmed') {
       return {
         ok: false,
         messageIt:
@@ -1574,6 +1780,15 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     accountId: string,
     attendance: 'pending' | 'present' | 'absent'
   ) => {
+    const proposal = state.stageProposals.find((p) => p.id === proposalId);
+    if (!proposal || !canManageStageProposal(activeAccount, proposal, state.trainers)) {
+      showToast(
+        'Solo l’addestratore titolare può aggiornare le presenze.',
+        'Only the owning trainer can update attendance.',
+        'warning'
+      );
+      return;
+    }
     setState((prev) => ({
       ...prev,
       stageProposals: prev.stageProposals.map((p) =>
@@ -1593,6 +1808,15 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     proposalId: string,
     accountId: string
   ) => {
+    const proposal = state.stageProposals.find((p) => p.id === proposalId);
+    if (!proposal || !canManageStageProposal(activeAccount, proposal, state.trainers)) {
+      showToast(
+        'Solo l’addestratore titolare può aggiornare lo stato dei pagamenti.',
+        'Only the owning trainer can update payment declarations.',
+        'warning'
+      );
+      return;
+    }
     setState((prev) => ({
       ...prev,
       stageProposals: prev.stageProposals.map((p) =>
@@ -1661,6 +1885,20 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     requestId: string,
     status: IndividualRequest['status']
   ) => {
+    const target = state.individualRequests.find((r) => r.id === requestId);
+    const linkedTrainer = getLinkedTrainerProfile(activeAccount, state.trainers);
+    const isRequester = target?.requesterId === activeAccount.id;
+    const isTargetTrainer = Boolean(
+      linkedTrainer && target?.targetTrainerId === linkedTrainer.id
+    );
+    if (!target || (!isRequester && !isTargetTrainer)) {
+      showToast(
+        'Operazione non consentita su questa richiesta individuale.',
+        'Action denied for this individual request.',
+        'warning'
+      );
+      return;
+    }
     setState((prev) => ({
       ...prev,
       individualRequests: prev.individualRequests.map((r) =>
@@ -1691,6 +1929,15 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
         messageIt: 'Dati non validi.',
         messageEn: 'Invalid referral data.',
       };
+    }
+    if (!canProposeColleagueReferral(activeAccount, req, state.trainers)) {
+      const denied = {
+        ok: false,
+        messageIt: 'Solo il professionista destinatario può proporre un rinvio per questa richiesta.',
+        messageEn: 'Only the target trainer can propose a referral for this request.',
+      };
+      showToast(denied.messageIt, denied.messageEn, 'warning');
+      return denied;
     }
 
     const newRef: ColleagueReferral = {
@@ -1731,10 +1978,20 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     referralId,
     consent
   ) => {
+    const target = state.individualRequests.find((r) => r.id === requestId);
+    if (!target || target.requesterId !== activeAccount.id) {
+      const denied = {
+        ok: false,
+        messageIt: 'Solo il richiedente può esprimere il consenso al rinvio.',
+        messageEn: 'Only the requester can respond to referral consent.',
+      };
+      showToast(denied.messageIt, denied.messageEn, 'warning');
+      return denied;
+    }
     setState((prev) => ({
       ...prev,
       individualRequests: prev.individualRequests.map((r) =>
-        r.id === requestId
+        r.id === requestId && r.requesterId === prev.activeAccountId
           ? {
               ...r,
               referrals: r.referrals.map((ref) =>
@@ -1779,6 +2036,17 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
           'Colleague cannot view or accept details prior to client consent.',
       };
     }
+    if (!canRespondAsReferralColleague(activeAccount, ref, state.trainers)) {
+      const denied = {
+        ok: false,
+        messageIt:
+          'Solo il collega addestratore indicato nella segnalazione può rispondere.',
+        messageEn:
+          'Only the designated receiving colleague trainer can respond.',
+      };
+      showToast(denied.messageIt, denied.messageEn, 'warning');
+      return denied;
+    }
 
     setState((prev) => ({
       ...prev,
@@ -1816,6 +2084,18 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     trainerId: string,
     field: 'lessons' | 'boarding' | 'workshops'
   ) => {
+    const authorizedTrainer = getAuthorizedTrainerProfile(
+      activeAccount,
+      state.trainers
+    );
+    if (!authorizedTrainer || authorizedTrainer.id !== trainerId) {
+      showToast(
+        'Solo l’addestratore titolare può modificare le proprie disponibilità.',
+        'Only the owning trainer can update their availability.',
+        'warning'
+      );
+      return;
+    }
     setState((prev) => ({
       ...prev,
       trainers: prev.trainers.map((t) =>
@@ -1878,6 +2158,27 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     noteIt,
     isPrivate
   ) => {
+    const targetDog = state.dogs.find((d) => d.id === dogId);
+    const linkedTrainer = getLinkedTrainerProfile(activeAccount, state.trainers);
+    const isOwner = Boolean(
+      targetDog && isDogOwnedByAccount(targetDog, activeAccount.id)
+    );
+    const hasDiaryGrant = Boolean(
+      targetDog &&
+        linkedTrainer &&
+        targetDog.permissionGrants.some(
+          (g) => g.proId === linkedTrainer.id && g.section === 'diary' && g.active
+        )
+    );
+    if (!targetDog || (!isOwner && !hasDiaryGrant)) {
+      const denied = {
+        ok: false,
+        messageIt: 'Non hai il permesso di scrivere nel diario di questo cane.',
+        messageEn: 'You do not have permission to write in this dog diary.',
+      };
+      showToast(denied.messageIt, denied.messageEn, 'warning');
+      return denied;
+    }
     const today = getCurrentIsoDate();
     setState((prev) => ({
       ...prev,
@@ -1915,11 +2216,20 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     proId: string,
     section: 'experience' | 'health' | 'diary'
   ) => {
+    const targetDog = state.dogs.find((d) => d.id === dogId);
+    if (!targetDog || !isDogOwnedByAccount(targetDog, activeAccount.id)) {
+      showToast(
+        'Solo il proprietario attuale può modificare i permessi della scheda.',
+        'Only the current owner can change profile permissions.',
+        'warning'
+      );
+      return;
+    }
     const today = getCurrentIsoDate();
     setState((prev) => ({
       ...prev,
       dogs: prev.dogs.map((d) => {
-        if (d.id !== dogId) return d;
+        if (d.id !== dogId || !isDogOwnedByAccount(d, prev.activeAccountId)) return d;
         const exists = d.permissionGrants.find(
           (g) => g.proId === proId && g.section === section
         );
@@ -1952,10 +2262,21 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
   };
 
   const toggleDogArchived = (dogId: string) => {
+    const targetDog = state.dogs.find((d) => d.id === dogId);
+    if (!targetDog || !isDogOwnedByAccount(targetDog, activeAccount.id)) {
+      showToast(
+        'Solo il proprietario attuale può archiviare questa scheda.',
+        'Only the current owner can archive this profile.',
+        'warning'
+      );
+      return;
+    }
     setState((prev) => ({
       ...prev,
       dogs: prev.dogs.map((d) =>
-        d.id === dogId ? {...d, archived: !d.archived} : d
+        d.id === dogId && isDogOwnedByAccount(d, prev.activeAccountId)
+          ? {...d, archived: !d.archived}
+          : d
       ),
     }));
     showToast(
@@ -1966,10 +2287,21 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
   };
 
   const toggleDogPublicVisible = (dogId: string) => {
+    const targetDog = state.dogs.find((d) => d.id === dogId);
+    if (!targetDog || !isDogOwnedByAccount(targetDog, activeAccount.id)) {
+      showToast(
+        'Solo il proprietario attuale può modificare la visibilità della scheda.',
+        'Only the current owner can change profile visibility.',
+        'warning'
+      );
+      return;
+    }
     setState((prev) => ({
       ...prev,
       dogs: prev.dogs.map((d) =>
-        d.id === dogId ? {...d, publicVisible: !d.publicVisible} : d
+        d.id === dogId && isDogOwnedByAccount(d, prev.activeAccountId)
+          ? {...d, publicVisible: !d.publicVisible}
+          : d
       ),
     }));
     showToast(
@@ -2062,6 +2394,16 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     action,
     note
   ) => {
+    const targetApp = state.breederApplications.find((a) => a.id === applicationId);
+    if (!canManageBreederApplication(activeAccount, targetApp, state.breeders)) {
+      const denied = {
+        ok: false,
+        messageIt: 'Solo l’allevatore titolare può gestire questa candidatura.',
+        messageEn: 'Only the owning breeder can manage this application.',
+      };
+      showToast(denied.messageIt, denied.messageEn, 'warning');
+      return denied;
+    }
     setState((prev) => ({
       ...prev,
       breederApplications: prev.breederApplications.map((a) => {
@@ -2110,10 +2452,22 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     applicationId,
     action
   ) => {
+    const target = state.breederApplications.find((a) => a.id === applicationId);
+    if (!target || target.applicantId !== activeAccount.id) {
+      const denied = {
+        ok: false,
+        messageIt: 'Solo il richiedente può rispondere a questa candidatura.',
+        messageEn: 'Only the applicant can respond to this application.',
+      };
+      showToast(denied.messageIt, denied.messageEn, 'warning');
+      return denied;
+    }
     setState((prev) => ({
       ...prev,
       breederApplications: prev.breederApplications.map((a) => {
-        if (a.id !== applicationId) return a;
+        if (a.id !== applicationId || a.applicantId !== prev.activeAccountId) {
+          return a;
+        }
         if (action === 'accept_interview') {
           return {...a, status: 'mutual_accepted', contactShared: true};
         }
@@ -2152,6 +2506,16 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     colleagueBreederId,
     reasonIt
   ) => {
+    const targetApp = state.breederApplications.find((a) => a.id === applicationId);
+    if (!canManageBreederApplication(activeAccount, targetApp, state.breeders)) {
+      const denied = {
+        ok: false,
+        messageIt: 'Solo l’allevatore titolare può proporre un rinvio per questa candidatura.',
+        messageEn: 'Only the owning breeder can propose a referral for this application.',
+      };
+      showToast(denied.messageIt, denied.messageEn, 'warning');
+      return denied;
+    }
     const col = state.breeders.find((b) => b.id === colleagueBreederId);
     if (!col) {
       return {
@@ -2192,10 +2556,22 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     applicationId,
     consent
   ) => {
+    const target = state.breederApplications.find((a) => a.id === applicationId);
+    if (!target || target.applicantId !== activeAccount.id) {
+      const denied = {
+        ok: false,
+        messageIt: 'Solo la famiglia candidata può esprimere questo consenso.',
+        messageEn: 'Only the applicant family can respond to this consent.',
+      };
+      showToast(denied.messageIt, denied.messageEn, 'warning');
+      return denied;
+    }
     setState((prev) => ({
       ...prev,
       breederApplications: prev.breederApplications.map((a) =>
-        a.id === applicationId && a.referralProposal
+        a.id === applicationId &&
+        a.applicantId === prev.activeAccountId &&
+        a.referralProposal
           ? {
               ...a,
               referralProposal: {...a.referralProposal, familyConsent: consent},
@@ -3218,6 +3594,18 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
   const revokeHandoverInvite: KynexaContextValue['revokeHandoverInvite'] = (
     inviteId
   ) => {
+    const invite = state.handoverInvites.find((h) => h.id === inviteId);
+    if (!canRevokeHandoverInvite(activeAccount, invite, state.breeders)) {
+      const denied = {
+        ok: false,
+        messageIt:
+          'Solo l’allevatore titolare può revocare un invito di affido ancora in attesa.',
+        messageEn:
+          'Only the owning breeder can revoke a pending handover invite.',
+      };
+      showToast(denied.messageIt, denied.messageEn, 'warning');
+      return denied;
+    }
     setState((prev) => ({
       ...prev,
       handoverInvites: prev.handoverInvites.map((h) =>
@@ -3238,6 +3626,14 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
   const toggleLitterGroupMembership = (inviteId: string, join: boolean) => {
     const today = getCurrentIsoDate();
     const targetInvite = state.handoverInvites.find((h) => h.id === inviteId);
+    if (!targetInvite || targetInvite.targetAccountId !== activeAccount.id) {
+      showToast(
+        'Operazione non consentita: invito non destinato a questo account.',
+        'Action denied: invite is not addressed to this account.',
+        'warning'
+      );
+      return;
+    }
     setState((prev) => {
       const nextLitters = targetInvite
         ? prev.litters.map((l) =>
@@ -3298,6 +3694,7 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     accountId: string,
     patch: Partial<OrientationState>
   ) => {
+    if (accountId !== activeAccount.id) return;
     const today = getCurrentIsoDate();
     setState((prev) => {
       const current = prev.orientationByAccount[accountId] || {

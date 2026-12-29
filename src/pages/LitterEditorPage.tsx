@@ -47,11 +47,11 @@ export const LitterEditorPage: React.FC<{mode: 'create' | 'edit'}> = ({
         <div className="max-w-3xl mx-auto px-4 sm:px-8 py-12 space-y-4">
           <button
             type="button"
-            onClick={() => navigate('dashboard')}
+            onClick={() => navigate('breeder_workspace')}
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#BD431A] hover:underline cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-            <span>{isIt ? 'Torna alla dashboard' : 'Back to dashboard'}</span>
+            <span>{isIt ? 'Torna all’area allevatore' : 'Back to breeder workspace'}</span>
           </button>
           <div className="kynexa-card-light p-8 space-y-2">
             <h1 className="kynexa-h3 text-[#171D26]">
@@ -78,14 +78,14 @@ export const LitterEditorPage: React.FC<{mode: 'create' | 'edit'}> = ({
         if (litterId) {
           navigate('litter_manage', litterId);
         } else {
-          navigate('dashboard');
+          navigate('breeder_workspace');
         }
       }}
       onCancel={() => {
         if (existingLitter) {
           navigate('litter_manage', existingLitter.id);
         } else {
-          navigate('dashboard');
+          navigate('breeder_workspace');
         }
       }}
     />

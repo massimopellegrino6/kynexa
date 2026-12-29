@@ -1,15 +1,17 @@
 import React, {useState} from 'react';
-import {Archive, ArrowLeft, ArrowUpRight, CheckCircle2, Eye, EyeOff, Lock, ShieldCheck} from 'lucide-react';
+import {Archive, ArrowLeft, ArrowUpRight, CheckCircle2, Eye, EyeOff, GraduationCap, Lock, ShieldCheck} from 'lucide-react';
+import {BreederApplicationForm} from '../components/applications/BreederApplicationForm';
 import {ImageWithFallback} from '../components/ImageWithFallback';
+import {Breadcrumbs} from '../components/navigation/Breadcrumbs';
 import {useKynexa} from '../context/KynexaContext';
+import {ACADEMY_INSTRUCTORS, ACADEMY_RAW_COURSES} from '../data/academyData';
 import {litterCopy} from '../i18n/litterTranslations';
 import {copy} from '../i18n/translations';
 import {formatLocalDate} from '../utils/dateUtils';
+import {getLinkedCoursesForTrainer} from '../utils/discoverySelectors';
 import {
   canManageLitter,
   canViewLitter,
-  getLitterVisibilitySettings,
-  normalizePuppyStatus,
 } from '../utils/litterPermissions';
 import {getDogSiblings, resolveParentDisplay} from '../utils/litterRelationships';
 
@@ -32,17 +34,53 @@ export const ProfileDetailPage: React.FC<{
   const isIt = state.language === 'it';
   const [newDiaryNote, setNewDiaryNote] = useState('');
   const [diaryPrivate, setDiaryPrivate] = useState(true);
+  const [showGeneralBreederForm, setShowGeneralBreederForm] = useState(false);
 
   if (kind === 'trainer') {
-    const tr =
-      state.trainers.find((x) => x.id === nav.detailId) || state.trainers[0];
+    const tr = state.trainers.find((x) => x.id === nav.detailId);
+    if (!tr) {
+      return (
+        <div className="max-w-3xl mx-auto px-4 sm:px-8 py-12 space-y-4">
+          <Breadcrumbs detailLabel={isIt ? 'Non trovato' : 'Not found'} />
+          <div className="kynexa-card-light p-8 space-y-3">
+            <h1 className="kynexa-h3 text-[#171D26]">
+              {isIt ? 'Professionista non trovato' : 'Professional not found'}
+            </h1>
+            <p className="text-sm text-[#485361]">
+              {isIt
+                ? 'Il profilo richiesto non esiste o non è più disponibile.'
+                : 'The requested profile does not exist or is no longer available.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => navigate('professionals')}
+              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer"
+            >
+              {t.nav.professionals}
+            </button>
+          </div>
+        </div>
+      );
+    }
     const colleagues = state.trainers.filter((x) => tr.colleagueIds.includes(x.id));
+    const trainerCourses = getLinkedCoursesForTrainer(
+      tr.id,
+      ACADEMY_RAW_COURSES,
+      ACADEMY_INSTRUCTORS
+    );
+    const trainerActivities = state.stageProposals.filter(
+      (p) =>
+        p.trainerId === tr.id &&
+        p.status !== 'archived' &&
+        p.status !== 'cancelled'
+    );
 
     return (
-      <div className="max-w-5xl mx-auto px-4 sm:px-8 py-10 space-y-8">
+      <div className="max-w-5xl mx-auto px-4 sm:px-8 py-10 space-y-6">
+        <Breadcrumbs detailLabel={tr.name} />
         <button
           type="button"
-          onClick={() => navigate('explore', undefined, {tab: 'trainers'})}
+          onClick={() => navigate('professionals')}
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#BD431A] hover:underline cursor-pointer min-h-[40px]"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
@@ -91,16 +129,21 @@ export const ProfileDetailPage: React.FC<{
                     requestMode: 'individual',
                   })
                 }
-                className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
+                className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
               >
-                {t.home.professionalsSection.requestInCityCta}
+                {isIt ? 'Richiedi un servizio' : 'Request a service'}
               </button>
               <button
                 type="button"
-                onClick={() => navigate('events')}
+                onClick={() =>
+                  navigate('events', undefined, {
+                    discipline: tr.disciplines[0],
+                    city: tr.city,
+                  })
+                }
                 className="px-5 py-2.5 rounded-[12px] border border-[#626D7B] bg-white hover:bg-[#E8EBEF] text-xs font-semibold text-[#171D26] cursor-pointer min-h-[44px] transition-colors"
               >
-                {isIt ? 'Eventi in programma' : 'Scheduled events'}
+                {isIt ? 'Attività correlate' : 'Related activities'}
               </button>
             </div>
           </div>
@@ -194,6 +237,71 @@ export const ProfileDetailPage: React.FC<{
           </section>
         </div>
 
+        {/* Linked Academy Courses (data-backed only) */}
+        {trainerCourses.length > 0 && (
+          <section className="kynexa-card-light p-6 space-y-3">
+            <h2 className="text-base font-display font-bold text-[#171D26] flex items-center gap-2">
+              <GraduationCap className="w-4 h-4 text-[#BD431A]" aria-hidden="true" />
+              <span>
+                {isIt ? 'Corsi in Academy' : 'Academy courses'} (
+                {trainerCourses.length})
+              </span>
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {trainerCourses.map((course) => (
+                <button
+                  key={course.id}
+                  type="button"
+                  onClick={() => navigate('academy_course_detail', course.slug)}
+                  className="text-left p-4 rounded-xl border border-[#CDD2D9] bg-[#F8F8F4] hover:border-[#BD431A]/60 transition-colors cursor-pointer space-y-1"
+                >
+                  <p className="text-sm font-bold text-[#171D26]">
+                    {isIt ? course.titleIt : course.titleEn}
+                  </p>
+                  <p className="text-xs text-[#485361] line-clamp-2">
+                    {isIt ? course.subtitleIt : course.subtitleEn}
+                  </p>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Organized Activities (data-backed only) */}
+        {trainerActivities.length > 0 && (
+          <section className="kynexa-card-light p-6 space-y-3">
+            <h2 className="text-base font-display font-bold text-[#171D26]">
+              {isIt ? 'Attività organizzate' : 'Organized activities'} (
+              {trainerActivities.length})
+            </h2>
+            <div className="space-y-2.5">
+              {trainerActivities.map((act) => (
+                <div
+                  key={act.id}
+                  className="p-4 rounded-xl border border-[#CDD2D9] bg-[#F8F8F4] flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div>
+                    <p className="text-sm font-bold text-[#171D26]">
+                      {isIt ? act.titleIt : act.titleEn}
+                    </p>
+                    <p className="text-xs text-[#485361] tabular-nums">
+                      {act.city} · {formatLocalDate(act.date, state.language)} ·{' '}
+                      {act.discipline}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigate('events', act.id)}
+                    className="px-4 py-2 rounded-[10px] bg-[#171D26] hover:bg-[#252D38] text-[#F8F8F4] text-xs font-semibold cursor-pointer min-h-[38px] dark-focus-surface"
+                  >
+                    {isIt ? 'Vedi attività' : 'View activity'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* Colleague Network */}
         {colleagues.length > 0 && (
           <section className="kynexa-card-light p-6 space-y-3">
@@ -229,8 +337,31 @@ export const ProfileDetailPage: React.FC<{
   }
 
   if (kind === 'breeder') {
-    const br =
-      state.breeders.find((x) => x.id === nav.detailId) || state.breeders[0];
+    const br = state.breeders.find((x) => x.id === nav.detailId);
+    if (!br) {
+      return (
+        <div className="max-w-3xl mx-auto px-4 sm:px-8 py-12 space-y-4">
+          <Breadcrumbs detailLabel={isIt ? 'Non trovato' : 'Not found'} />
+          <div className="kynexa-card-light p-8 space-y-3">
+            <h1 className="kynexa-h3 text-[#171D26]">
+              {isIt ? 'Allevatore non trovato' : 'Breeder not found'}
+            </h1>
+            <p className="text-sm text-[#485361]">
+              {isIt
+                ? 'Il profilo allevamento richiesto non esiste o non è più disponibile.'
+                : 'The requested breeder profile does not exist or is no longer available.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => navigate('breeders')}
+              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer"
+            >
+              {isIt ? 'Vai agli allevatori' : 'Browse breeders'}
+            </button>
+          </div>
+        </div>
+      );
+    }
     const brLitters = state.litters.filter(
       (l) =>
         l.breederId === br.id &&
@@ -244,10 +375,11 @@ export const ProfileDetailPage: React.FC<{
     );
 
     return (
-      <div className="max-w-5xl mx-auto px-4 sm:px-8 py-10 space-y-8">
+      <div className="max-w-5xl mx-auto px-4 sm:px-8 py-10 space-y-6">
+        <Breadcrumbs detailLabel={br.kennelName} />
         <button
           type="button"
-          onClick={() => navigate('breeders')}
+          onClick={() => navigate('professionals', undefined, {tab: 'breeders'})}
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#BD431A] hover:underline cursor-pointer min-h-[40px]"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
@@ -273,15 +405,45 @@ export const ProfileDetailPage: React.FC<{
             <p className="text-sm text-[#343D49] leading-relaxed">
               {isIt ? br.philosophyIt : br.philosophyEn}
             </p>
-            <button
-              type="button"
-              onClick={() => navigate('breeders')}
-              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
-            >
-              {isIt ? 'Invia candidatura conoscitiva' : 'Submit introductory application'}
-            </button>
+            <div className="flex flex-wrap gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowGeneralBreederForm((prev) => !prev)}
+                className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
+              >
+                {isIt
+                  ? 'Candidatura generale all’allevamento'
+                  : 'General kennel application'}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('orientation')}
+                className="px-5 py-2.5 rounded-[12px] border border-[#626D7B] bg-white hover:bg-[#E8EBEF] text-xs font-semibold text-[#171D26] cursor-pointer min-h-[44px] transition-colors"
+              >
+                {isIt ? 'Prima di accogliere un cane' : 'Before welcoming a dog'}
+              </button>
+            </div>
           </div>
         </div>
+
+        {showGeneralBreederForm && (
+          <section className="kynexa-card-light p-6 sm:p-8 space-y-4">
+            <h2 className="text-lg font-display font-bold text-[#171D26]">
+              {isIt
+                ? `Candidatura generale — ${br.kennelName}`
+                : `General application — ${br.kennelName}`}
+            </h2>
+            <BreederApplicationForm
+              mode="general"
+              initialBreederId={br.id}
+              initialBreed={br.breeds[0] || 'Lagotto Romagnolo'}
+              initialRegion={br.region}
+              idPrefix={`breeder-profile-app-${br.id}`}
+              onCancel={() => setShowGeneralBreederForm(false)}
+              onSubmitted={() => setShowGeneralBreederForm(false)}
+            />
+          </section>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <section className="kynexa-card-light p-6 space-y-3">
@@ -350,11 +512,20 @@ export const ProfileDetailPage: React.FC<{
           </section>
         </div>
 
-        {/* Litters & Puppies */}
+        {/* Litters summary linking directly to canonical litter_detail pages */}
         <section className="kynexa-card-light p-6 space-y-4">
-          <h2 className="text-lg font-display font-bold text-[#171D26]">
-            {isIt ? 'Cucciolate e schede cuccioli' : 'Litters & puppy cards'}
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-display font-bold text-[#171D26]">
+              {isIt ? 'Cucciolate pubbliche' : 'Public litters'}
+            </h2>
+            <button
+              type="button"
+              onClick={() => navigate('litters')}
+              className="text-xs font-semibold text-[#BD431A] hover:underline cursor-pointer"
+            >
+              {isIt ? 'Apri catalogo cucciolate' : 'Open litters catalog'}
+            </button>
+          </div>
           {brLitters.length === 0 ? (
             <p className="text-xs text-[#485361]">
               {isIt
@@ -362,75 +533,34 @@ export const ProfileDetailPage: React.FC<{
                 : 'No publicly listed litters at this time.'}
             </p>
           ) : (
-            brLitters.map((lit) => {
-              const visSettings = getLitterVisibilitySettings(lit);
-              const isOwningBreeder = canManageLitter(
-                activeAccount,
-                lit,
-                state.breeders
-              );
-              const showPuppies = isOwningBreeder || visSettings.showPuppies;
-              return (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {brLitters.map((lit) => (
                 <div
                   key={lit.id}
-                  className="p-4 rounded-2xl border border-[#CDD2D9] bg-[#F8F8F4] space-y-3"
+                  className="p-4 rounded-2xl border border-[#CDD2D9] bg-[#F8F8F4] flex flex-col justify-between gap-3"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h3 className="text-sm font-bold text-[#171D26]">
-                        {isIt ? lit.titleIt : lit.titleEn}
-                      </h3>
-                      <p className="text-xs text-[#485361]">
-                        {lit.plannedPeriod} · {lit.region} · {t.statuses[lit.status]}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => navigate('litter_detail', lit.id)}
-                      className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-[10px] bg-[#171D26] text-[#F8F8F4] text-xs font-semibold cursor-pointer dark-focus-surface"
-                    >
-                      <span>{lt.catalog.viewLitterCta}</span>
-                      <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#BD431A]">
+                      {lit.breed}
+                    </p>
+                    <h3 className="text-sm font-bold text-[#171D26] mt-0.5">
+                      {isIt ? lit.titleIt : lit.titleEn}
+                    </h3>
+                    <p className="text-xs text-[#485361] mt-1">
+                      {lit.plannedPeriod} · {lit.region} · {t.statuses[lit.status]}
+                    </p>
                   </div>
-                  {showPuppies && lit.puppies.length > 0 && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                      {lit.puppies
-                        .filter(
-                          (p) =>
-                            isOwningBreeder ||
-                            normalizePuppyStatus(p.status) !== 'unavailable'
-                        )
-                        .map((pup, idx) => {
-                          const norm = normalizePuppyStatus(pup.status);
-                          const displayName =
-                            isOwningBreeder || visSettings.showIndividualNames
-                              ? pup.name
-                              : pup.collarColor
-                              ? `Cucciolo ${pup.collarColor}`
-                              : `Cucciolo #${idx + 1}`;
-                          return (
-                            <div
-                              key={pup.id}
-                              className="p-3 rounded-xl bg-white border border-[#CDD2D9] text-xs"
-                            >
-                              <p className="font-bold text-[#171D26]">
-                                {displayName} ({pup.sex})
-                              </p>
-                              <p className="text-[#485361]">
-                                {isIt ? pup.coatIt : pup.coatEn}
-                              </p>
-                              <p className="text-[#BD431A] font-semibold mt-1">
-                                {lt.puppyStatuses[norm]}
-                              </p>
-                            </div>
-                          );
-                        })}
-                    </div>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => navigate('litter_detail', lit.id)}
+                    className="inline-flex items-center justify-center gap-1 px-4 py-2 rounded-[10px] bg-[#171D26] hover:bg-[#252D38] text-[#F8F8F4] text-xs font-semibold cursor-pointer min-h-[40px] dark-focus-surface transition-colors"
+                  >
+                    <span>{lt.catalog.viewLitterCta}</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
                 </div>
-              );
-            })
+              ))}
+            </div>
           )}
         </section>
       </div>
@@ -438,7 +568,31 @@ export const ProfileDetailPage: React.FC<{
   }
 
   // Dog Profile (with granular permission, publicVisible & origin breeder enforcement)
-  const dog = state.dogs.find((d) => d.id === nav.detailId) || state.dogs[0];
+  const dog = state.dogs.find((d) => d.id === nav.detailId);
+  if (!dog) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 sm:px-8 py-12 space-y-4">
+        <Breadcrumbs detailLabel={isIt ? 'Non trovato' : 'Not found'} />
+        <div className="kynexa-card-light p-8 space-y-3">
+          <h1 className="kynexa-h3 text-[#171D26]">
+            {isIt ? 'Scheda cane non trovata' : 'Dog profile not found'}
+          </h1>
+          <p className="text-sm text-[#485361]">
+            {isIt
+              ? 'La scheda richiesta non esiste o non è disponibile.'
+              : 'The requested dog profile does not exist or is unavailable.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate('dashboard')}
+            className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer"
+          >
+            {t.nav.personalArea}
+          </button>
+        </div>
+      </div>
+    );
+  }
   const isOwner =
     Boolean(dog.ownerAccountId) && dog.ownerAccountId === activeAccount.id;
   const originLitter = dog.litterId
@@ -532,7 +686,8 @@ export const ProfileDetailPage: React.FC<{
   };
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-8 py-10 space-y-8">
+    <div className="max-w-5xl mx-auto px-4 sm:px-8 py-10 space-y-6">
+      <Breadcrumbs detailLabel={dog.name} />
       <button
         type="button"
         onClick={() =>
@@ -804,7 +959,7 @@ export const ProfileDetailPage: React.FC<{
               </label>
               <button
                 type="submit"
-                className="px-5 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer min-h-[40px] transition-colors"
+                className="px-5 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer min-h-[40px] transition-colors"
               >
                 {isIt ? 'Salva nel diario' : 'Save diary entry'}
               </button>

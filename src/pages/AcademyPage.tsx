@@ -412,7 +412,7 @@ export const AcademyPage: React.FC = () => {
         <button
           type="submit"
           aria-label={ac.hero.searchButtonLabel}
-          className="w-10 h-10 sm:w-11 sm:h-11 rounded-[10px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] flex items-center justify-center shrink-0 cursor-pointer transition-colors shadow-xs"
+          className="w-10 h-10 sm:w-11 sm:h-11 rounded-[10px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#FFFFFF] flex items-center justify-center shrink-0 cursor-pointer transition-colors shadow-xs"
         >
           <Search className="w-4 h-4 stroke-[2.25]" />
         </button>
@@ -526,7 +526,7 @@ export const AcademyPage: React.FC = () => {
                 aria-pressed={!isCatalogMode}
                 className={`px-4 py-2 rounded-[12px] text-xs sm:text-[13px] whitespace-nowrap shrink-0 min-h-[40px] transition-colors cursor-pointer ${
                   !isCatalogMode
-                    ? 'bg-[#FF6B35] text-[#171D26] font-semibold shadow-xs'
+                    ? 'bg-[#FF6B35] text-[#FFFFFF] font-semibold shadow-xs'
                     : 'bg-[#FFFFFF] border border-[#D9DEE5] text-[#171D26] font-medium hover:border-[#BD431A]'
                 }`}
               >
@@ -556,7 +556,7 @@ export const AcademyPage: React.FC = () => {
                     aria-pressed={active}
                     className={`px-4 py-2 rounded-[12px] text-xs sm:text-[13px] whitespace-nowrap shrink-0 min-h-[40px] transition-colors cursor-pointer ${
                       active
-                        ? 'bg-[#FF6B35] text-[#171D26] font-semibold shadow-xs'
+                        ? 'bg-[#FF6B35] text-[#FFFFFF] font-semibold shadow-xs'
                         : 'bg-[#FFFFFF] border border-[#D9DEE5] text-[#171D26] font-medium hover:border-[#BD431A]'
                     }`}
                   >
@@ -585,7 +585,7 @@ export const AcademyPage: React.FC = () => {
               <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
               <span>{ac.categoriesBar.filtersButton}</span>
               {activeFilterCount > 0 && (
-                <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-[4px] bg-[#FF6B35] text-[#171D26] text-[11px] font-bold tabular-nums">
+                <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-[4px] bg-[#FF6B35] text-[#FFFFFF] text-[11px] font-bold tabular-nums">
                   {activeFilterCount}
                 </span>
               )}
@@ -697,7 +697,7 @@ export const AcademyPage: React.FC = () => {
                       onClick={() =>
                         applyFilters({...filters, priceRanges: []}, true)
                       }
-                      className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-semibold min-h-[44px] cursor-pointer"
+                      className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-semibold min-h-[44px] cursor-pointer"
                     >
                       {ac.catalog.removePriceFilter}
                     </button>
@@ -721,7 +721,7 @@ export const AcademyPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={openFullCatalogMode}
-                      className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-semibold min-h-[44px] cursor-pointer"
+                      className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-semibold min-h-[44px] cursor-pointer"
                     >
                       {ac.catalog.emptyExploreAll}
                     </button>
@@ -1125,7 +1125,7 @@ export const AcademyPage: React.FC = () => {
                 ref={teachButtonRef}
                 type="button"
                 onClick={() => setTeachModalOpen(true)}
-                className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-sm font-semibold cursor-pointer min-h-[48px] shadow-md whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#FFFFFF] text-sm font-semibold cursor-pointer min-h-[48px] shadow-md whitespace-nowrap"
               >
                 <span>{ac.discovery.teachCta}</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />

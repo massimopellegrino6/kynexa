@@ -8,6 +8,7 @@ import {
   Edit3,
   Eye,
   Lock,
+  Send,
   ShieldCheck,
   Users,
 } from 'lucide-react';
@@ -20,13 +21,12 @@ import {
 } from '../components/litters/LitterStatusBadge';
 import {LitterTimelinePreview} from '../components/litters/LitterTimelinePreview';
 import {LitterVisibilitySettings} from '../components/litters/LitterVisibilitySettings';
+import {BreederApplicationManageCard} from '../components/pro/BreederApplicationManageCard';
 import {useKynexa} from '../context/KynexaContext';
 import {litterCopy} from '../i18n/litterTranslations';
-import {copy} from '../i18n/translations';
 import type {PuppyCard} from '../types/kynexa';
 import type {IndividualPuppyStatus} from '../types/litters';
 import {getVisibleApplicationsForBreeder} from '../utils/breederUtils';
-import {formatLocalDate} from '../utils/dateUtils';
 import {
   canManageLitter,
   getLitterVisibility,
@@ -39,6 +39,7 @@ import {
   isLitterApplicationsOpen,
   isLitterHistorical,
 } from '../utils/litterUtils';
+import {isPuppyTransferable} from '../utils/professionalWorkspaceSelectors';
 
 type ManageTab =
   | 'overview'
@@ -69,13 +70,11 @@ export const LitterManagementPage: React.FC = () => {
     updateLitterVisibility,
     transitionLitterStatus,
     toggleLitterApplicationsOpen,
-    updateApplicationAsBreeder,
     archiveLitter,
   } = useKynexa();
 
   const isIt = state.language === 'it';
   const t = litterCopy[state.language];
-  const globalT = copy[state.language];
 
   const litter = useMemo(
     () => state.litters.find((l) => l.id === nav.detailId) || null,
@@ -92,11 +91,11 @@ export const LitterManagementPage: React.FC = () => {
       <div className="max-w-3xl mx-auto px-4 sm:px-8 py-12 space-y-4">
         <button
           type="button"
-          onClick={() => navigate('dashboard')}
+          onClick={() => navigate('breeder_workspace')}
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#BD431A] hover:underline cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-          <span>{isIt ? 'Torna alla dashboard' : 'Back to dashboard'}</span>
+          <span>{isIt ? 'Torna all’area allevatore' : 'Back to breeder workspace'}</span>
         </button>
         <div className="kynexa-card-light p-8 space-y-2">
           <div className="inline-flex items-center gap-2 text-xs font-bold text-[#963818]">
@@ -146,6 +145,9 @@ export const LitterManagementPage: React.FC = () => {
   );
   const memberships = state.litterCommunityMemberships.filter(
     (m) => m.litterId === litter.id
+  );
+  const colleagueBreeders = state.breeders.filter(
+    (b) => b.id !== litter.breederId
   );
 
   const startEditPuppy = (pup: PuppyCard) => {
@@ -197,7 +199,7 @@ export const LitterManagementPage: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
-          onClick={() => navigate('dashboard')}
+          onClick={() => navigate('breeder_workspace')}
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#BD431A] hover:underline cursor-pointer min-h-[38px]"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
@@ -218,7 +220,7 @@ export const LitterManagementPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowBirthForm((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer min-h-[40px]"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#D44818] text-[#171D26] text-xs font-bold cursor-pointer min-h-[40px] transition-colors"
             >
               <Baby className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{t.workspace.cardActions.registerBirth}</span>
@@ -438,7 +440,7 @@ export const LitterManagementPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowBirthForm(true)}
-                className="px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer"
+                className="px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#D44818] text-[#171D26] text-xs font-bold cursor-pointer transition-colors"
               >
                 {t.workspace.cardActions.registerBirth}
               </button>
@@ -515,6 +517,21 @@ export const LitterManagementPage: React.FC = () => {
                           >
                             <span>{t.detail.openDogProfile}</span>
                             <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        )}
+                        {isPuppyTransferable(pup) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              navigate('breeder_handovers', undefined, {
+                                handoverLitterId: litter.id,
+                                handoverPuppyId: pup.id,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-[10px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#D44818] text-[#171D26] text-xs font-bold cursor-pointer transition-colors"
+                          >
+                            <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>{isIt ? 'Affida' : 'Handover'}</span>
                           </button>
                         )}
                         <button
@@ -629,7 +646,7 @@ export const LitterManagementPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => savePuppyEdit(pup.id)}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#D44818] text-[#171D26] text-xs font-bold cursor-pointer transition-colors"
                           >
                             <Check className="w-3.5 h-3.5" aria-hidden="true" />
                             <span>{isIt ? 'Salva cucciolo' : 'Save puppy'}</span>
@@ -658,60 +675,15 @@ export const LitterManagementPage: React.FC = () => {
                 : 'No specific applications received for this litter yet.'}
             </p>
           ) : (
-            <div className="divide-y divide-[#E8EBEF] border-t border-[#E8EBEF]">
+            <div className="space-y-3">
               {litterApps.map((app) => (
-                <div key={app.id} className="py-4 space-y-3 text-xs">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-bold text-[#171D26]">
-                        {app.applicantName} · {app.region}
-                      </p>
-                      <p className="text-[#343D49] mt-1">
-                        {isIt ? app.experienceIt : app.experienceEn}
-                      </p>
-                      <p className="text-[#485361] mt-1">
-                        {isIt ? 'Colloquio:' : 'Interview:'}{' '}
-                        {isIt
-                          ? app.interviewAvailabilityIt
-                          : app.interviewAvailabilityEn}{' '}
-                        · {formatLocalDate(app.createdAt, state.language)}
-                      </p>
-                    </div>
-                    <span className="font-bold px-2.5 py-0.5 rounded-[4px] bg-[#E8EBEF] border border-[#CDD2D9]">
-                      {globalT.statuses[app.status]}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updateApplicationAsBreeder(app.id, 'invite_interview')
-                      }
-                      className="px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] font-bold cursor-pointer"
-                    >
-                      {isIt ? 'Invita al colloquio' : 'Invite to interview'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updateApplicationAsBreeder(app.id, 'offer_waitlist')
-                      }
-                      className="px-4 py-2 rounded-[12px] border border-[#626D7B] bg-white hover:bg-[#E8EBEF] text-[#171D26] font-semibold cursor-pointer"
-                    >
-                      {isIt ? 'Lista d’attesa' : 'Offer waitlist'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updateApplicationAsBreeder(app.id, 'decline')
-                      }
-                      className="px-4 py-2 rounded-[12px] border border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] font-semibold cursor-pointer"
-                    >
-                      {isIt ? 'Esito negativo' : 'Decline'}
-                    </button>
-                  </div>
-                </div>
+                <BreederApplicationManageCard
+                  key={app.id}
+                  application={app}
+                  litter={litter}
+                  colleagues={colleagueBreeders}
+                  showLitterLink={false}
+                />
               ))}
             </div>
           )}
@@ -824,7 +796,7 @@ export const LitterManagementPage: React.FC = () => {
           }
           onArchive={() => {
             archiveLitter(litter.id);
-            navigate('dashboard');
+            navigate('breeder_workspace');
           }}
         />
       )}

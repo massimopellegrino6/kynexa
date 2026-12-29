@@ -453,7 +453,7 @@ export const LitterBirthForm: React.FC<LitterBirthFormProps> = ({
         )}
         <button
           type="submit"
-          className="px-6 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer min-h-[44px]"
+          className="px-6 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer min-h-[44px]"
         >
           {t.submitBirthBtn}
         </button>

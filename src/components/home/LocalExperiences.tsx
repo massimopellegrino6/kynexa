@@ -130,7 +130,7 @@ export const LocalExperiences: React.FC = () => {
                   aria-pressed={active}
                   className={`px-3 py-1.5 rounded-[8px] text-xs font-semibold cursor-pointer min-h-[36px] transition-colors ${
                     active
-                      ? 'bg-[#FF6B35] text-[#171D26]'
+                      ? 'bg-[#FF6B35] text-[#FFFFFF]'
                       : 'text-[#485361] hover:text-[#171D26] hover:bg-[#E8EBEF]'
                   }`}
                 >
@@ -322,7 +322,7 @@ export const LocalExperiences: React.FC = () => {
           <button
             type="button"
             onClick={handleRequestNewActivity}
-            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-sm font-semibold cursor-pointer min-h-[46px] whitespace-nowrap shrink-0 transition-colors"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#FFFFFF] text-sm font-semibold cursor-pointer min-h-[46px] whitespace-nowrap shrink-0 transition-colors"
           >
             <PlusCircle className="w-4 h-4" aria-hidden="true" />
             <span>{t.demandMissingCta}</span>

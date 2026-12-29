@@ -1,13 +1,14 @@
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {Filter, RotateCcw, Search} from 'lucide-react';
 import {LitterCard} from '../components/litters/LitterCard';
+import {Breadcrumbs} from '../components/navigation/Breadcrumbs';
 import {useKynexa} from '../context/KynexaContext';
 import {litterCopy} from '../i18n/litterTranslations';
 import type {PublicLitterProjection} from '../types/litters';
+import {categorizePublicLitters} from '../utils/discoverySelectors';
 import {getPublicLitterData} from '../utils/litterPermissions';
 import {
   filterPublicLitters,
-  isLitterHistorical,
   type PublicLitterFilters,
 } from '../utils/litterUtils';
 
@@ -25,6 +26,15 @@ export const LittersPage: React.FC = () => {
   const [region, setRegion] = useState('all');
   const [statusTab, setStatusTab] = useState<StatusTab>('all');
   const [onlyOpen, setOnlyOpen] = useState(false);
+
+  useEffect(() => {
+    if (nav.prefilledFilters?.query !== undefined) {
+      setQuery(nav.prefilledFilters.query);
+    }
+    if (nav.prefilledFilters?.litterBreed !== undefined) {
+      setBreed(nav.prefilledFilters.litterBreed);
+    }
+  }, [nav.prefilledFilters?.query, nav.prefilledFilters?.litterBreed]);
 
   // Derive unique breeds & regions solely from publicly visible, non-archived litters
   const basePublicLitters = useMemo(
@@ -84,13 +94,8 @@ export const LittersPage: React.FC = () => {
     ]
   );
 
-  const activeLitters = useMemo(
-    () => projectedList.filter((p) => !p.isHistorical),
-    [projectedList]
-  );
-
-  const historicalLitters = useMemo(
-    () => projectedList.filter((p) => p.isHistorical),
+  const categorizedLitters = useMemo(
+    () => categorizePublicLitters(projectedList),
     [projectedList]
   );
 
@@ -120,7 +125,8 @@ export const LittersPage: React.FC = () => {
   const canCreate = activeAccount.roles.includes('breeder');
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-8 py-10 space-y-10">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-8 py-8 sm:py-10 space-y-8 sm:space-y-10">
+      <Breadcrumbs />
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
         <div className="space-y-2 max-w-3xl">
@@ -134,16 +140,23 @@ export const LittersPage: React.FC = () => {
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
-            onClick={() => navigate('breeders')}
+            onClick={() => navigate('orientation')}
             className="px-5 py-2.5 rounded-[12px] border border-[#626D7B] bg-white hover:bg-[#E8EBEF] text-xs font-semibold text-[#171D26] cursor-pointer min-h-[44px] transition-colors"
           >
-            {isIt ? 'Allevamenti & candidature' : 'Breeders & applications'}
+            {isIt ? 'Prima di accogliere un cane' : 'Before welcoming a dog'}
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('professionals', undefined, {tab: 'breeders'})}
+            className="px-5 py-2.5 rounded-[12px] border border-[#626D7B] bg-white hover:bg-[#E8EBEF] text-xs font-semibold text-[#171D26] cursor-pointer min-h-[44px] transition-colors"
+          >
+            {isIt ? 'Allevatori' : 'Breeders'}
           </button>
           {canCreate && (
             <button
               type="button"
               onClick={() => navigate('litter_create')}
-              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
+              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
             >
               {t.workspace.newLitterCta}
             </button>
@@ -265,7 +278,7 @@ export const LittersPage: React.FC = () => {
             <button
               type="button"
               onClick={resetFilters}
-              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer min-h-[44px]"
+              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer min-h-[44px]"
             >
               {t.catalog.resetFilters}
             </button>
@@ -280,19 +293,19 @@ export const LittersPage: React.FC = () => {
         </section>
       ) : (
         <div className="space-y-12">
-          {/* Active & Planned Litters Section */}
-          {activeLitters.length > 0 && statusTab !== 'historical' && (
+          {/* Current Litters Section */}
+          {categorizedLitters.current.length > 0 && statusTab !== 'historical' && (
             <section className="space-y-5">
               <div className="flex items-baseline justify-between gap-4 border-b border-[#D9DEE5] pb-3">
                 <h2 className="kynexa-h3 text-[#171D26]">
-                  {t.catalog.activeSectionTitle}
+                  {isIt ? 'Cucciolate attuali' : 'Current litters'}
                 </h2>
                 <span className="text-xs font-semibold text-[#485361] tabular-nums">
-                  {activeLitters.length}
+                  {categorizedLitters.current.length}
                 </span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {activeLitters.map((proj) => {
+                {categorizedLitters.current.map((proj) => {
                   const breeder = state.breeders.find(
                     (b) => b.id === proj.breederId
                   );
@@ -312,8 +325,40 @@ export const LittersPage: React.FC = () => {
             </section>
           )}
 
-          {/* Historical Archive Section */}
-          {historicalLitters.length > 0 && (
+          {/* Planned Litters Section */}
+          {categorizedLitters.planned.length > 0 && statusTab !== 'historical' && (
+            <section className="space-y-5">
+              <div className="flex items-baseline justify-between gap-4 border-b border-[#D9DEE5] pb-3">
+                <h2 className="kynexa-h3 text-[#171D26]">
+                  {isIt ? 'Cucciolate previste' : 'Planned litters'}
+                </h2>
+                <span className="text-xs font-semibold text-[#485361] tabular-nums">
+                  {categorizedLitters.planned.length}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {categorizedLitters.planned.map((proj) => {
+                  const breeder = state.breeders.find(
+                    (b) => b.id === proj.breederId
+                  );
+                  return (
+                    <LitterCard
+                      key={proj.id}
+                      litter={proj}
+                      breeder={breeder}
+                      dogs={state.dogs}
+                      breeders={state.breeders}
+                      language={state.language}
+                      onOpen={(id) => navigate('litter_detail', id)}
+                    />
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* Historical Archive Section (strictly informational) */}
+          {categorizedLitters.historical.length > 0 && (
             <section className="space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-[#D9DEE5] pb-3">
                 <div>
@@ -325,11 +370,11 @@ export const LittersPage: React.FC = () => {
                   </p>
                 </div>
                 <span className="text-xs font-semibold text-[#485361] tabular-nums">
-                  {historicalLitters.length}
+                  {categorizedLitters.historical.length}
                 </span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {historicalLitters.map((proj) => {
+                {categorizedLitters.historical.map((proj) => {
                   const breeder = state.breeders.find(
                     (b) => b.id === proj.breederId
                   );

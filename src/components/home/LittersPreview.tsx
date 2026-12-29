@@ -52,7 +52,7 @@ export const LittersPreview: React.FC = () => {
               <button
                 type="button"
                 onClick={() =>
-                  navigate('explore', undefined, {tab: 'breeders'})
+                  navigate('professionals', undefined, {tab: 'breeders'})
                 }
                 className="text-sm font-semibold text-[#343D49] hover:text-[#171D26] cursor-pointer py-1 min-h-[40px] transition-colors"
               >

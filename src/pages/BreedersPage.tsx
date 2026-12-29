@@ -1,6 +1,8 @@
 import React, {useState} from 'react';
-import {CheckCircle2, Lock, ShieldCheck, Users} from 'lucide-react';
+import {CheckCircle2, ShieldCheck, Users} from 'lucide-react';
+import {BreederApplicationForm} from '../components/applications/BreederApplicationForm';
 import {ImageWithFallback} from '../components/ImageWithFallback';
+import {Breadcrumbs} from '../components/navigation/Breadcrumbs';
 import {useKynexa} from '../context/KynexaContext';
 import {copy} from '../i18n/translations';
 import {canViewLitter} from '../utils/litterPermissions';
@@ -10,7 +12,6 @@ export const BreedersPage: React.FC = () => {
   const {
     state,
     activeAccount,
-    submitBreederApplication,
     respondApplicationAsApplicant,
     respondBreederReferralConsent,
     navigate,
@@ -20,51 +21,22 @@ export const BreedersPage: React.FC = () => {
   const isIt = state.language === 'it';
 
   const [selectedBreederId, setSelectedBreederId] = useState('br_valle_reno');
-  const [selectedLitterId, setSelectedLitterId] = useState('lit_lagotto_may27');
+  const [selectedLitterId, setSelectedLitterId] = useState('');
   const [breed, setBreed] = useState('Lagotto Romagnolo');
   const [region, setRegion] = useState('Emilia-Romagna');
   const [desiredPeriod, setDesiredPeriod] = useState('Maggio 2027');
-  const [experienceIt, setExperienceIt] = useState(
-    isIt
-      ? 'Prima esperienza con la razza, partecipazione a due giornate sul campo da uditore e percorso di orientamento avviato.'
-      : 'First time with this breed, attended two field days as an auditor and completed lifestyle orientation.'
-  );
-  const [desiredActivities, setDesiredActivities] = useState<string[]>([
-    'Nosework',
-    'Vita in famiglia',
-  ]);
-  const [interviewAvailability, setInterviewAvailability] = useState(
-    isIt ? 'Martedì sera o sabato mattina' : 'Tuesday evenings or Saturday mornings'
-  );
 
-  const toggleActivity = (act: string) => {
-    setDesiredActivities((prev) =>
-      prev.includes(act) ? prev.filter((a) => a !== act) : [...prev, act]
-    );
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    submitBreederApplication({
-      breederId: selectedBreederId,
-      litterId: selectedLitterId || undefined,
-      breed,
-      region,
-      desiredPeriod,
-      experienceIt,
-      experienceEn: experienceIt,
-      desiredActivities,
-      interviewAvailabilityIt: interviewAvailability,
-      interviewAvailabilityEn: interviewAvailability,
-    });
-  };
+  const selectedLitter = selectedLitterId
+    ? state.litters.find((l) => l.id === selectedLitterId)
+    : undefined;
 
   const myApps = state.breederApplications.filter(
     (a) => a.applicantId === activeAccount.id && a.status !== 'withdrawn'
   );
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-8 py-10 space-y-12">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-8 py-8 sm:py-10 space-y-10">
+      <Breadcrumbs />
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-1.5">
           <p className="kynexa-eyebrow text-[#BD431A]">
@@ -93,7 +65,7 @@ export const BreedersPage: React.FC = () => {
             onClick={() => navigate('orientation')}
             className="px-5 py-3 rounded-[12px] border border-[#626D7B] bg-white hover:bg-[#E8EBEF] text-xs font-semibold text-[#171D26] cursor-pointer min-h-[44px] transition-colors"
           >
-            {isIt ? 'Percorso orientamento senza cane' : 'Non-owner orientation'}
+            {isIt ? 'Prima di accogliere un cane' : 'Before welcoming a dog'}
           </button>
         </div>
       </div>
@@ -200,7 +172,7 @@ export const BreedersPage: React.FC = () => {
                                     .getElementById('breeder-apply-form')
                                     ?.scrollIntoView({behavior: 'smooth'});
                                 }}
-                                className="px-4 py-1.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] font-bold cursor-pointer whitespace-nowrap transition-colors"
+                                className="px-4 py-1.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] font-bold cursor-pointer whitespace-nowrap transition-colors"
                               >
                                 {isIt ? 'Candidati' : 'Apply'}
                               </button>
@@ -232,188 +204,45 @@ export const BreedersPage: React.FC = () => {
         id="breeder-apply-form"
         className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
       >
-        <form
-          onSubmit={handleSubmit}
-          className="lg:col-span-7 kynexa-card-light p-6 sm:p-8 space-y-4"
-        >
+        <section className="lg:col-span-7 kynexa-card-light p-6 sm:p-8 space-y-5">
           <div>
-            <h2 className="text-xl font-display font-bold text-[#171D26]">
-              {isIt
-                ? 'Candidatura famiglia (senza profilo cane obbligatorio)'
-                : 'Family application (no dog profile required)'}
+            <p className="kynexa-eyebrow text-[#BD431A]">
+              {selectedLitter
+                ? isIt
+                  ? 'Candidatura a cucciolata'
+                  : 'Litter application'
+                : isIt
+                ? 'Candidatura generale'
+                : 'General application'}
+            </p>
+            <h2 className="text-xl font-display font-bold text-[#171D26] mt-1">
+              {selectedLitter
+                ? isIt
+                  ? 'Candidati per la cucciolata selezionata'
+                  : 'Apply for the selected litter'
+                : isIt
+                ? 'Candidatura conoscitiva all’allevamento'
+                : 'General breeder introduction'}
             </h2>
             <p className="text-xs text-[#485361] mt-1 leading-relaxed">
               {isIt
-                ? 'Preimpostata per Lagotto Romagnolo in Emilia-Romagna a maggio 2027. Puoi inviarla a un allevatore specifico o aprirla ai profili verificati.'
-                : 'Pre-configured for Lagotto Romagnolo in Emilia-Romagna (May 2027). Send to a specific breeder or open to verified breeders.'}
+                ? 'Nessun acquisto diretto: ogni candidatura avvia un colloquio conoscitivo nel rispetto della privacy.'
+                : 'No direct animal sales: every application starts an introductory conversation respecting your privacy.'}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label
-                htmlFor="app-breeder"
-                className="block text-xs font-semibold text-[#171D26] mb-1.5"
-              >
-                {isIt ? 'Destinatario' : 'Recipient'}
-              </label>
-              <select
-                id="app-breeder"
-                value={selectedBreederId}
-                onChange={(e) => {
-                  setSelectedBreederId(e.target.value);
-                  if (e.target.value === 'open_verified') {
-                    setSelectedLitterId('');
-                  }
-                }}
-                className="w-full h-11 px-3 rounded-[8px] border border-[#626D7B] text-sm bg-white text-[#171D26]"
-              >
-                {state.breeders.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.kennelName} ({b.city})
-                  </option>
-                ))}
-                <option value="open_verified">
-                  {isIt
-                    ? 'Aperto ai profili verificati compatibili'
-                    : 'Open to verified compatible breeders'}
-                </option>
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="app-breed"
-                className="block text-xs font-semibold text-[#171D26] mb-1.5"
-              >
-                {isIt ? 'Razza' : 'Breed'}
-              </label>
-              <select
-                id="app-breed"
-                value={breed}
-                onChange={(e) => setBreed(e.target.value)}
-                className="w-full h-11 px-3 rounded-[8px] border border-[#626D7B] text-sm bg-white text-[#171D26]"
-              >
-                <option value="Lagotto Romagnolo">Lagotto Romagnolo</option>
-                <option value="Border Collie">Border Collie</option>
-                <option value="Australian Shepherd">Australian Shepherd</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label
-                htmlFor="app-region"
-                className="block text-xs font-semibold text-[#171D26] mb-1.5"
-              >
-                {isIt ? 'Territorio / Regione' : 'Region'}
-              </label>
-              <input
-                id="app-region"
-                type="text"
-                value={region}
-                onChange={(e) => setRegion(e.target.value)}
-                className="w-full h-11 px-3 rounded-[8px] border border-[#626D7B] text-sm bg-white text-[#171D26]"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="app-period"
-                className="block text-xs font-semibold text-[#171D26] mb-1.5"
-              >
-                {isIt ? 'Periodo desiderato' : 'Preferred timeframe'}
-              </label>
-              <input
-                id="app-period"
-                type="text"
-                value={desiredPeriod}
-                onChange={(e) => setDesiredPeriod(e.target.value)}
-                className="w-full h-11 px-3 rounded-[8px] border border-[#626D7B] text-sm bg-white text-[#171D26]"
-              />
-            </div>
-          </div>
-
-          <div>
-            <span className="block text-xs font-semibold text-[#171D26] mb-2">
-              {isIt ? 'Attività desiderate' : 'Desired activities'}
-            </span>
-            <div className="flex flex-wrap gap-2">
-              {[
-                'Nosework',
-                'Mantrailing',
-                'Vita in famiglia',
-                'Escursioni',
-                'Ricerca tartufo',
-              ].map((act) => {
-                const active = desiredActivities.includes(act);
-                return (
-                  <button
-                    key={act}
-                    type="button"
-                    onClick={() => toggleActivity(act)}
-                    className={`px-3.5 py-1.5 rounded-[10px] text-xs font-semibold border cursor-pointer min-h-[38px] transition-colors ${
-                      active
-                        ? 'bg-[#171D26] text-[#F8F8F4] border-[#171D26] dark-focus-surface'
-                        : 'bg-[#F8F8F4] text-[#343D49] border-[#CDD2D9] hover:bg-[#E8EBEF]'
-                    }`}
-                  >
-                    {act}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div>
-            <label
-              htmlFor="app-exp"
-              className="block text-xs font-semibold text-[#171D26] mb-1.5"
-            >
-              {isIt ? 'Esperienza e contesto familiare' : 'Experience & household context'}
-            </label>
-            <textarea
-              id="app-exp"
-              rows={3}
-              value={experienceIt}
-              onChange={(e) => setExperienceIt(e.target.value)}
-              className="w-full p-3 rounded-[8px] border border-[#626D7B] text-sm bg-white text-[#171D26]"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="app-avail"
-              className="block text-xs font-semibold text-[#171D26] mb-1.5"
-            >
-              {isIt ? 'Disponibilità al colloquio' : 'Interview availability'}
-            </label>
-            <input
-              id="app-avail"
-              type="text"
-              value={interviewAvailability}
-              onChange={(e) => setInterviewAvailability(e.target.value)}
-              className="w-full h-11 px-3 rounded-[8px] border border-[#626D7B] text-sm bg-white text-[#171D26]"
-            />
-          </div>
-
-          <div className="p-4 rounded-2xl bg-[#E8EBEF] border border-[#CDD2D9] text-xs text-[#171D26] flex items-start gap-2.5">
-            <Lock className="w-4 h-4 text-[#963818] shrink-0 mt-0.5" aria-hidden="true" />
-            <span>
-              {isIt
-                ? 'I tuoi recapiti personali (email e telefono) e il riepilogo privato di orientamento restano nascosti fino all’accettazione reciproca del colloquio.'
-                : 'Your personal contact details and private orientation summary remain hidden until mutual interview acceptance.'}
-            </span>
-          </div>
-
-          <button
-            type="submit"
-            className="w-full px-6 py-3.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-sm font-bold cursor-pointer min-h-[48px] transition-colors"
-          >
-            {isIt ? 'Invia candidatura' : 'Submit application'}
-          </button>
-        </form>
+          <BreederApplicationForm
+            mode={selectedLitter ? 'litter' : 'general'}
+            litter={selectedLitter}
+            allowRecipientSelect={!selectedLitter}
+            initialBreederId={selectedBreederId}
+            initialBreed={breed}
+            initialRegion={region}
+            initialDesiredPeriod={desiredPeriod}
+            idPrefix="breeders-page-app"
+            onClearLitterSelection={() => setSelectedLitterId('')}
+          />
+        </section>
 
         {/* Active Applications */}
         <aside className="lg:col-span-5 kynexa-card-light p-6 space-y-4">
@@ -481,7 +310,7 @@ export const BreedersPage: React.FC = () => {
                             onClick={() =>
                               respondApplicationAsApplicant(app.id, 'accept_interview')
                             }
-                            className="px-4 py-1.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer transition-colors"
+                            className="px-4 py-1.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer transition-colors"
                           >
                             {isIt ? 'Accetta colloquio' : 'Accept interview'}
                           </button>
@@ -532,7 +361,7 @@ export const BreedersPage: React.FC = () => {
                           onClick={() =>
                             respondApplicationAsApplicant(app.id, 'accept_group_meeting')
                           }
-                          className="px-4 py-1.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer transition-colors"
+                          className="px-4 py-1.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer transition-colors"
                         >
                           {isIt ? 'Partecipa all’incontro' : 'Join meeting'}
                         </button>
@@ -571,7 +400,7 @@ export const BreedersPage: React.FC = () => {
                               onClick={() =>
                                 respondBreederReferralConsent(app.id, 'authorized')
                               }
-                              className="px-3.5 py-1.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer transition-colors"
+                              className="px-3.5 py-1.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer transition-colors"
                             >
                               {isIt ? 'Autorizza passaggio' : 'Authorize handover'}
                             </button>

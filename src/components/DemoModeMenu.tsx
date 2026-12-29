@@ -91,9 +91,14 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
           }`}
           aria-haspopup="dialog"
           aria-expanded={open}
-          title={`${t.nav.signIn} · ${activeAccount.name} (${t.demoMenu.roles[activeAccount.activeRole]})`}
+          aria-label={t.nav.demoTools}
+          title={`${t.nav.demoTools} · ${activeAccount.name} (${t.demoMenu.roles[activeAccount.activeRole]})`}
         >
-          <span>{t.nav.signIn}</span>
+          <SlidersHorizontal
+            className={`w-3.5 h-3.5 ${darkSurface ? 'text-[#FF6B35]' : 'text-[#BD431A]'}`}
+            aria-hidden="true"
+          />
+          <span className="hidden xl:inline">{t.nav.demoTools}</span>
         </button>
       ) : (
         <button
@@ -227,11 +232,17 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
                           switchActiveRole(role);
                           setOpen(false);
                           onAfterAction?.();
-                          navigate('dashboard');
+                          if (role === 'trainer') {
+                            navigate('trainer_workspace');
+                          } else if (role === 'breeder') {
+                            navigate('breeder_workspace');
+                          } else {
+                            navigate('dashboard');
+                          }
                         }}
                         className={`px-4 py-2 rounded-[12px] text-xs font-semibold cursor-pointer min-h-[42px] whitespace-nowrap transition-colors ${
                           active
-                            ? 'bg-[#FF6B35] text-[#171D26]'
+                            ? 'bg-[#FF6B35] text-[#FFFFFF]'
                             : 'bg-[#FFFFFF] border border-[#D9DEE5] text-[#171D26] hover:border-[#BD431A]'
                         }`}
                       >
@@ -287,7 +298,7 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
                 <button
                   type="button"
                   onClick={handleLoadBolognaScenario}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-semibold cursor-pointer min-h-[44px]"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#FFFFFF] text-xs font-semibold cursor-pointer min-h-[44px]"
                 >
                   <Sparkles className="w-4 h-4" aria-hidden="true" />
                   <span>{t.demoMenu.scenarioBtn}</span>

@@ -1,9 +1,15 @@
 import React, {useState} from 'react';
-import {ArrowLeft, ArrowRight, BookOpen} from 'lucide-react';
+import {ArrowLeft, ArrowRight, BookOpen, GraduationCap} from 'lucide-react';
 import {ImageWithFallback} from '../components/ImageWithFallback';
+import {Breadcrumbs} from '../components/navigation/Breadcrumbs';
 import {useKynexa} from '../context/KynexaContext';
+import {ACADEMY_INSTRUCTORS, ACADEMY_RAW_COURSES} from '../data/academyData';
 import {copy} from '../i18n/translations';
 import {formatLocalDate} from '../utils/dateUtils';
+import {
+  getRelatedArticlesForArticle,
+  getRelatedCoursesForArticle,
+} from '../utils/discoverySelectors';
 
 export const MagazinePage: React.FC<{isDetail?: boolean}> = ({isDetail}) => {
   const {state, nav, navigate} = useKynexa();
@@ -13,16 +19,48 @@ export const MagazinePage: React.FC<{isDetail?: boolean}> = ({isDetail}) => {
   const [cityFilter, setCityFilter] = useState('Tutte');
 
   if (isDetail && nav.detailId) {
-    const article =
-      state.articles.find((a) => a.slug === nav.detailId) || state.articles[0];
+    const article = state.articles.find((a) => a.slug === nav.detailId);
+    if (!article) {
+      return (
+        <div className="max-w-3xl mx-auto px-4 sm:px-8 py-12 space-y-4">
+          <Breadcrumbs detailLabel={isIt ? 'Non trovato' : 'Not found'} />
+          <div className="kynexa-card-light p-8 space-y-3">
+            <h1 className="kynexa-h3 text-[#171D26]">
+              {isIt ? 'Articolo non trovato' : 'Article not found'}
+            </h1>
+            <p className="text-sm text-[#485361]">
+              {isIt
+                ? 'L’articolo richiesto non esiste o è stato spostato.'
+                : 'The requested article does not exist or has moved.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => navigate('magazine')}
+              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer"
+            >
+              {isIt ? 'Torna al Magazine' : 'Back to Magazine'}
+            </button>
+          </div>
+        </div>
+      );
+    }
     const paragraphs = isIt ? article.bodyIt : article.bodyEn;
+    const relatedCourses = getRelatedCoursesForArticle(
+      article,
+      ACADEMY_RAW_COURSES,
+      ACADEMY_INSTRUCTORS
+    );
+    const otherArticles = getRelatedArticlesForArticle(article, state.articles);
+    const activityCity =
+      article.city === 'Emilia-Romagna' ? 'Bologna' : article.city;
 
     return (
-      <article className="max-w-4xl mx-auto px-4 sm:px-8 py-10 space-y-8">
+      <article className="max-w-4xl mx-auto px-4 sm:px-8 py-10 space-y-6">
+        <Breadcrumbs detailLabel={isIt ? article.titleIt : article.titleEn} />
         <button
           type="button"
           onClick={() => navigate('magazine')}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#BD431A] hover:underline cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#BD431A] hover:underline cursor-pointer min-h-[40px]"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           <span>{isIt ? 'Torna al Magazine' : 'Back to Magazine'}</span>
@@ -91,15 +129,15 @@ export const MagazinePage: React.FC<{isDetail?: boolean}> = ({isDetail}) => {
           </h2>
           <p className="text-sm text-[#343D49]">
             {isIt
-              ? 'Ogni articolo Kynexa rimanda direttamente a un professionista verificato, a una domanda attiva nella tua zona o agli eventi pertinenti.'
-              : 'Every Kynexa article links directly to a verified specialist, an active local demand, or related workshops.'}
+              ? 'Ogni articolo KineXa rimanda direttamente ai professionisti collegati, alle attività pertinenti o a una nuova richiesta sul territorio.'
+              : 'Every KineXa article links directly to connected specialists, related activities, or a new local request.'}
           </p>
           <div className="flex flex-wrap gap-3">
             {article.linkedTrainerId && (
               <button
                 type="button"
                 onClick={() => navigate('trainer_detail', article.linkedTrainerId)}
-                className="px-5 py-2.5 rounded-[12px] bg-[#171D26] hover:bg-[#252D38] text-[#F8F8F4] text-xs font-semibold cursor-pointer min-h-[40px] dark-focus-surface transition-colors"
+                className="px-5 py-2.5 rounded-[12px] bg-[#171D26] hover:bg-[#252D38] text-[#F8F8F4] text-xs font-semibold cursor-pointer min-h-[44px] dark-focus-surface transition-colors"
               >
                 {isIt ? 'Vedi profilo dell’autore' : 'View author profile'}
               </button>
@@ -108,7 +146,7 @@ export const MagazinePage: React.FC<{isDetail?: boolean}> = ({isDetail}) => {
               <button
                 type="button"
                 onClick={() => navigate('breeder_detail', article.linkedBreederId)}
-                className="px-5 py-2.5 rounded-[12px] bg-[#171D26] hover:bg-[#252D38] text-[#F8F8F4] text-xs font-semibold cursor-pointer min-h-[40px] dark-focus-surface transition-colors"
+                className="px-5 py-2.5 rounded-[12px] bg-[#171D26] hover:bg-[#252D38] text-[#F8F8F4] text-xs font-semibold cursor-pointer min-h-[44px] dark-focus-surface transition-colors"
               >
                 {isIt ? 'Vedi profilo allevamento' : 'View breeder profile'}
               </button>
@@ -116,28 +154,94 @@ export const MagazinePage: React.FC<{isDetail?: boolean}> = ({isDetail}) => {
             <button
               type="button"
               onClick={() =>
-                navigate('requests', undefined, {
+                navigate('events', undefined, {
                   discipline: article.discipline,
-                  city: article.city === 'Emilia-Romagna' ? 'Bologna' : article.city,
-                  date: '2027-05-15',
-                  language: state.language === 'it' ? 'IT' : 'EN',
+                  city: activityCity,
                 })
               }
-              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer min-h-[40px] transition-colors"
+              className="px-5 py-2.5 rounded-[12px] border border-[#626D7B] bg-white hover:bg-[#F8F8F4] text-[#171D26] text-xs font-semibold cursor-pointer min-h-[44px] transition-colors"
             >
-              {isIt
-                ? `Apri richiesta per ${article.discipline} (${article.city})`
-                : `Open demand for ${article.discipline} (${article.city})`}
+              {isIt ? 'Vedi attività correlate' : 'View related activities'}
             </button>
             <button
               type="button"
-              onClick={() => navigate('events')}
-              className="px-5 py-2.5 rounded-[12px] border border-[#626D7B] bg-white hover:bg-[#F8F8F4] text-[#171D26] text-xs font-semibold cursor-pointer min-h-[40px] transition-colors"
+              onClick={() =>
+                navigate('requests', undefined, {
+                  discipline: article.discipline,
+                  city: activityCity,
+                  language: state.language === 'it' ? 'IT' : 'EN',
+                  requestMode: 'group',
+                })
+              }
+              className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
             >
-              {isIt ? 'Esplora eventi collegati' : 'Explore related events'}
+              {isIt
+                ? `Richiedi un'attività di ${article.discipline}`
+                : `Request a ${article.discipline} activity`}
             </button>
           </div>
         </aside>
+
+        {/* Related Academy Courses (only genuinely linked) */}
+        {relatedCourses.length > 0 && (
+          <section className="space-y-4 pt-2">
+            <h2 className="text-lg font-display font-bold text-[#171D26] flex items-center gap-2">
+              <GraduationCap className="w-5 h-5 text-[#BD431A]" aria-hidden="true" />
+              <span>
+                {isIt ? 'Corsi correlati in Academy' : 'Related Academy courses'}
+              </span>
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {relatedCourses.map((course) => (
+                <button
+                  key={course.id}
+                  type="button"
+                  onClick={() => navigate('academy_course_detail', course.slug)}
+                  className="text-left kynexa-card-light p-4 space-y-2 hover:border-[#BD431A]/60 transition-colors cursor-pointer"
+                >
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#BD431A]">
+                    Academy
+                  </p>
+                  <p className="text-sm font-bold text-[#171D26] leading-snug">
+                    {isIt ? course.titleIt : course.titleEn}
+                  </p>
+                  <p className="text-xs text-[#485361] line-clamp-2">
+                    {isIt ? course.subtitleIt : course.subtitleEn}
+                  </p>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Other Editorial Articles */}
+        {otherArticles.length > 0 && (
+          <section className="space-y-4 pt-4 border-t border-[#D9DEE5]">
+            <h2 className="text-lg font-display font-bold text-[#171D26]">
+              {isIt ? 'Altri articoli dal Magazine' : 'More from the Magazine'}
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {otherArticles.map((other) => (
+                <button
+                  key={other.slug}
+                  type="button"
+                  onClick={() => navigate('article_detail', other.slug)}
+                  className="text-left kynexa-card-light p-4 space-y-1.5 hover:border-[#BD431A]/60 transition-colors cursor-pointer"
+                >
+                  <p className="text-[11px] font-semibold text-[#BD431A]">
+                    {isIt ? other.categoryIt : other.categoryEn}
+                  </p>
+                  <p className="text-sm font-bold text-[#171D26] leading-snug">
+                    {isIt ? other.titleIt : other.titleEn}
+                  </p>
+                  <p className="text-xs text-[#485361]">
+                    {other.authorName} · {other.readTimeMin} min
+                  </p>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
       </article>
     );
   }
@@ -149,7 +253,8 @@ export const MagazinePage: React.FC<{isDetail?: boolean}> = ({isDetail}) => {
   );
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-8 py-10 space-y-8">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-8 py-8 sm:py-10 space-y-8">
+      <Breadcrumbs />
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1.5">
           <p className="kynexa-eyebrow text-[#BD431A]">

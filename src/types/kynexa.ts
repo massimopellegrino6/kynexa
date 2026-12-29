@@ -22,6 +22,7 @@ export type PageRoute =
   | 'academy_course_detail'
   | 'requests'
   | 'events'
+  | 'professionals'
   | 'breeders'
   | 'litters'
   | 'litter_detail'
@@ -31,10 +32,26 @@ export type PageRoute =
   | 'orientation'
   | 'magazine'
   | 'dashboard'
+  | 'my_dogs'
+  | 'my_activities'
+  | 'my_requests'
+  | 'my_applications'
+  | 'trainer_workspace'
+  | 'trainer_opportunities'
+  | 'trainer_events'
+  | 'trainer_requests'
+  | 'trainer_availability'
+  | 'trainer_economics'
+  | 'breeder_workspace'
+  | 'breeder_litters'
+  | 'breeder_applications'
+  | 'breeder_handovers'
+  | 'breeder_families'
   | 'trainer_detail'
   | 'breeder_detail'
   | 'dog_detail'
-  | 'article_detail';
+  | 'article_detail'
+  | 'not_found';
 
 export type ExploreTab = 'all' | 'events' | 'trainers' | 'breeders' | 'dogs';
 
@@ -479,6 +496,9 @@ export interface SearchFilters {
   academyQuery?: string;
   litterBreed?: string;
   litterPeriod?: string;
+  personalSection?: 'group' | 'individual' | 'applications' | 'handovers';
+  handoverLitterId?: string;
+  handoverPuppyId?: string;
 }
 
 export interface KynexaState {

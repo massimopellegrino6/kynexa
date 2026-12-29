@@ -202,7 +202,7 @@ export const CollectiveDemandCard: React.FC<CollectiveDemandCardProps> = ({
             onClick={() => navigate('events', proposal.id)}
             className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[12px] text-xs font-semibold cursor-pointer min-h-[44px] transition-colors ${
               isDark
-                ? 'bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26]'
+                ? 'bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#FFFFFF]'
                 : 'bg-[#171D26] hover:bg-[#252D38] text-[#F8F8F4]'
             }`}
           >
@@ -345,8 +345,8 @@ export const CollectiveDemandCard: React.FC<CollectiveDemandCardProps> = ({
           }
           className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[12px] text-xs font-semibold cursor-pointer min-h-[44px] transition-colors ${
             isDark
-              ? 'border border-[#FF6B35]/70 text-[#F8F8F4] hover:bg-[#FF6B35] hover:text-[#171D26]'
-              : 'bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26]'
+              ? 'border border-[#FF6B35]/70 text-[#F8F8F4] hover:bg-[#FF6B35] hover:text-[#FFFFFF]'
+              : 'bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#FFFFFF]'
           }`}
         >
           <span>{t.collectiveCard.joinDemand}</span>
@@ -356,7 +356,7 @@ export const CollectiveDemandCard: React.FC<CollectiveDemandCardProps> = ({
         {isTrainerView && (
           <button
             type="button"
-            onClick={() => navigate('dashboard')}
+            onClick={() => navigate('trainer_workspace')}
             className={`w-full px-4 py-2 rounded-[12px] border text-xs font-semibold cursor-pointer min-h-[40px] transition-colors ${
               isDark
                 ? 'border-[#343D49] text-[#E8EBEF] hover:bg-[#171D26]'

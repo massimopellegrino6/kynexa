@@ -132,7 +132,7 @@ export const OwnerDashboard: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowNewDog(!showNewDog)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer min-h-[40px] transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer min-h-[40px] transition-colors"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{isIt ? 'Aggiungi cane' : 'Add dog'}</span>
@@ -386,7 +386,7 @@ export const OwnerDashboard: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => acceptWaitlistOffer(prop.id)}
-                            className="px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer min-h-[40px] transition-colors"
+                            className="px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer min-h-[40px] transition-colors"
                           >
                             {isIt ? 'Accetta posto' : 'Accept seat'}
                           </button>
@@ -437,7 +437,7 @@ export const OwnerDashboard: React.FC = () => {
                                 activeNonArchivedDogs[0]?.id
                               )
                             }
-                            className="px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer min-h-[40px] transition-colors"
+                            className="px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer min-h-[40px] transition-colors"
                           >
                             {needsReconfirm
                               ? isIt
@@ -662,7 +662,7 @@ export const OwnerDashboard: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => acceptHandoverInvite(inv.token, true)}
-                      className="px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] font-semibold cursor-pointer min-h-[38px] transition-colors"
+                      className="px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] font-semibold cursor-pointer min-h-[38px] transition-colors"
                     >
                       {isIt
                         ? 'Accetta scheda + gruppo cucciolata'

@@ -14,8 +14,8 @@
     --color-primary: var(--brand-orange);
     --color-on-primary: var(--brand-midnight);
     --color-primary-hover: #E65320;
-    --color-primary-active: #963818;
-    --color-on-primary-active: #FFFFFF;
+    --color-primary-active: #D44818;
+    --color-on-primary-active: var(--brand-midnight);
     --color-accent: var(--brand-lime);
     --color-on-accent: var(--brand-midnight);
     --color-accent-ink: #697F18;

@@ -7,12 +7,14 @@ import {
   MapPin,
   ShieldCheck,
 } from 'lucide-react';
+import {BreederApplicationForm} from '../components/applications/BreederApplicationForm';
 import {ImageWithFallback} from '../components/ImageWithFallback';
 import {LitterCommunityPreview} from '../components/litters/LitterCommunityPreview';
 import {LitterParents} from '../components/litters/LitterParents';
 import {LitterPuppyGrid} from '../components/litters/LitterPuppyGrid';
 import {LitterStatusBadge} from '../components/litters/LitterStatusBadge';
 import {LitterTimelinePreview} from '../components/litters/LitterTimelinePreview';
+import {Breadcrumbs} from '../components/navigation/Breadcrumbs';
 import {useKynexa} from '../context/KynexaContext';
 import {litterCopy} from '../i18n/litterTranslations';
 import type {PublicLitterProjection} from '../types/litters';
@@ -33,13 +35,7 @@ import {
 } from '../utils/litterUtils';
 
 export const LitterDetailPage: React.FC = () => {
-  const {
-    state,
-    nav,
-    activeAccount,
-    navigate,
-    submitBreederApplication,
-  } = useKynexa();
+  const {state, nav, activeAccount, navigate} = useKynexa();
   const isIt = state.language === 'it';
   const t = litterCopy[state.language];
 
@@ -52,18 +48,6 @@ export const LitterDetailPage: React.FC = () => {
   );
 
   const [showApplyForm, setShowApplyForm] = useState(false);
-  const [experienceText, setExperienceText] = useState(
-    isIt
-      ? 'Famiglia attenta alla crescita serena e alla comunicazione cinofila, con tempo quotidiano dedicato.'
-      : 'Family committed to thoughtful puppy development and daily enrichment.'
-  );
-  const [interviewAvail, setInterviewAvail] = useState(
-    isIt ? 'Feriali dopo le 18:00 o sabato mattina' : 'Weekdays after 6 PM or Saturday mornings'
-  );
-  const [desiredActivities, setDesiredActivities] = useState<string[]>([
-    'Vita in famiglia',
-    'Nosework',
-  ]);
 
   if (!litter) {
     return (
@@ -220,59 +204,11 @@ export const LitterDetailPage: React.FC = () => {
   const appsOpen = isLitterApplicationsOpen(litter);
   const historical = isLitterHistorical(litter);
 
-  const toggleActivity = (act: string) => {
-    setDesiredActivities((prev) =>
-      prev.includes(act) ? prev.filter((a) => a !== act) : [...prev, act]
-    );
-  };
-
-  const handleApplySubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const res = submitBreederApplication({
-      breederId: litter.breederId,
-      litterId: litter.id,
-      breed: litter.breed,
-      region: litter.region,
-      desiredPeriod: litter.plannedPeriod,
-      experienceIt: experienceText,
-      experienceEn: experienceText,
-      desiredActivities,
-      interviewAvailabilityIt: interviewAvail,
-      interviewAvailabilityEn: interviewAvail,
-    });
-    if (res.ok) {
-      setShowApplyForm(false);
-    }
-  };
-
   return (
     <div className="max-w-[1440px] mx-auto px-4 sm:px-8 py-8 sm:py-10 space-y-10">
       {/* Breadcrumb & Breeder Preview Banner */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav
-          aria-label="Breadcrumb"
-          className="flex flex-wrap items-center gap-2 text-xs text-[#485361]"
-        >
-          <button
-            type="button"
-            onClick={() => navigate('home')}
-            className="hover:text-[#BD431A] font-medium cursor-pointer"
-          >
-            {t.detail.breadcrumbHome}
-          </button>
-          <span aria-hidden="true">/</span>
-          <button
-            type="button"
-            onClick={() => navigate('litters')}
-            className="hover:text-[#BD431A] font-medium cursor-pointer"
-          >
-            {t.detail.breadcrumbLitters}
-          </button>
-          <span aria-hidden="true">/</span>
-          <span className="font-semibold text-[#171D26] truncate max-w-[26ch]">
-            {isIt ? projection.titleIt : projection.titleEn}
-          </span>
-        </nav>
+        <Breadcrumbs detailLabel={isIt ? projection.titleIt : projection.titleEn} />
 
         <div className="flex items-center gap-2">
           <button
@@ -461,111 +397,35 @@ export const LitterDetailPage: React.FC = () => {
               !historical && (
                 <>
                   {!showApplyForm ? (
-                    <button
-                      type="button"
-                      onClick={() => setShowApplyForm(true)}
-                      className="px-6 py-3 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
-                    >
-                      {t.detail.applyCta}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setShowApplyForm(true)}
+                        className="px-6 py-3 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
+                      >
+                        {t.detail.applyCta}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => navigate('orientation')}
+                        className="px-5 py-3 rounded-[12px] border border-[#626D7B] bg-white hover:bg-[#E8EBEF] text-xs font-semibold text-[#171D26] cursor-pointer min-h-[44px] transition-colors"
+                      >
+                        {isIt
+                          ? 'Prima di accogliere un cane'
+                          : 'Before welcoming a dog'}
+                      </button>
+                    </div>
                   ) : (
-                    <form
-                      onSubmit={handleApplySubmit}
-                      className="space-y-4 pt-2 border-t border-[#E8EBEF]"
-                    >
-                      <div>
-                        <span className="block text-xs font-semibold text-[#171D26] mb-2">
-                          {isIt ? 'Interessi e stile di vita' : 'Lifestyle & activities'}
-                        </span>
-                        <div className="flex flex-wrap gap-2">
-                          {[
-                            'Vita in famiglia',
-                            'Nosework',
-                            'Escursioni',
-                            'Mantrailing',
-                          ].map((act) => {
-                            const active = desiredActivities.includes(act);
-                            return (
-                              <button
-                                key={act}
-                                type="button"
-                                onClick={() => toggleActivity(act)}
-                                className={`px-3 py-1.5 rounded-[8px] text-xs font-semibold border cursor-pointer ${
-                                  active
-                                    ? 'bg-[#171D26] text-[#F8F8F4] border-[#171D26]'
-                                    : 'bg-[#F8F8F4] text-[#343D49] border-[#CDD2D9]'
-                                }`}
-                              >
-                                {act}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="litter-apply-exp"
-                          className="block text-xs font-semibold text-[#171D26] mb-1"
-                        >
-                          {isIt
-                            ? 'Esperienza e contesto quotidiano'
-                            : 'Experience & daily routine'}
-                        </label>
-                        <textarea
-                          id="litter-apply-exp"
-                          rows={3}
-                          value={experienceText}
-                          onChange={(e) => setExperienceText(e.target.value)}
-                          className="w-full p-3 rounded-[8px] border border-[#626D7B] bg-white text-sm text-[#171D26]"
-                          required
-                        />
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="litter-apply-avail"
-                          className="block text-xs font-semibold text-[#171D26] mb-1"
-                        >
-                          {isIt
-                            ? 'Disponibilità al colloquio conoscitivo'
-                            : 'Introductory interview availability'}
-                        </label>
-                        <input
-                          id="litter-apply-avail"
-                          type="text"
-                          value={interviewAvail}
-                          onChange={(e) => setInterviewAvail(e.target.value)}
-                          className="w-full h-11 px-3 rounded-[8px] border border-[#626D7B] bg-white text-sm text-[#171D26]"
-                          required
-                        />
-                      </div>
-
-                      <div className="p-3 rounded-xl bg-[#E8EBEF] border border-[#CDD2D9] text-xs text-[#343D49] flex items-start gap-2">
-                        <Lock className="w-4 h-4 text-[#963818] shrink-0 mt-0.5" aria-hidden="true" />
-                        <span>
-                          {isIt
-                            ? 'Nessun recapito personale viene condiviso prima dell’accettazione reciproca del colloquio.'
-                            : 'Personal contact details remain hidden until mutual interview consent.'}
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap gap-2">
-                        <button
-                          type="submit"
-                          className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer min-h-[42px]"
-                        >
-                          {t.detail.applyCta}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setShowApplyForm(false)}
-                          className="px-4 py-2.5 rounded-[12px] border border-[#626D7B] bg-white hover:bg-[#E8EBEF] text-xs font-semibold text-[#171D26] cursor-pointer min-h-[42px]"
-                        >
-                          {isIt ? 'Annulla' : 'Cancel'}
-                        </button>
-                      </div>
-                    </form>
+                    <div className="pt-2 border-t border-[#E8EBEF]">
+                      <BreederApplicationForm
+                        mode="litter"
+                        litter={litter}
+                        idPrefix={`litter-app-${litter.id}`}
+                        submitLabel={t.detail.applyCta}
+                        onCancel={() => setShowApplyForm(false)}
+                        onSubmitted={() => setShowApplyForm(false)}
+                      />
+                    </div>
                   )}
                 </>
               )

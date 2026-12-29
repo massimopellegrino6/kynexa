@@ -145,7 +145,7 @@ export const AcademyFilterPanel: React.FC<AcademyFilterPanelProps> = ({
   const chipClass = (active: boolean) =>
     `inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] text-xs font-semibold border transition-colors cursor-pointer min-h-[40px] ${
       active
-        ? 'bg-[#FF6B35] border-[#FF6B35] text-[#171D26]'
+        ? 'bg-[#FF6B35] border-[#FF6B35] text-[#FFFFFF]'
         : 'bg-[#FFFFFF] border-[#D9DEE5] text-[#171D26] hover:border-[#BD431A]'
     }`;
 

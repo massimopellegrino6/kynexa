@@ -79,7 +79,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({
           className="absolute inset-0 flex items-center justify-center pointer-events-none"
           aria-hidden="true"
         >
-          <span className="w-11 h-11 rounded-full border border-[#F8F8F4]/90 bg-[#171D26]/50 backdrop-blur-[2px] flex items-center justify-center text-[#F8F8F4] transition-all duration-200 group-hover:scale-105 group-hover:bg-[#FF6B35] group-hover:border-[#FF6B35] group-hover:text-[#171D26]">
+          <span className="w-11 h-11 rounded-full border border-[#F8F8F4]/90 bg-[#171D26]/50 backdrop-blur-[2px] flex items-center justify-center text-[#F8F8F4] transition-all duration-200 group-hover:scale-105 group-hover:bg-[#FF6B35] group-hover:border-[#FF6B35] group-hover:text-[#FFFFFF]">
             <Play className="w-4 h-4 fill-current ml-0.5" />
           </span>
         </span>

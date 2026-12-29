@@ -19,7 +19,7 @@ export const ProfessionalsPreview: React.FC = () => {
           title={t.title}
           subtitle={t.subtitle}
           actionLabel={t.ctaAll}
-          onAction={() => navigate('explore', undefined, {tab: 'trainers'})}
+          onAction={() => navigate('professionals', undefined, {tab: 'trainers'})}
         />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
@@ -100,7 +100,7 @@ export const ProfessionalsPreview: React.FC = () => {
                     }
                     className="text-xs font-semibold text-[#BD431A] hover:underline cursor-pointer py-1 min-h-[38px]"
                   >
-                    {t.requestCity}
+                    {isIt ? 'Richiedi un servizio' : 'Request a service'}
                   </button>
                 </div>
               </article>

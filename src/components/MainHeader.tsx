@@ -1,40 +1,43 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {
-  BookOpen,
-  CalendarDays,
-  ChevronDown,
   ChevronRight,
-  Compass,
-  GraduationCap,
-  HeartHandshake,
   Menu,
-  MessageSquarePlus,
-  Sparkles,
-  Users,
+  Search,
+  UserCircle,
   X,
 } from 'lucide-react';
 import {useKynexa} from '../context/KynexaContext';
 import {copy} from '../i18n/translations';
+import {
+  getActivePrimaryNav,
+  getDesktopPrimaryNavItems,
+  hasDarkHeader,
+  hasHeroHeader as getHasHeroHeader,
+} from '../navigation/navigationSelectors';
+import {buildUrlFromRoute} from '../navigation/routeCodec';
 import {BrandMark} from './BrandMark';
 import {DemoModeMenu} from './DemoModeMenu';
-
-type DropdownKey = 'explore' | 'breeders' | 'community' | null;
+import {NavIcon} from './navigation/NavIcon';
 
 export const MainHeader: React.FC = () => {
   const {state, nav, navigate, setLanguage, activeAccount} = useKynexa();
   const [scrolled, setScrolled] = useState(false);
-  const [openDropdown, setOpenDropdown] = useState<DropdownKey>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const headerRef = useRef<HTMLElement | null>(null);
   const mobileToggleRef = useRef<HTMLButtonElement | null>(null);
-  const firstMobileLinkRef = useRef<HTMLButtonElement | null>(null);
+  const firstMobileLinkRef = useRef<HTMLAnchorElement | null>(null);
 
   const t = copy[state.language];
-  const hasHeroHeader = nav.route === 'home' || nav.route === 'academy';
-  const isCourseDetailHeader = nav.route === 'academy_course_detail';
+  const isIt = state.language === 'it';
+
+  const hasHeroHeader = getHasHeroHeader(nav.route);
+  const isDarkRouteHeader = hasDarkHeader(nav.route);
   const isTransparentHero = hasHeroHeader && !scrolled;
-  const isDarkSurface = isTransparentHero || isCourseDetailHeader;
+  const isDarkSurface = isTransparentHero || isDarkRouteHeader;
+
+  const primaryItems = getDesktopPrimaryNavItems(state.language);
+  const activePrimary = getActivePrimaryNav(nav.route);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 36);
@@ -46,17 +49,13 @@ export const MainHeader: React.FC = () => {
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
       if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
-        setOpenDropdown(null);
         setMobileMenuOpen(false);
       }
     };
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (mobileMenuOpen) {
-          setMobileMenuOpen(false);
-          mobileToggleRef.current?.focus();
-        }
-        setOpenDropdown(null);
+      if (e.key === 'Escape' && mobileMenuOpen) {
+        setMobileMenuOpen(false);
+        mobileToggleRef.current?.focus();
       }
     };
     document.addEventListener('mousedown', handleOutside);
@@ -75,304 +74,109 @@ export const MainHeader: React.FC = () => {
     }
   }, [mobileMenuOpen]);
 
-  const runNav = (fn: () => void) => {
-    setOpenDropdown(null);
+  const handleLinkClick = (
+    e: React.MouseEvent<HTMLAnchorElement>,
+    fn: () => void
+  ) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+      return;
+    }
+    e.preventDefault();
     setMobileMenuOpen(false);
     fn();
   };
-
-  const goToAcademy = () => runNav(() => navigate('academy'));
-
-  const isExploreProfessionals =
-    (nav.route === 'explore' && nav.prefilledFilters?.tab === 'trainers') ||
-    nav.route === 'trainer_detail';
-  const isExploreGeneral = nav.route === 'explore' && !isExploreProfessionals;
-  const isAcademyActive =
-    nav.route === 'academy' || nav.route === 'academy_course_detail';
-  const isBreedersActive =
-    nav.route === 'breeders' ||
-    nav.route === 'breeder_detail' ||
-    nav.route === 'litters' ||
-    nav.route === 'litter_detail' ||
-    nav.route === 'litter_manage' ||
-    nav.route === 'litter_create' ||
-    nav.route === 'litter_edit' ||
-    nav.route === 'orientation';
-  const isCommunityActive = nav.route === 'events' || nav.route === 'requests';
-  const isMagazineActive =
-    nav.route === 'magazine' || nav.route === 'article_detail';
 
   const headerShellClass = hasHeroHeader
     ? scrolled
       ? 'fixed top-0 left-0 right-0 z-40 bg-[#F8F8F4]/96 backdrop-blur-md border-b border-[#D9DEE5] text-[#171D26] shadow-xs transition-all duration-200'
       : 'dark-focus-surface fixed top-0 left-0 right-0 z-40 bg-gradient-to-b from-[#0C1017]/68 via-[#171D26]/26 to-transparent text-[#F8F8F4] transition-all duration-200'
-    : isCourseDetailHeader
+    : isDarkRouteHeader
     ? 'dark-focus-surface sticky top-0 z-40 bg-[#171D26] border-b border-[#252D38] text-[#F8F8F4]'
     : 'sticky top-0 z-40 bg-[#F8F8F4]/96 backdrop-blur-md border-b border-[#D9DEE5] text-[#171D26]';
 
   const linkClass = (active: boolean) => {
     if (isDarkSurface) {
-      return `inline-flex items-center gap-1 py-2 px-1 text-[15px] leading-none border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[42px] ${
+      return `inline-flex items-center py-2 px-1 text-[15px] leading-none border-b-2 transition-colors whitespace-nowrap shrink-0 min-h-[42px] ${
         active
           ? 'border-[#FF6B35] text-[#FF6B35] font-semibold'
           : 'border-transparent text-[#F8F8F4]/95 hover:text-[#FF6B35] font-medium'
       }`;
     }
-    return `inline-flex items-center gap-1 py-2 px-1 text-[15px] leading-none border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[42px] ${
+    return `inline-flex items-center py-2 px-1 text-[15px] leading-none border-b-2 transition-colors whitespace-nowrap shrink-0 min-h-[42px] ${
       active
         ? 'border-[#BD431A] text-[#BD431A] font-semibold'
         : 'border-transparent text-[#171D26] hover:text-[#BD431A] font-medium'
     }`;
   };
 
+  const isAreaActive =
+    nav.route === 'dashboard' ||
+    nav.route === 'orientation' ||
+    nav.route === 'trainer_workspace' ||
+    nav.route === 'breeder_workspace' ||
+    nav.route === 'litter_create' ||
+    nav.route === 'litter_manage' ||
+    nav.route === 'litter_edit';
+
   return (
     <header ref={headerRef} className={headerShellClass}>
       <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-[5%] h-16 md:h-[74px] flex items-center justify-between gap-4">
-        {/* Left: KineXa Canine Motion Wordmark */}
-        <button
-          type="button"
-          onClick={() => runNav(() => navigate('home'))}
-          className="min-h-[44px] flex items-center whitespace-nowrap shrink-0 cursor-pointer"
+        {/* Left: KineXa Brand Wordmark -> / */}
+        <a
+          href={buildUrlFromRoute('home')}
+          onClick={(e) => handleLinkClick(e, () => navigate('home'))}
+          className="min-h-[44px] flex items-center whitespace-nowrap shrink-0"
           aria-label="KineXa Home"
         >
           <BrandMark variant={isDarkSurface ? 'light' : 'dark'} />
-        </button>
+        </a>
 
-        {/* Center: Desktop Primary Navigation */}
+        {/* Center: EXACTLY 5 Directly Clickable Primary Destinations (zero dropdowns) */}
         <nav
-          className="hidden min-[1160px]:flex items-center gap-5 xl:gap-7"
-          aria-label="Main navigation"
+          className="hidden min-[1160px]:flex items-center gap-6 xl:gap-8"
+          aria-label={isIt ? 'Navigazione principale' : 'Primary navigation'}
         >
-          {/* Esplora Dropdown */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() =>
-                setOpenDropdown((prev) => (prev === 'explore' ? null : 'explore'))
-              }
-              aria-expanded={openDropdown === 'explore'}
-              aria-haspopup="menu"
-              className={linkClass(isExploreGeneral)}
-            >
-              <span>{t.nav.explore}</span>
-              <ChevronDown
-                className={`w-3.5 h-3.5 transition-transform ${
-                  openDropdown === 'explore' ? 'rotate-180' : ''
-                }`}
-                aria-hidden="true"
-              />
-            </button>
-
-            {openDropdown === 'explore' && (
-              <div
-                role="menu"
-                className="absolute left-0 top-full mt-2 w-72 rounded-2xl bg-[#FFFFFF] border border-[#D9DEE5] shadow-xl p-2 text-[#171D26] z-50"
+          {primaryItems.map((item) => {
+            const isActive = activePrimary === item.id;
+            return (
+              <a
+                key={item.id}
+                href={item.href}
+                onClick={(e) => handleLinkClick(e, () => navigate(item.id))}
+                aria-current={isActive ? 'page' : undefined}
+                className={linkClass(isActive)}
               >
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() =>
-                    runNav(() => navigate('explore', undefined, {tab: 'all'}))
-                  }
-                  className="w-full text-left p-3 rounded-xl hover:bg-[#E8EBEF]/75 cursor-pointer transition-colors"
-                >
-                  <p className="text-sm font-semibold text-[#171D26]">
-                    {t.nav.exploreMenu.allLabel}
-                  </p>
-                  <p className="text-xs text-[#485361] mt-0.5 leading-snug">
-                    {t.nav.exploreMenu.allDesc}
-                  </p>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => runNav(() => navigate('events'))}
-                  className="w-full text-left p-3 rounded-xl hover:bg-[#E8EBEF]/75 cursor-pointer transition-colors"
-                >
-                  <p className="text-sm font-semibold text-[#171D26]">
-                    {t.nav.exploreMenu.eventsLabel}
-                  </p>
-                  <p className="text-xs text-[#485361] mt-0.5 leading-snug">
-                    {t.nav.exploreMenu.eventsDesc}
-                  </p>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => runNav(() => navigate('requests'))}
-                  className="w-full text-left p-3 rounded-xl hover:bg-[#E8EBEF]/75 cursor-pointer transition-colors"
-                >
-                  <p className="text-sm font-semibold text-[#BD431A]">
-                    {t.nav.exploreMenu.requestsLabel}
-                  </p>
-                  <p className="text-xs text-[#485361] mt-0.5 leading-snug">
-                    {t.nav.exploreMenu.requestsDesc}
-                  </p>
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Academy */}
-          <button
-            type="button"
-            onClick={goToAcademy}
-            className={linkClass(isAcademyActive)}
-            aria-current={isAcademyActive ? 'page' : undefined}
-          >
-            {t.nav.academy}
-          </button>
-
-          {/* Professionisti */}
-          <button
-            type="button"
-            onClick={() =>
-              runNav(() => navigate('explore', undefined, {tab: 'trainers'}))
-            }
-            className={linkClass(isExploreProfessionals)}
-          >
-            {t.nav.professionals}
-          </button>
-
-          {/* Allevamenti Dropdown */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() =>
-                setOpenDropdown((prev) =>
-                  prev === 'breeders' ? null : 'breeders'
-                )
-              }
-              aria-expanded={openDropdown === 'breeders'}
-              aria-haspopup="menu"
-              className={linkClass(isBreedersActive)}
-            >
-              <span>{t.nav.breeders}</span>
-              <ChevronDown
-                className={`w-3.5 h-3.5 transition-transform ${
-                  openDropdown === 'breeders' ? 'rotate-180' : ''
-                }`}
-                aria-hidden="true"
-              />
-            </button>
-
-            {openDropdown === 'breeders' && (
-              <div
-                role="menu"
-                className="absolute left-0 top-full mt-2 w-72 rounded-2xl bg-[#FFFFFF] border border-[#D9DEE5] shadow-xl p-2 text-[#171D26] z-50"
-              >
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => runNav(() => navigate('breeders'))}
-                  className="w-full text-left p-3 rounded-xl hover:bg-[#E8EBEF]/75 cursor-pointer transition-colors"
-                >
-                  <p className="text-sm font-semibold text-[#171D26]">
-                    {t.nav.breedersMenu.kennelsLabel}
-                  </p>
-                  <p className="text-xs text-[#485361] mt-0.5 leading-snug">
-                    {t.nav.breedersMenu.kennelsDesc}
-                  </p>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => runNav(() => navigate('litters'))}
-                  className="w-full text-left p-3 rounded-xl hover:bg-[#E8EBEF]/75 cursor-pointer transition-colors"
-                >
-                  <p className="text-sm font-semibold text-[#BD431A]">
-                    {t.nav.breedersMenu.littersLabel}
-                  </p>
-                  <p className="text-xs text-[#485361] mt-0.5 leading-snug">
-                    {t.nav.breedersMenu.littersDesc}
-                  </p>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => runNav(() => navigate('orientation'))}
-                  className="w-full text-left p-3 rounded-xl hover:bg-[#E8EBEF]/75 cursor-pointer transition-colors"
-                >
-                  <p className="text-sm font-semibold text-[#171D26]">
-                    {t.nav.breedersMenu.orientationLabel}
-                  </p>
-                  <p className="text-xs text-[#485361] mt-0.5 leading-snug">
-                    {t.nav.breedersMenu.orientationDesc}
-                  </p>
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Community Dropdown */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() =>
-                setOpenDropdown((prev) =>
-                  prev === 'community' ? null : 'community'
-                )
-              }
-              aria-expanded={openDropdown === 'community'}
-              aria-haspopup="menu"
-              className={linkClass(isCommunityActive)}
-            >
-              <span>{t.nav.community}</span>
-              <ChevronDown
-                className={`w-3.5 h-3.5 transition-transform ${
-                  openDropdown === 'community' ? 'rotate-180' : ''
-                }`}
-                aria-hidden="true"
-              />
-            </button>
-
-            {openDropdown === 'community' && (
-              <div
-                role="menu"
-                className="absolute left-0 top-full mt-2 w-72 rounded-2xl bg-[#FFFFFF] border border-[#D9DEE5] shadow-xl p-2 text-[#171D26] z-50"
-              >
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => runNav(() => navigate('events'))}
-                  className="w-full text-left p-3 rounded-xl hover:bg-[#E8EBEF]/75 cursor-pointer transition-colors"
-                >
-                  <p className="text-sm font-semibold text-[#171D26]">
-                    {t.nav.communityMenu.formingLabel}
-                  </p>
-                  <p className="text-xs text-[#485361] mt-0.5 leading-snug">
-                    {t.nav.communityMenu.formingDesc}
-                  </p>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => runNav(() => navigate('requests'))}
-                  className="w-full text-left p-3 rounded-xl hover:bg-[#E8EBEF]/75 cursor-pointer transition-colors"
-                >
-                  <p className="text-sm font-semibold text-[#BD431A]">
-                    {t.nav.communityMenu.requestLabel}
-                  </p>
-                  <p className="text-xs text-[#485361] mt-0.5 leading-snug">
-                    {t.nav.communityMenu.requestDesc}
-                  </p>
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Magazine */}
-          <button
-            type="button"
-            onClick={() => runNav(() => navigate('magazine'))}
-            className={linkClass(isMagazineActive)}
-          >
-            {t.nav.magazine}
-          </button>
+                {item.label}
+              </a>
+            );
+          })}
         </nav>
 
-        {/* Right: Language + Accedi + Inizia */}
+        {/* Right: Search Icon, Language Toggle, Compact Demo Tools, Personal Area CTA */}
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          {/* Search Icon -> /ricerca */}
+          <a
+            href={buildUrlFromRoute('explore')}
+            onClick={(e) =>
+              handleLinkClick(e, () =>
+                navigate('explore', undefined, {tab: 'all'})
+              )
+            }
+            aria-label={t.nav.search}
+            aria-current={nav.route === 'explore' ? 'page' : undefined}
+            title={t.nav.search}
+            className={`inline-flex items-center justify-center w-10 h-10 rounded-[12px] border transition-colors shrink-0 ${
+              nav.route === 'explore'
+                ? 'bg-[#171D26] border-[#171D26] text-[#F8F8F4]'
+                : isDarkSurface
+                ? 'border-[#F8F8F4]/30 bg-[#0C1017]/50 text-[#F8F8F4] hover:text-[#FF6B35] hover:border-[#FF6B35]'
+                : 'border-[#D9DEE5] bg-[#FFFFFF] text-[#171D26] hover:bg-[#E8EBEF] hover:text-[#BD431A]'
+            }`}
+          >
+            <Search className="w-4 h-4" aria-hidden="true" />
+          </a>
+
+          {/* IT / EN Switch */}
           <div
             className={`inline-flex items-center rounded-[10px] p-0.5 border ${
               isDarkSurface
@@ -380,9 +184,7 @@ export const MainHeader: React.FC = () => {
                 : 'border-[#D9DEE5] bg-[#FFFFFF]'
             }`}
             role="group"
-            aria-label={
-              state.language === 'it' ? 'Selezione lingua' : 'Language selector'
-            }
+            aria-label={isIt ? 'Selezione lingua' : 'Language selector'}
           >
             <button
               type="button"
@@ -392,7 +194,7 @@ export const MainHeader: React.FC = () => {
               className={`px-2.5 py-1 text-[11px] font-semibold rounded-[8px] transition-colors cursor-pointer min-h-[30px] min-w-[32px] ${
                 state.language === 'it'
                   ? isDarkSurface
-                    ? 'bg-[#FF6B35] text-[#171D26]'
+                    ? 'bg-[#FF6B35] text-[#FFFFFF]'
                     : 'bg-[#171D26] text-[#F8F8F4]'
                   : isDarkSurface
                   ? 'text-[#F8F8F4]/90 hover:text-[#F8F8F4]'
@@ -409,7 +211,7 @@ export const MainHeader: React.FC = () => {
               className={`px-2.5 py-1 text-[11px] font-semibold rounded-[8px] transition-colors cursor-pointer min-h-[30px] min-w-[32px] ${
                 state.language === 'en'
                   ? isDarkSurface
-                    ? 'bg-[#FF6B35] text-[#171D26]'
+                    ? 'bg-[#FF6B35] text-[#FFFFFF]'
                     : 'bg-[#171D26] text-[#F8F8F4]'
                   : isDarkSurface
                   ? 'text-[#F8F8F4]/90 hover:text-[#F8F8F4]'
@@ -426,18 +228,20 @@ export const MainHeader: React.FC = () => {
               triggerStyle="header_link"
             />
 
-            <button
-              type="button"
-              onClick={() => runNav(() => navigate('dashboard'))}
-              className={`inline-flex items-center justify-center px-5 py-2.5 rounded-[12px] text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer min-h-[42px] shadow-xs ${
-                nav.route === 'dashboard'
+            <a
+              href={buildUrlFromRoute('dashboard')}
+              onClick={(e) => handleLinkClick(e, () => navigate('dashboard'))}
+              aria-current={isAreaActive ? 'page' : undefined}
+              className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[12px] text-sm font-semibold transition-colors whitespace-nowrap shrink-0 min-h-[42px] shadow-xs ${
+                isAreaActive
                   ? 'bg-[#171D26] text-[#F8F8F4]'
-                  : 'bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26]'
+                  : 'bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#FFFFFF]'
               }`}
               title={`${activeAccount.name} · ${t.demoMenu.roles[activeAccount.activeRole]}`}
             >
-              {nav.route === 'dashboard' ? t.nav.profile : t.nav.start}
-            </button>
+              <UserCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{t.nav.myArea}</span>
+            </a>
           </div>
 
           <button
@@ -458,7 +262,7 @@ export const MainHeader: React.FC = () => {
         </div>
       </div>
 
-      {/* Hierarchical Mobile / Intermediate Viewport Drawer */}
+      {/* Responsive Drawer (< 1160px) */}
       {mobileMenuOpen && (
         <div
           id="kynexa-mobile-menu"
@@ -467,122 +271,90 @@ export const MainHeader: React.FC = () => {
           className="min-[1160px]:hidden border-t border-[#D9DEE5] bg-[#F8F8F4] text-[#171D26] shadow-2xl max-h-[calc(100dvh-64px)] overflow-y-auto"
         >
           <div className="max-w-[1440px] mx-auto px-5 sm:px-8 py-5 space-y-5">
-            {/* Group 1: Primary Platform Destinations */}
+            {/* Group 1: 5 Primary Destinations */}
             <div className="space-y-2.5">
               <p className="kynexa-eyebrow text-[#BD431A]">
                 {t.nav.mobileSections.primary}
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <button
-                  ref={firstMobileLinkRef}
-                  type="button"
-                  onClick={() =>
-                    runNav(() => navigate('explore', undefined, {tab: 'all'}))
-                  }
-                  className="flex items-center justify-between gap-3 px-4 py-3 rounded-[12px] border border-[#D9DEE5] bg-[#FFFFFF] hover:border-[#BD431A] text-left min-h-[48px] cursor-pointer"
-                >
-                  <span className="inline-flex items-center gap-2.5 text-sm font-semibold text-[#171D26]">
-                    <Compass className="w-4 h-4 text-[#BD431A]" aria-hidden="true" />
-                    <span>{t.nav.explore}</span>
-                  </span>
-                  <ChevronRight className="w-4 h-4 text-[#626D7B]" aria-hidden="true" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={goToAcademy}
-                  aria-current={isAcademyActive ? 'page' : undefined}
-                  className={`flex items-center justify-between gap-3 px-4 py-3 rounded-[12px] border text-left min-h-[48px] cursor-pointer ${
-                    isAcademyActive
-                      ? 'border-[#BD431A] bg-[#FFF3ED]'
-                      : 'border-[#D9DEE5] bg-[#FFFFFF] hover:border-[#BD431A]'
-                  }`}
-                >
-                  <span className="inline-flex items-center gap-2.5 text-sm font-semibold text-[#171D26]">
-                    <GraduationCap className="w-4 h-4 text-[#BD431A]" aria-hidden="true" />
-                    <span>{t.nav.academy}</span>
-                  </span>
-                  <ChevronRight className="w-4 h-4 text-[#626D7B]" aria-hidden="true" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    runNav(() => navigate('explore', undefined, {tab: 'trainers'}))
-                  }
-                  className="flex items-center justify-between gap-3 px-4 py-3 rounded-[12px] border border-[#D9DEE5] bg-[#FFFFFF] hover:border-[#BD431A] text-left min-h-[48px] cursor-pointer"
-                >
-                  <span className="inline-flex items-center gap-2.5 text-sm font-semibold text-[#171D26]">
-                    <Users className="w-4 h-4 text-[#BD431A]" aria-hidden="true" />
-                    <span>{t.nav.professionals}</span>
-                  </span>
-                  <ChevronRight className="w-4 h-4 text-[#626D7B]" aria-hidden="true" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => runNav(() => navigate('breeders'))}
-                  className="flex items-center justify-between gap-3 px-4 py-3 rounded-[12px] border border-[#D9DEE5] bg-[#FFFFFF] hover:border-[#BD431A] text-left min-h-[48px] cursor-pointer"
-                >
-                  <span className="inline-flex items-center gap-2.5 text-sm font-semibold text-[#171D26]">
-                    <HeartHandshake className="w-4 h-4 text-[#BD431A]" aria-hidden="true" />
-                    <span>{t.nav.breeders}</span>
-                  </span>
-                  <ChevronRight className="w-4 h-4 text-[#626D7B]" aria-hidden="true" />
-                </button>
+                {primaryItems.map((item, idx) => {
+                  const isActive = activePrimary === item.id;
+                  return (
+                    <a
+                      key={item.id}
+                      ref={idx === 0 ? firstMobileLinkRef : undefined}
+                      href={item.href}
+                      onClick={(e) => handleLinkClick(e, () => navigate(item.id))}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`flex items-center justify-between gap-3 px-4 py-3 rounded-[12px] border text-left min-h-[48px] ${
+                        isActive
+                          ? 'border-[#BD431A] bg-[#FFF3ED]'
+                          : 'border-[#D9DEE5] bg-[#FFFFFF] hover:border-[#BD431A]'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2.5 text-sm font-semibold text-[#171D26]">
+                        <NavIcon
+                          name={item.icon}
+                          className="w-4 h-4 text-[#BD431A]"
+                        />
+                        <span>{item.label}</span>
+                      </span>
+                      <ChevronRight
+                        className="w-4 h-4 text-[#626D7B]"
+                        aria-hidden="true"
+                      />
+                    </a>
+                  );
+                })}
               </div>
             </div>
 
-            {/* Group 2: Community & Editorial */}
+            {/* Group 2: Utility & Secondary Destinations */}
             <div className="space-y-2.5 pt-3 border-t border-[#D9DEE5]">
               <p className="kynexa-eyebrow text-[#626D7B]">
-                {t.nav.mobileSections.secondary}
+                {isIt ? 'Strumenti e approfondimenti' : 'Tools & directories'}
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <button
-                  type="button"
-                  onClick={() => runNav(() => navigate('events'))}
-                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-[10px] bg-[#E8EBEF] hover:bg-[#CDD2D9] text-xs font-semibold text-[#171D26] text-left min-h-[44px] cursor-pointer"
+                <a
+                  href={buildUrlFromRoute('explore')}
+                  onClick={(e) =>
+                    handleLinkClick(e, () =>
+                      navigate('explore', undefined, {tab: 'all'})
+                    )
+                  }
+                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-[10px] bg-[#E8EBEF] hover:bg-[#CDD2D9] text-xs font-semibold text-[#171D26] min-h-[44px]"
                 >
-                  <CalendarDays className="w-3.5 h-3.5 text-[#BD431A] shrink-0" aria-hidden="true" />
-                  <span>{t.nav.events}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => runNav(() => navigate('magazine'))}
-                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-[10px] bg-[#E8EBEF] hover:bg-[#CDD2D9] text-xs font-semibold text-[#171D26] text-left min-h-[44px] cursor-pointer"
+                  <NavIcon name="search" className="w-3.5 h-3.5 text-[#BD431A] shrink-0" />
+                  <span>{t.nav.search}</span>
+                </a>
+                <a
+                  href={buildUrlFromRoute('breeders')}
+                  onClick={(e) => handleLinkClick(e, () => navigate('breeders'))}
+                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-[10px] bg-[#E8EBEF] hover:bg-[#CDD2D9] text-xs font-semibold text-[#171D26] min-h-[44px]"
                 >
-                  <BookOpen className="w-3.5 h-3.5 text-[#BD431A] shrink-0" aria-hidden="true" />
-                  <span>{t.nav.magazine}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => runNav(() => navigate('orientation'))}
-                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-[10px] bg-[#E8EBEF] hover:bg-[#CDD2D9] text-xs font-semibold text-[#171D26] text-left min-h-[44px] cursor-pointer"
+                  <NavIcon name="heart_handshake" className="w-3.5 h-3.5 text-[#BD431A] shrink-0" />
+                  <span>{isIt ? 'Allevatori' : 'Breeders'}</span>
+                </a>
+                <a
+                  href={buildUrlFromRoute('requests')}
+                  onClick={(e) => handleLinkClick(e, () => navigate('requests'))}
+                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-[10px] bg-[#E8EBEF] hover:bg-[#CDD2D9] text-xs font-semibold text-[#963818] min-h-[44px]"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-[#BD431A] shrink-0" aria-hidden="true" />
-                  <span>{t.nav.orientation}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => runNav(() => navigate('litters'))}
-                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-[10px] bg-[#E8EBEF] hover:bg-[#CDD2D9] text-xs font-semibold text-[#171D26] text-left min-h-[44px] cursor-pointer"
-                >
-                  <HeartHandshake className="w-3.5 h-3.5 text-[#BD431A] shrink-0" aria-hidden="true" />
-                  <span>{t.nav.breedersMenu.littersLabel}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => runNav(() => navigate('requests'))}
-                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-[10px] bg-[#E8EBEF] hover:bg-[#CDD2D9] text-xs font-semibold text-[#963818] text-left min-h-[44px] cursor-pointer"
-                >
-                  <MessageSquarePlus className="w-3.5 h-3.5 text-[#963818] shrink-0" aria-hidden="true" />
+                  <NavIcon name="message_square_plus" className="w-3.5 h-3.5 text-[#963818] shrink-0" />
                   <span>{t.nav.requestShort}</span>
-                </button>
+                </a>
+                <a
+                  href={buildUrlFromRoute('orientation')}
+                  onClick={(e) => handleLinkClick(e, () => navigate('orientation'))}
+                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-[10px] bg-[#E8EBEF] hover:bg-[#CDD2D9] text-xs font-semibold text-[#171D26] min-h-[44px]"
+                >
+                  <NavIcon name="compass" className="w-3.5 h-3.5 text-[#BD431A] shrink-0" />
+                  <span>{t.nav.orientation}</span>
+                </a>
               </div>
             </div>
 
-            {/* Group 3: Profile & Demo Mode */}
+            {/* Group 3: Personal Area & Demo Tools */}
             <div className="pt-3 border-t border-[#D9DEE5] space-y-2.5">
               <p className="kynexa-eyebrow text-[#626D7B]">
                 {t.nav.mobileSections.account}
@@ -592,14 +364,16 @@ export const MainHeader: React.FC = () => {
                   compact
                   onAfterAction={() => setMobileMenuOpen(false)}
                 />
-                <button
-                  type="button"
-                  onClick={() => runNav(() => navigate('dashboard'))}
-                  className="w-full py-2.5 px-5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-semibold cursor-pointer min-h-[44px]"
+                <a
+                  href={buildUrlFromRoute('dashboard')}
+                  onClick={(e) => handleLinkClick(e, () => navigate('dashboard'))}
+                  className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#FFFFFF] text-xs font-semibold min-h-[44px]"
                 >
-                  {t.nav.start} · {t.nav.profile} (
-                  {t.demoMenu.roles[activeAccount.activeRole]})
-                </button>
+                  <UserCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {t.nav.myArea} · {activeAccount.name.split(' ')[0]}
+                  </span>
+                </a>
               </div>
             </div>
           </div>

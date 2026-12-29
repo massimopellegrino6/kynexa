@@ -69,7 +69,7 @@ export const LitterCommunityPreview: React.FC<LitterCommunityPreviewProps> = ({
           <button
             type="button"
             onClick={onEnterWorkspace}
-            className="px-5 py-3 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer min-h-[44px] whitespace-nowrap self-start md:self-center transition-colors"
+            className="px-5 py-3 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer min-h-[44px] whitespace-nowrap self-start md:self-center transition-colors"
           >
             {t.communityEnterCta}
           </button>

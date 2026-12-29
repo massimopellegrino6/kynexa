@@ -238,7 +238,7 @@ export const AcademyPreviewModal: React.FC<AcademyPreviewModalProps> = ({
                     tab: 'all',
                   });
                 }}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-xs font-semibold cursor-pointer min-h-[44px]"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#FFFFFF] text-xs font-semibold cursor-pointer min-h-[44px]"
               >
                 <span>{ac.goToExplore}</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

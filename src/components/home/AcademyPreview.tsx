@@ -70,7 +70,7 @@ export const AcademyPreview: React.FC<AcademyPreviewProps> = ({
                     aria-hidden="true"
                   />
                   <span
-                    className="absolute top-3.5 left-3.5 w-10 h-10 rounded-full border border-[#F8F8F4]/90 bg-[#171D26]/45 backdrop-blur-[2px] flex items-center justify-center text-[#F8F8F4] transition-all duration-200 group-hover:scale-105 group-hover:bg-[#FF6B35] group-hover:border-[#FF6B35] group-hover:text-[#171D26]"
+                    className="absolute top-3.5 left-3.5 w-10 h-10 rounded-full border border-[#F8F8F4]/90 bg-[#171D26]/45 backdrop-blur-[2px] flex items-center justify-center text-[#F8F8F4] transition-all duration-200 group-hover:scale-105 group-hover:bg-[#FF6B35] group-hover:border-[#FF6B35] group-hover:text-[#FFFFFF]"
                     aria-hidden="true"
                   >
                     <Play className="w-4 h-4 fill-current ml-0.5" />

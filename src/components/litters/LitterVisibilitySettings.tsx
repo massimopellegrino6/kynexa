@@ -134,7 +134,7 @@ export const LitterVisibilitySettings: React.FC<
           <button
             type="button"
             onClick={() => onSaveVisibility(visibility, settings)}
-            className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer min-h-[42px]"
+            className="px-5 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer min-h-[42px]"
           >
             {isIt ? 'Salva privacy e visibilità' : 'Save privacy & visibility'}
           </button>

@@ -4,6 +4,7 @@ import {useKynexa} from '../../context/KynexaContext';
 import {copy} from '../../i18n/translations';
 import {formatLocalDate} from '../../utils/dateUtils';
 import {computeTrainerEconomics} from '../../utils/economicsUtils';
+import {getLinkedTrainerProfile} from '../../navigation/navigationPermissions';
 import {
   ANONYMIZATION_MIN_THRESHOLD,
   computeProposalCapacity,
@@ -43,9 +44,24 @@ export const TrainerDashboard: React.FC = () => {
   const [editPriceMap, setEditPriceMap] = useState<Record<string, number>>({});
   const [editVenueMap, setEditVenueMap] = useState<Record<string, string>>({});
 
-  const trainer =
-    state.trainers.find((tr) => tr.id === activeAccount.linkedTrainerId) ||
-    state.trainers[0];
+  const trainer = getLinkedTrainerProfile(activeAccount, state.trainers);
+
+  if (!trainer) {
+    return (
+      <div className="kynexa-card-light p-6 sm:p-8 space-y-2">
+        <h2 className="text-lg font-display font-bold text-[#171D26]">
+          {isIt
+            ? 'Profilo addestratore non associato'
+            : 'No linked trainer profile'}
+        </h2>
+        <p className="text-sm text-[#485361]">
+          {isIt
+            ? `L’account ${activeAccount.name} ha il ruolo Addestratore ma non risulta ancora collegato a una scheda addestratore valida.`
+            : `Account ${activeAccount.name} has the Trainer role but is not linked to a valid trainer profile.`}
+        </p>
+      </div>
+    );
+  }
 
   const bolognaAgg = getAggregatedStats(
     'Mantrailing',
@@ -152,7 +168,7 @@ export const TrainerDashboard: React.FC = () => {
                     onClick={() => toggleTrainerAvailability(trainer.id, key)}
                     className={`px-3.5 py-1.5 rounded-[10px] font-bold cursor-pointer min-h-[36px] transition-colors ${
                       trainer.availability[key]
-                        ? 'bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26]'
+                        ? 'bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF]'
                         : 'bg-white border border-[#626D7B] text-[#343D49]'
                     }`}
                   >
@@ -378,7 +394,7 @@ export const TrainerDashboard: React.FC = () => {
 
                 <button
                   type="submit"
-                  className="w-full px-4 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
+                  className="w-full px-4 py-2.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] text-xs font-bold cursor-pointer min-h-[44px] transition-colors"
                 >
                   {isIt
                     ? 'Pubblica proposta e invita i compatibili'
@@ -446,7 +462,7 @@ export const TrainerDashboard: React.FC = () => {
                             type="button"
                             disabled={!cap.thresholdReached}
                             onClick={() => confirmProposalAsTrainer(prop.id)}
-                            className="px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] disabled:bg-[#E8EBEF] disabled:text-[#485361] text-[#171D26] text-xs font-bold cursor-pointer disabled:cursor-not-allowed min-h-[40px] transition-colors"
+                            className="px-4 py-2 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] disabled:bg-[#E8EBEF] disabled:text-[#485361] text-[#FFFFFF] text-xs font-bold cursor-pointer disabled:cursor-not-allowed min-h-[40px] transition-colors"
                           >
                             {cap.thresholdReached
                               ? isIt
@@ -725,7 +741,7 @@ export const TrainerDashboard: React.FC = () => {
                               onClick={() =>
                                 respondColleagueReferral(req.id, ref.id, 'accepted')
                               }
-                              className="px-3.5 py-1.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] font-bold cursor-pointer min-h-[36px] transition-colors"
+                              className="px-3.5 py-1.5 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] text-[#FFFFFF] font-bold cursor-pointer min-h-[36px] transition-colors"
                             >
                               {isIt
                                 ? 'Simula accettazione collega'

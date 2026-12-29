@@ -16,10 +16,18 @@ export const copy: Record<
       breeders: string;
       community: string;
       events: string;
+      activities: string;
       magazine: string;
       publishRequest: string;
       requestShort: string;
       profile: string;
+      myArea: string;
+      personalArea: string;
+      trainerWorkspace: string;
+      breederWorkspace: string;
+      search: string;
+      demoTools: string;
+      backToSite: string;
       orientation: string;
       more: string;
       accountLogin: string;
@@ -362,10 +370,18 @@ export const copy: Record<
       breeders: 'Allevamenti',
       community: 'Community',
       events: 'Eventi',
+      activities: 'Attività',
       magazine: 'Magazine',
       publishRequest: 'Pubblica richiesta',
       requestShort: 'Richiedi',
       profile: 'Profilo',
+      myArea: 'Area mia',
+      personalArea: 'Area personale',
+      trainerWorkspace: 'Area addestratore',
+      breederWorkspace: 'Area allevatore',
+      search: 'Ricerca',
+      demoTools: 'Strumenti demo',
+      backToSite: 'Torna al sito',
       orientation: 'Orientamento',
       more: 'Menu',
       accountLogin: 'Profilo',
@@ -400,7 +416,7 @@ export const copy: Record<
       },
     },
     demoMenu: {
-      button: 'Demo',
+      button: 'Strumenti demo',
       badge: 'Simulazione locale',
       notice:
         'Tutti i profili, i budget e le attività mostrati appartengono a un ambiente dimostrativo salvato localmente nel browser.',
@@ -768,10 +784,18 @@ export const copy: Record<
       breeders: 'Breeders',
       community: 'Community',
       events: 'Events',
+      activities: 'Activities',
       magazine: 'Magazine',
       publishRequest: 'Post request',
       requestShort: 'Request',
       profile: 'Profile',
+      myArea: 'My area',
+      personalArea: 'Personal area',
+      trainerWorkspace: 'Trainer workspace',
+      breederWorkspace: 'Breeder workspace',
+      search: 'Search',
+      demoTools: 'Demo tools',
+      backToSite: 'Back to site',
       orientation: 'Orientation',
       more: 'Menu',
       accountLogin: 'Profile',
@@ -806,7 +830,7 @@ export const copy: Record<
       },
     },
     demoMenu: {
-      button: 'Demo',
+      button: 'Demo tools',
       badge: 'Local simulation',
       notice:
         'All profiles, budgets, and activities belong to a local browser simulation persisted in localStorage.',
