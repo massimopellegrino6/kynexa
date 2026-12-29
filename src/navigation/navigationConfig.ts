@@ -86,12 +86,13 @@ export const TRAINER_WORKSPACE_NAV_ROUTES: readonly PageRoute[] = [
 ] as const;
 
 /**
- * Approved Sprint 1.3 Breeder Workspace Navigation (EXACTLY 5 real destinations).
+ * Approved Sprint 2.0 Breeder Workspace Navigation (EXACTLY 6 real destinations).
  */
 export const BREEDER_WORKSPACE_NAV_ROUTES: readonly PageRoute[] = [
   'breeder_workspace',
   'breeder_litters',
   'breeder_applications',
+  'breeder_questionnaires',
   'breeder_handovers',
   'breeder_families',
 ] as const;

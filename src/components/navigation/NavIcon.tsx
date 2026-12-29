@@ -4,6 +4,7 @@ import {
   Briefcase,
   CalendarDays,
   Compass,
+  FileText,
   GraduationCap,
   HeartHandshake,
   Home,
@@ -62,6 +63,8 @@ export const NavIcon: React.FC<{
       return <Send className={className} aria-hidden="true" />;
     case 'inbox':
       return <Inbox className={className} aria-hidden="true" />;
+    case 'file_text':
+      return <FileText className={className} aria-hidden="true" />;
     default:
       return <Compass className={className} aria-hidden="true" />;
   }

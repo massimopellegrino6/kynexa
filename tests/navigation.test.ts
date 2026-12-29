@@ -36,8 +36,8 @@ import {
 // 1. ROUTE REGISTRY INTEGRITY
 // ============================================================================
 
-test('01. Route registry contains all 36 canonical routes with unique paths', () => {
-  assert.equal(ALL_ROUTE_IDS.length, 36);
+test('01. Route registry contains all 39 canonical routes with unique paths', () => {
+  assert.equal(ALL_ROUTE_IDS.length, 39);
 
   const expectedLegacyAndNew: PageRoute[] = [
     'home',

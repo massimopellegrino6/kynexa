@@ -28,6 +28,13 @@ export const BreederWorkspaceNav: React.FC<BreederWorkspaceNavProps> = ({
     ) {
       return true;
     }
+    if (
+      id === 'breeder_questionnaires' &&
+      (nav.route === 'breeder_questionnaire_create' ||
+        nav.route === 'breeder_questionnaire_detail')
+    ) {
+      return true;
+    }
     return false;
   };
 

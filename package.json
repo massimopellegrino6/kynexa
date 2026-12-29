@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test tests/matching.test.ts tests/academy.test.ts tests/academyDetail.test.ts tests/litters.test.ts tests/navigation.test.ts tests/discovery.test.ts tests/personalWorkspace.test.ts tests/professionalWorkspace.test.ts tests/sprint14.test.ts"
+    "test": "tsx --test tests/matching.test.ts tests/academy.test.ts tests/academyDetail.test.ts tests/litters.test.ts tests/navigation.test.ts tests/discovery.test.ts tests/personalWorkspace.test.ts tests/professionalWorkspace.test.ts tests/sprint14.test.ts tests/questionnaires.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

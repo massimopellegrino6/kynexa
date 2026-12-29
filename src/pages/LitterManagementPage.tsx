@@ -22,6 +22,7 @@ import {
 import {LitterTimelinePreview} from '../components/litters/LitterTimelinePreview';
 import {LitterVisibilitySettings} from '../components/litters/LitterVisibilitySettings';
 import {BreederApplicationManageCard} from '../components/pro/BreederApplicationManageCard';
+import {LitterQuestionnairePanel} from '../components/pro/LitterQuestionnairePanel';
 import {useKynexa} from '../context/KynexaContext';
 import {litterCopy} from '../i18n/litterTranslations';
 import type {PuppyCard} from '../types/kynexa';
@@ -664,29 +665,35 @@ export const LitterManagementPage: React.FC = () => {
 
       {/* Tab 3: Applications */}
       {tab === 'applications' && (
-        <section className="kynexa-card-light p-6 space-y-4">
+        <section className="kynexa-card-light p-6 space-y-5">
           <h2 className="text-lg font-display font-bold text-[#171D26]">
             {t.workspace.managementTabs.applications}
           </h2>
-          {litterApps.length === 0 ? (
-            <p className="text-xs text-[#485361]">
-              {isIt
-                ? 'Nessuna candidatura specifica ricevuta per questa cucciolata.'
-                : 'No specific applications received for this litter yet.'}
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {litterApps.map((app) => (
-                <BreederApplicationManageCard
-                  key={app.id}
-                  application={app}
-                  litter={litter}
-                  colleagues={colleagueBreeders}
-                  showLitterLink={false}
-                />
-              ))}
-            </div>
-          )}
+          <LitterQuestionnairePanel litter={litter} />
+          <div className="space-y-3 pt-2 border-t border-[#E8EBEF]">
+            <h3 className="text-sm font-display font-bold text-[#171D26]">
+              {isIt ? 'Candidature ricevute' : 'Received applications'} ({litterApps.length})
+            </h3>
+            {litterApps.length === 0 ? (
+              <p className="text-xs text-[#485361]">
+                {isIt
+                  ? 'Nessuna candidatura specifica ricevuta per questa cucciolata.'
+                  : 'No specific applications received for this litter yet.'}
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {litterApps.map((app) => (
+                  <BreederApplicationManageCard
+                    key={app.id}
+                    application={app}
+                    litter={litter}
+                    colleagues={colleagueBreeders}
+                    showLitterLink={false}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
         </section>
       )}
 

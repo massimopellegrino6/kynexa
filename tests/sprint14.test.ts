@@ -118,8 +118,8 @@ test('02. Visible clusters (>= ANONYMIZATION_MIN_THRESHOLD) still sort before hi
   assert.equal(clusters[2].interestedCount, null);
 });
 
-test('03. ROUTE_REGISTRY has 36 unique paths, acyclic parent chains, and valid activeMobileTab for dog_detail', () => {
-  assert.equal(ALL_ROUTE_IDS.length, 36);
+test('03. ROUTE_REGISTRY has 39 unique paths, acyclic parent chains, and valid activeMobileTab for dog_detail', () => {
+  assert.equal(ALL_ROUTE_IDS.length, 39);
   const paths = new Set<string>();
 
   for (const id of ALL_ROUTE_IDS) {

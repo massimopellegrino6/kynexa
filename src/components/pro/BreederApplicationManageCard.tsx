@@ -4,6 +4,7 @@ import {useKynexa} from '../../context/KynexaContext';
 import {copy} from '../../i18n/translations';
 import type {BreederApplication, BreederProfile, Litter} from '../../types/kynexa';
 import {formatLocalDate} from '../../utils/dateUtils';
+import {QuestionnaireResponsesPanel} from './QuestionnaireResponsesPanel';
 
 interface BreederApplicationManageCardProps {
   application: BreederApplication;
@@ -74,6 +75,14 @@ export const BreederApplicationManageCard: React.FC<
           {t.statuses[app.status]}
         </span>
       </div>
+
+      {app.questionnaireResponse && (
+        <QuestionnaireResponsesPanel
+          application={app}
+          questionnaires={state.breederQuestionnaires || []}
+          language={state.language}
+        />
+      )}
 
       {/* Private breeder notes stay visible strictly to the owning breeder */}
       {app.privateBreederNotesIt && (

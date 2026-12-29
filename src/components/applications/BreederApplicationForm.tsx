@@ -1,12 +1,21 @@
-import React, {useEffect, useState} from 'react';
-import {CheckCircle2, Lock} from 'lucide-react';
+import React, {useEffect, useMemo, useState} from 'react';
+import {AlertTriangle, CheckCircle2, Lock, RefreshCw} from 'lucide-react';
 import {useKynexa} from '../../context/KynexaContext';
 import type {Litter} from '../../types/kynexa';
+import type {
+  QuestionnaireAnswerItem,
+  QuestionnaireAnswerValue,
+} from '../../types/questionnaires';
 import {
   hasActiveApplicationForLitter,
   isLitterApplicationsOpen,
   isLitterHistorical,
 } from '../../utils/litterUtils';
+import {
+  resolveActiveQuestionnaireForApplication,
+  validateQuestionnaireAnswers,
+} from '../../utils/questionnaireUtils';
+import {QuestionnaireRenderer} from '../pro/QuestionnaireRenderer';
 
 export interface BreederApplicationFormProps {
   /** 'litter' binds strictly to a specific litter; 'general' targets a breeder or open verified profiles. */
@@ -76,8 +85,25 @@ export const BreederApplicationForm: React.FC<BreederApplicationFormProps> = ({
       ? 'Feriali dopo le 18:00 o sabato mattina'
       : 'Weekdays after 6 PM or Saturday mornings'
   );
+
+  // Version-locked custom questionnaire state
+  const [lockedRef, setLockedRef] = useState<{
+    scopeKey: string;
+    questionnaireId: string;
+    versionId: string;
+  } | null>(null);
+  const [qAnswers, setQAnswers] = useState<
+    Record<string, QuestionnaireAnswerValue>
+  >({});
+  const [qErrors, setQErrors] = useState<Record<string, string>>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  const effectiveLitter = mode === 'litter' ? litter : undefined;
+  const effectiveBreederId = effectiveLitter
+    ? effectiveLitter.breederId
+    : selectedBreederId;
+  const scopeKey = `${effectiveBreederId}::${effectiveLitter?.id || 'general'}`;
 
   useEffect(() => {
     if (litter) {
@@ -102,7 +128,81 @@ export const BreederApplicationForm: React.FC<BreederApplicationFormProps> = ({
     allowRecipientSelect,
   ]);
 
-  const effectiveLitter = mode === 'litter' ? litter : undefined;
+  const activeResolved = useMemo(
+    () =>
+      resolveActiveQuestionnaireForApplication(
+        state.breederQuestionnaires || [],
+        state.questionnaireAssignments || [],
+        effectiveBreederId,
+        effectiveLitter?.id
+      ),
+    [
+      state.breederQuestionnaires,
+      state.questionnaireAssignments,
+      effectiveBreederId,
+      effectiveLitter?.id,
+    ]
+  );
+
+  // Lock the loaded questionnaire version on initial mount or when target breeder/litter changes.
+  useEffect(() => {
+    if (lockedRef?.scopeKey === scopeKey) return;
+    if (activeResolved) {
+      setLockedRef({
+        scopeKey,
+        questionnaireId: activeResolved.questionnaire.id,
+        versionId: activeResolved.version.id,
+      });
+    } else {
+      setLockedRef(null);
+    }
+    setQAnswers({});
+    setQErrors({});
+    setErrorMessage(null);
+  }, [
+    scopeKey,
+    lockedRef?.scopeKey,
+    activeResolved?.questionnaire.id,
+    activeResolved?.version.id,
+  ]);
+
+  // Resolve the snapshot version currently bound to this form session.
+  const lockedQuestionnaire = useMemo(() => {
+    if (!lockedRef || lockedRef.scopeKey !== scopeKey) return null;
+    const q = (state.breederQuestionnaires || []).find(
+      (item) => item.id === lockedRef.questionnaireId
+    );
+    const v = q?.versions.find((ver) => ver.id === lockedRef.versionId);
+    return q && v ? {questionnaire: q, version: v} : null;
+  }, [lockedRef, scopeKey, state.breederQuestionnaires]);
+
+  const hasVersionConflict = useMemo(() => {
+    if (!lockedRef || lockedRef.scopeKey !== scopeKey) return false;
+    if (!activeResolved) return true;
+    return (
+      activeResolved.questionnaire.id !== lockedRef.questionnaireId ||
+      activeResolved.version.id !== lockedRef.versionId
+    );
+  }, [lockedRef, scopeKey, activeResolved]);
+
+  const handleReloadQuestionnaireVersion = () => {
+    if (activeResolved) {
+      setLockedRef({
+        scopeKey,
+        questionnaireId: activeResolved.questionnaire.id,
+        versionId: activeResolved.version.id,
+      });
+    } else {
+      setLockedRef(null);
+    }
+    setQAnswers({});
+    setQErrors({});
+    setErrorMessage(null);
+  };
+
+  const displayQuestionnaire = lockedQuestionnaire || activeResolved;
+  const hasCustomQuestionnaire = Boolean(displayQuestionnaire);
+
   const litterClosed = effectiveLitter
     ? isLitterHistorical(effectiveLitter) ||
       !isLitterApplicationsOpen(effectiveLitter)
@@ -158,12 +258,62 @@ export const BreederApplicationForm: React.FC<BreederApplicationFormProps> = ({
     );
   }
 
+  const handleAnswerChange = (
+    questionId: string,
+    value: QuestionnaireAnswerValue
+  ) => {
+    setQAnswers((prev) => ({...prev, [questionId]: value}));
+    setQErrors((prev) => {
+      if (!prev[questionId]) return prev;
+      const next = {...prev};
+      delete next[questionId];
+      return next;
+    });
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
     setSuccessMessage(null);
 
-    if (!experienceText.trim() || !interviewAvailability.trim()) {
+    if (hasVersionConflict) {
+      setErrorMessage(
+        isIt
+          ? 'Il questionario è stato aggiornato durante la compilazione. Ricarica la versione aggiornata prima di inviare.'
+          : 'The questionnaire was updated while you were filling it out. Reload the current version before submitting.'
+      );
+      return;
+    }
+
+    let questionnaireAnswers: QuestionnaireAnswerItem[] | undefined;
+
+    if (displayQuestionnaire) {
+      questionnaireAnswers = Object.entries(qAnswers).map(
+        ([questionId, value]) => ({
+          questionId,
+          value,
+        })
+      );
+      const issues = validateQuestionnaireAnswers(
+        displayQuestionnaire.version,
+        questionnaireAnswers
+      );
+      if (issues.length > 0) {
+        const mapped: Record<string, string> = {};
+        for (const issue of issues) {
+          if (issue.questionId) {
+            mapped[issue.questionId] = isIt ? issue.messageIt : issue.messageEn;
+          }
+        }
+        setQErrors(mapped);
+        setErrorMessage(
+          isIt
+            ? 'Controlla le risposte evidenziate nel questionario.'
+            : 'Please review the highlighted questionnaire answers.'
+        );
+        return;
+      }
+    } else if (!experienceText.trim() || !interviewAvailability.trim()) {
       setErrorMessage(
         isIt
           ? 'Compila esperienza familiare e disponibilità al colloquio.'
@@ -172,17 +322,34 @@ export const BreederApplicationForm: React.FC<BreederApplicationFormProps> = ({
       return;
     }
 
+    const effectiveExp = displayQuestionnaire
+      ? isIt
+        ? `Candidatura inviata con questionario "${displayQuestionnaire.version.title}" (v${displayQuestionnaire.version.versionNumber}).`
+        : `Application submitted with questionnaire "${displayQuestionnaire.version.title}" (v${displayQuestionnaire.version.versionNumber}).`
+      : experienceText.trim();
+
+    const effectiveAvail =
+      interviewAvailability.trim() ||
+      (isIt ? 'Da concordare con l’allevatore' : 'To be agreed with breeder');
+
     const res = submitBreederApplication({
-      breederId: effectiveLitter ? effectiveLitter.breederId : selectedBreederId,
+      breederId: effectiveBreederId,
       litterId: effectiveLitter?.id,
       breed,
       region,
       desiredPeriod,
-      experienceIt: experienceText.trim(),
-      experienceEn: experienceText.trim(),
-      desiredActivities,
-      interviewAvailabilityIt: interviewAvailability.trim(),
-      interviewAvailabilityEn: interviewAvailability.trim(),
+      experienceIt: effectiveExp,
+      experienceEn: effectiveExp,
+      desiredActivities: displayQuestionnaire ? [] : desiredActivities,
+      interviewAvailabilityIt: effectiveAvail,
+      interviewAvailabilityEn: effectiveAvail,
+      ...(displayQuestionnaire
+        ? {
+            questionnaireId: displayQuestionnaire.questionnaire.id,
+            questionnaireVersionId: displayQuestionnaire.version.id,
+            questionnaireAnswers,
+          }
+        : {}),
     });
 
     if (!res.ok) {
@@ -195,24 +362,26 @@ export const BreederApplicationForm: React.FC<BreederApplicationFormProps> = ({
       return;
     }
 
+    const customConfirm = displayQuestionnaire?.version.confirmationMessage;
     setSuccessMessage(
-      effectiveLitter
-        ? isIt
-          ? 'Candidatura specifica alla cucciolata inviata con successo.'
-          : 'Litter-specific application submitted successfully.'
-        : isIt
-        ? 'Candidatura generale inviata con successo.'
-        : 'General kennel application submitted successfully.'
+      customConfirm ||
+        (effectiveLitter
+          ? isIt
+            ? 'Candidatura specifica alla cucciolata inviata con successo.'
+            : 'Litter-specific application submitted successfully.'
+          : isIt
+          ? 'Candidatura generale inviata con successo.'
+          : 'General kennel application submitted successfully.')
     );
 
     onSubmitted?.({
-      breederId: effectiveLitter ? effectiveLitter.breederId : selectedBreederId,
+      breederId: effectiveBreederId,
       litterId: effectiveLitter?.id,
     });
   };
 
   const targetBreeder = state.breeders.find(
-    (b) => b.id === (effectiveLitter?.breederId || selectedBreederId)
+    (b) => b.id === effectiveBreederId
   );
 
   return (
@@ -254,6 +423,32 @@ export const BreederApplicationForm: React.FC<BreederApplicationFormProps> = ({
           </button>
         )}
       </div>
+
+      {hasVersionConflict && (
+        <div
+          role="alert"
+          className="p-4 rounded-xl bg-[#FFF8F5] border border-[#F2D5C9] flex flex-wrap items-center justify-between gap-3 text-xs text-[#963818]"
+        >
+          <div className="flex items-start gap-2 max-w-xl">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>
+              {isIt
+                ? 'L’allevatore ha aggiornato o scollegato il questionario mentre stavi compilando. Per sicurezza le tue risposte non vengono reinterpretate automaticamente: ricarica per compilare la versione aggiornata.'
+                : 'The breeder updated or removed the questionnaire while you were completing it. Your answers will not be reinterpreted automatically: reload to complete the current version.'}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleReloadQuestionnaireVersion}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] bg-[#171D26] hover:bg-[#252D38] text-[#F8F8F4] font-bold cursor-pointer min-h-[38px] shrink-0"
+          >
+            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>
+              {isIt ? 'Ricarica versione aggiornata' : 'Reload current version'}
+            </span>
+          </button>
+        </div>
+      )}
 
       {allowRecipientSelect && !effectiveLitter && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -342,68 +537,101 @@ export const BreederApplicationForm: React.FC<BreederApplicationFormProps> = ({
         </div>
       )}
 
-      <div>
-        <span className="block text-xs font-semibold text-[#171D26] mb-2">
-          {isIt ? 'Attività e stile di vita' : 'Lifestyle & activities'}
-        </span>
-        <div className="flex flex-wrap gap-2">
-          {DEFAULT_ACTIVITIES.map((act) => {
-            const active = desiredActivities.includes(act);
-            return (
-              <button
-                key={act}
-                type="button"
-                onClick={() => toggleActivity(act)}
-                className={`px-3.5 py-2 rounded-[10px] text-xs font-semibold border cursor-pointer min-h-[40px] transition-colors ${
-                  active
-                    ? 'bg-[#171D26] text-[#F8F8F4] border-[#171D26] dark-focus-surface'
-                    : 'bg-[#F8F8F4] text-[#343D49] border-[#CDD2D9] hover:bg-[#E8EBEF]'
-                }`}
-              >
-                {act}
-              </button>
-            );
-          })}
+      {hasCustomQuestionnaire && displayQuestionnaire ? (
+        <div className="p-4 sm:p-5 rounded-2xl border border-[#CDD2D9] bg-[#F8F8F4] space-y-5">
+          <QuestionnaireRenderer
+            version={displayQuestionnaire.version}
+            language={displayQuestionnaire.version.language}
+            mode="fill"
+            values={qAnswers}
+            onChange={handleAnswerChange}
+            errors={qErrors}
+            idPrefix={`${idPrefix}-q`}
+          />
+          <div className="pt-3 border-t border-[#D9DEE5]">
+            <label
+              htmlFor={`${idPrefix}-avail`}
+              className="block text-xs font-semibold text-[#171D26] mb-1.5"
+            >
+              {isIt
+                ? 'Disponibilità al colloquio conoscitivo (facoltativa)'
+                : 'Introductory interview availability (optional)'}
+            </label>
+            <input
+              id={`${idPrefix}-avail`}
+              type="text"
+              value={interviewAvailability}
+              onChange={(e) => setInterviewAvailability(e.target.value)}
+              className="w-full h-11 px-3 rounded-[8px] border border-[#626D7B] text-sm bg-white text-[#171D26]"
+            />
+          </div>
         </div>
-      </div>
+      ) : (
+        <>
+          <div>
+            <span className="block text-xs font-semibold text-[#171D26] mb-2">
+              {isIt ? 'Attività e stile di vita' : 'Lifestyle & activities'}
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {DEFAULT_ACTIVITIES.map((act) => {
+                const active = desiredActivities.includes(act);
+                return (
+                  <button
+                    key={act}
+                    type="button"
+                    onClick={() => toggleActivity(act)}
+                    className={`px-3.5 py-2 rounded-[10px] text-xs font-semibold border cursor-pointer min-h-[40px] transition-colors ${
+                      active
+                        ? 'bg-[#171D26] text-[#F8F8F4] border-[#171D26] dark-focus-surface'
+                        : 'bg-[#F8F8F4] text-[#343D49] border-[#CDD2D9] hover:bg-[#E8EBEF]'
+                    }`}
+                  >
+                    {act}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-      <div>
-        <label
-          htmlFor={`${idPrefix}-exp`}
-          className="block text-xs font-semibold text-[#171D26] mb-1.5"
-        >
-          {isIt
-            ? 'Esperienza e contesto familiare'
-            : 'Experience & household context'}
-        </label>
-        <textarea
-          id={`${idPrefix}-exp`}
-          rows={3}
-          value={experienceText}
-          onChange={(e) => setExperienceText(e.target.value)}
-          required
-          className="w-full p-3 rounded-[8px] border border-[#626D7B] text-sm bg-white text-[#171D26]"
-        />
-      </div>
+          <div>
+            <label
+              htmlFor={`${idPrefix}-exp`}
+              className="block text-xs font-semibold text-[#171D26] mb-1.5"
+            >
+              {isIt
+                ? 'Esperienza e contesto familiare'
+                : 'Experience & household context'}
+            </label>
+            <textarea
+              id={`${idPrefix}-exp`}
+              rows={3}
+              value={experienceText}
+              onChange={(e) => setExperienceText(e.target.value)}
+              required
+              className="w-full p-3 rounded-[8px] border border-[#626D7B] text-sm bg-white text-[#171D26]"
+            />
+          </div>
 
-      <div>
-        <label
-          htmlFor={`${idPrefix}-avail`}
-          className="block text-xs font-semibold text-[#171D26] mb-1.5"
-        >
-          {isIt
-            ? 'Disponibilità al colloquio conoscitivo'
-            : 'Introductory interview availability'}
-        </label>
-        <input
-          id={`${idPrefix}-avail`}
-          type="text"
-          value={interviewAvailability}
-          onChange={(e) => setInterviewAvailability(e.target.value)}
-          required
-          className="w-full h-11 px-3 rounded-[8px] border border-[#626D7B] text-sm bg-white text-[#171D26]"
-        />
-      </div>
+          <div>
+            <label
+              htmlFor={`${idPrefix}-avail`}
+              className="block text-xs font-semibold text-[#171D26] mb-1.5"
+            >
+              {isIt
+                ? 'Disponibilità al colloquio conoscitivo'
+                : 'Introductory interview availability'}
+            </label>
+            <input
+              id={`${idPrefix}-avail`}
+              type="text"
+              value={interviewAvailability}
+              onChange={(e) => setInterviewAvailability(e.target.value)}
+              required
+              className="w-full h-11 px-3 rounded-[8px] border border-[#626D7B] text-sm bg-white text-[#171D26]"
+            />
+          </div>
+        </>
+      )}
 
       <div className="p-3.5 rounded-2xl bg-[#E8EBEF] border border-[#CDD2D9] text-xs text-[#171D26] flex items-start gap-2.5">
         <Lock className="w-4 h-4 text-[#963818] shrink-0 mt-0.5" aria-hidden="true" />
@@ -445,7 +673,8 @@ export const BreederApplicationForm: React.FC<BreederApplicationFormProps> = ({
       <div className="flex flex-wrap gap-2.5">
         <button
           type="submit"
-          className="flex-1 sm:flex-none px-6 py-3 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-sm font-bold cursor-pointer min-h-[46px] transition-colors"
+          disabled={hasVersionConflict}
+          className="flex-1 sm:flex-none px-6 py-3 rounded-[12px] bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26] text-sm font-bold cursor-pointer min-h-[46px] disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
         >
           {submitLabel ||
             (effectiveLitter

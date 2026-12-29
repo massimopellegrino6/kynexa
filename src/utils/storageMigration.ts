@@ -2,7 +2,7 @@ import type {KynexaState} from '../types/kynexa';
 import {buildLitterSlug, ensureLitterCommunityForLitter} from './litterUtils';
 import {DEFAULT_VISIBILITY_SETTINGS} from './litterPermissions';
 
-export const CURRENT_SCHEMA_VERSION = 3;
+export const CURRENT_SCHEMA_VERSION = 4;
 
 export const migrateKynexaState = (raw: unknown): KynexaState | null => {
   if (!raw || typeof raw !== 'object') return null;
@@ -74,5 +74,11 @@ export const migrateKynexaState = (raw: unknown): KynexaState | null => {
     litters: migratedLitters,
     litterCommunities: communities,
     litterCommunityMemberships: memberships,
+    breederQuestionnaires: Array.isArray(candidate.breederQuestionnaires)
+      ? candidate.breederQuestionnaires
+      : [],
+    questionnaireAssignments: Array.isArray(candidate.questionnaireAssignments)
+      ? candidate.questionnaireAssignments
+      : [],
   };
 };

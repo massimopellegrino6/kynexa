@@ -114,6 +114,16 @@ const BreederFamiliesPage = lazy(() =>
     default: m.BreederFamiliesPage,
   }))
 );
+const BreederQuestionnairesPage = lazy(() =>
+  import('./pages/pro/breeder/BreederQuestionnairesPage').then((m) => ({
+    default: m.BreederQuestionnairesPage,
+  }))
+);
+const BreederQuestionnaireBuilderPage = lazy(() =>
+  import('./pages/pro/breeder/BreederQuestionnaireBuilderPage').then((m) => ({
+    default: m.BreederQuestionnaireBuilderPage,
+  }))
+);
 const ProfileDetailPage = lazy(() =>
   import('./pages/ProfileDetailPage').then((m) => ({
     default: m.ProfileDetailPage,
@@ -207,6 +217,12 @@ const AppContent: React.FC = () => {
         return <BreederHandoversPage />;
       case 'breeder_families':
         return <BreederFamiliesPage />;
+      case 'breeder_questionnaires':
+        return <BreederQuestionnairesPage />;
+      case 'breeder_questionnaire_create':
+        return <BreederQuestionnaireBuilderPage mode="create" />;
+      case 'breeder_questionnaire_detail':
+        return <BreederQuestionnaireBuilderPage mode="edit" />;
       case 'trainer_detail':
         return <ProfileDetailPage kind="trainer" />;
       case 'breeder_detail':

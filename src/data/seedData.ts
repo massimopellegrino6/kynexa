@@ -737,6 +737,8 @@ export const createInitialState = (): KynexaState => {
         createdAt: recentDate,
       },
     ],
+    breederQuestionnaires: [],
+    questionnaireAssignments: [],
     handoverInvites: [],
     orientationByAccount: {
       acc_non_owner: {

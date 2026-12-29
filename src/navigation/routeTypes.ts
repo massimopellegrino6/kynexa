@@ -24,7 +24,8 @@ export type RouteAccess =
   | 'breeder_role'
   | 'litter_owner'
   | 'litter_view'
-  | 'dog_access';
+  | 'dog_access'
+  | 'questionnaire_owner';
 
 export type NavIconKey =
   | 'home'
@@ -44,7 +45,8 @@ export type NavIconKey =
   | 'sliders'
   | 'wallet'
   | 'send'
-  | 'inbox';
+  | 'inbox'
+  | 'file_text';
 
 export type PrimaryDesktopNavKey =
   | 'academy'

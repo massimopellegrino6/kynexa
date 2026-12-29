@@ -10,6 +10,11 @@ import type {
   LitterVisibilitySettings,
   PuppyStatus,
 } from './litters';
+import type {
+  BreederQuestionnaire,
+  QuestionnaireAssignment,
+  QuestionnaireResponse,
+} from './questionnaires';
 
 export type Language = 'it' | 'en';
 
@@ -47,6 +52,9 @@ export type PageRoute =
   | 'breeder_applications'
   | 'breeder_handovers'
   | 'breeder_families'
+  | 'breeder_questionnaires'
+  | 'breeder_questionnaire_create'
+  | 'breeder_questionnaire_detail'
   | 'trainer_detail'
   | 'breeder_detail'
   | 'dog_detail'
@@ -423,6 +431,10 @@ export interface BreederApplication {
     familyConsent: 'pending' | 'authorized' | 'declined';
   };
   createdAt: string;
+  questionnaireId?: string;
+  questionnaireVersionId?: string;
+  questionnaireResponse?: QuestionnaireResponse;
+  questionnaireSubmittedAt?: string;
 }
 
 export interface HandoverInvite {
@@ -515,6 +527,8 @@ export interface KynexaState {
   litters: Litter[];
   litterCommunities: LitterCommunity[];
   litterCommunityMemberships: LitterCommunityMembership[];
+  breederQuestionnaires: BreederQuestionnaire[];
+  questionnaireAssignments: QuestionnaireAssignment[];
   breederApplications: BreederApplication[];
   handoverInvites: HandoverInvite[];
   orientationByAccount: Record<string, OrientationState>;

@@ -6,6 +6,7 @@ import type {
   TrainerProfile,
 } from '../types/kynexa';
 import type {LitterCommunityMembership} from '../types/litters';
+import type {BreederQuestionnaire} from '../types/questionnaires';
 import {
   canEditLitter,
   canManageLitter,
@@ -25,7 +26,9 @@ export interface RouteAccessResult {
     | 'litter_not_found'
     | 'litter_forbidden'
     | 'dog_not_found'
-    | 'dog_private';
+    | 'dog_private'
+    | 'questionnaire_not_found'
+    | 'questionnaire_forbidden';
 }
 
 /**
@@ -95,6 +98,7 @@ export const canAccessRoute = (
     litters: Litter[];
     dogs: DogProfile[];
     litterCommunityMemberships?: LitterCommunityMembership[];
+    questionnaires?: BreederQuestionnaire[];
   }
 ): RouteAccessResult => {
   const def = ROUTE_REGISTRY[route];
@@ -189,6 +193,25 @@ export const canAccessRoute = (
       return hasGrant
         ? {allowed: true}
         : {allowed: false, reason: 'dog_private'};
+    }
+
+    case 'questionnaire_owner': {
+      if (!account || !account.roles.includes('breeder')) {
+        return {allowed: false, reason: 'missing_role_breeder'};
+      }
+      const linkedBreeder = getLinkedBreederProfile(account, ctx.breeders);
+      if (!linkedBreeder) {
+        return {allowed: false, reason: 'missing_profile_breeder'};
+      }
+      const questionnaire = (ctx.questionnaires || []).find(
+        (q) => q.id === detailId
+      );
+      if (!questionnaire) {
+        return {allowed: false, reason: 'questionnaire_not_found'};
+      }
+      return questionnaire.breederId === linkedBreeder.id
+        ? {allowed: true}
+        : {allowed: false, reason: 'questionnaire_forbidden'};
     }
 
     default:

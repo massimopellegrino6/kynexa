@@ -31,6 +31,13 @@ import {
   AcademyCatalogViewState,
   AcademyCategoryId,
 } from '../types/academy';
+import type {
+  BreederQuestionnaire,
+  QuestionnaireAnswerItem,
+  QuestionnaireTemplateId,
+  QuestionnaireValidationIssue,
+  QuestionnaireVersion,
+} from '../types/questionnaires';
 import {
   DEFAULT_ACADEMY_FILTERS,
   isAcademyCatalogModeActive,
@@ -89,8 +96,25 @@ import {
   canProposeColleagueReferral,
   canRespondAsReferralColleague,
   canRevokeHandoverInvite,
+  getAuthorizedBreederProfile,
   getAuthorizedTrainerProfile,
 } from '../utils/professionalWorkspaceSelectors';
+import {
+  archiveQuestionnairePure,
+  buildQuestionnaireResponse,
+  canAssignQuestionnaireToLitter,
+  canManageQuestionnaire,
+  createQuestionnairePure,
+  duplicateQuestionnairePure,
+  getLatestPublishedVersion,
+  getQuestionnaireVersionById,
+  publishQuestionnairePure,
+  removeLitterAssignmentPure,
+  resolveActiveQuestionnaireForApplication,
+  updateDraftVersionPure,
+  upsertLitterAssignmentPure,
+  validateQuestionnaireAnswers,
+} from '../utils/questionnaireUtils';
 
 const STORAGE_KEY = 'kynexa_prototype_state_v1';
 const ACADEMY_PAGE_SIZE = 9;
@@ -274,7 +298,48 @@ interface KynexaContextValue {
     desiredActivities: string[];
     interviewAvailabilityIt: string;
     interviewAvailabilityEn: string;
-  }) => ActionResult;
+    questionnaireId?: string;
+    questionnaireVersionId?: string;
+    questionnaireAnswers?: QuestionnaireAnswerItem[];
+  }) => ActionResult & {versionConflict?: boolean};
+  createBreederQuestionnaire: (
+    templateId: QuestionnaireTemplateId,
+    titleOverride?: string,
+    targetLanguage?: Language
+  ) => ActionResult & {questionnaireId?: string};
+  updateBreederQuestionnaireDraft: (
+    questionnaireId: string,
+    patch: Partial<
+      Pick<
+        QuestionnaireVersion,
+        | 'title'
+        | 'description'
+        | 'confirmationMessage'
+        | 'language'
+        | 'sections'
+        | 'questions'
+      >
+    >
+  ) => ActionResult & {versionId?: string};
+  publishBreederQuestionnaire: (
+    questionnaireId: string
+  ) => ActionResult & {
+    versionId?: string;
+    issues?: QuestionnaireValidationIssue[];
+  };
+  duplicateBreederQuestionnaire: (
+    questionnaireId: string
+  ) => ActionResult & {questionnaireId?: string};
+  archiveBreederQuestionnaire: (questionnaireId: string) => ActionResult;
+  assignQuestionnaireToLitter: (
+    litterId: string,
+    questionnaireId: string,
+    versionId?: string
+  ) => ActionResult;
+  removeQuestionnaireFromLitter: (litterId: string) => ActionResult;
+  setDefaultGeneralQuestionnaireForBreeder: (
+    questionnaireId: string | null
+  ) => ActionResult;
   updateApplicationAsBreeder: (
     applicationId: string,
     action:
@@ -2317,11 +2382,33 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     const today = getCurrentIsoDate();
     if (input.litterId) {
       const litter = state.litters.find((l) => l.id === input.litterId);
+      if (!litter) {
+        const msg = {
+          ok: false,
+          messageIt: 'La cucciolata indicata non esiste.',
+          messageEn: 'The specified litter does not exist.',
+        };
+        showToast(msg.messageIt, msg.messageEn, 'warning');
+        return msg;
+      }
+
+      if (litter.breederId !== input.breederId) {
+        const msg = {
+          ok: false,
+          messageIt:
+            'Incongruenza tra allevatore e cucciolata selezionata.',
+          messageEn:
+            'Mismatch between selected breeder and litter.',
+        };
+        showToast(msg.messageIt, msg.messageEn, 'warning');
+        return msg;
+      }
+
       if (
-        litter &&
-        (isLitterHistorical(litter) ||
-          litter.status === 'applications_closed' ||
-          !isLitterApplicationsOpen(litter))
+        litter.archived ||
+        isLitterHistorical(litter) ||
+        litter.status === 'applications_closed' ||
+        !isLitterApplicationsOpen(litter)
       ) {
         const msg = {
           ok: false,
@@ -2351,8 +2438,100 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
       }
     }
 
+    const questionnaires = state.breederQuestionnaires || [];
+    const assignments = state.questionnaireAssignments || [];
+    const activeAssignment = resolveActiveQuestionnaireForApplication(
+      questionnaires,
+      assignments,
+      input.breederId,
+      input.litterId
+    );
+
+    if (input.questionnaireId && !activeAssignment) {
+      const requestedQ = questionnaires.find(
+        (q) => q.id === input.questionnaireId
+      );
+      if (
+        !requestedQ ||
+        requestedQ.breederId !== input.breederId ||
+        requestedQ.status !== 'published'
+      ) {
+        const msg = {
+          ok: false,
+          versionConflict: true,
+          messageIt:
+            'Il questionario selezionato non è più disponibile o pubblicato. Ricarica il modulo.',
+          messageEn:
+            'The selected questionnaire is no longer available or published. Please reload the form.',
+        };
+        showToast(msg.messageIt, msg.messageEn, 'warning');
+        return msg;
+      }
+      const msg = {
+        ok: false,
+        versionConflict: true,
+        messageIt:
+          'Il questionario è stato rimosso o aggiornato durante la compilazione. Ricarica il modulo prima di inviare.',
+        messageEn:
+          'The questionnaire was removed or updated while you were filling it out. Reload the form before submitting.',
+      };
+      showToast(msg.messageIt, msg.messageEn, 'warning');
+      return msg;
+    }
+
+    if (
+      activeAssignment &&
+      ((input.questionnaireId &&
+        input.questionnaireId !== activeAssignment.questionnaire.id) ||
+        (input.questionnaireVersionId &&
+          input.questionnaireVersionId !== activeAssignment.version.id))
+    ) {
+      const msg = {
+        ok: false,
+        versionConflict: true,
+        messageIt:
+          'Il questionario è stato aggiornato a una nuova versione mentre stavi compilando. Ricarica per verificare le domande correnti.',
+        messageEn:
+          'The questionnaire was updated to a new version while you were completing it. Reload to review the current questions.',
+      };
+      showToast(msg.messageIt, msg.messageEn, 'warning');
+      return msg;
+    }
+
+    const appId = `bapp_${Date.now()}`;
+    let questionnaireId: string | undefined;
+    let questionnaireVersionId: string | undefined;
+    let questionnaireResponse: BreederApplication['questionnaireResponse'];
+    let questionnaireSubmittedAt: string | undefined;
+
+    if (activeAssignment) {
+      const issues = validateQuestionnaireAnswers(
+        activeAssignment.version,
+        input.questionnaireAnswers || []
+      );
+      if (issues.length > 0) {
+        const msg = {
+          ok: false,
+          messageIt: issues[0].messageIt,
+          messageEn: issues[0].messageEn,
+        };
+        showToast(msg.messageIt, msg.messageEn, 'warning');
+        return msg;
+      }
+      questionnaireId = activeAssignment.questionnaire.id;
+      questionnaireVersionId = activeAssignment.version.id;
+      questionnaireSubmittedAt = today;
+      questionnaireResponse = buildQuestionnaireResponse({
+        applicationId: appId,
+        questionnaireId,
+        version: activeAssignment.version,
+        answers: input.questionnaireAnswers || [],
+        submittedAt: today,
+      });
+    }
+
     const newApp: BreederApplication = {
-      id: `bapp_${Date.now()}`,
+      id: appId,
       applicantId: activeAccount.id,
       applicantName: activeAccount.name,
       breederId: input.breederId,
@@ -2371,6 +2550,14 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
       privateBreederNotesIt: '',
       privateBreederNotesEn: '',
       createdAt: today,
+      ...(questionnaireId
+        ? {
+            questionnaireId,
+            questionnaireVersionId,
+            questionnaireResponse,
+            questionnaireSubmittedAt,
+          }
+        : {}),
     };
 
     setState((prev) => ({
@@ -2384,6 +2571,415 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
         'Candidatura inviata senza esporre recapiti personali. L’allevatore valuterà la compatibilità prima del colloquio.',
       messageEn:
         'Application sent without exposing personal contact details. The breeder reviews compatibility prior to interview.',
+    };
+    showToast(res.messageIt, res.messageEn, 'success');
+    return res;
+  };
+
+  const createBreederQuestionnaire: KynexaContextValue['createBreederQuestionnaire'] = (
+    templateId,
+    titleOverride,
+    targetLanguage
+  ) => {
+    const breeder = getAuthorizedBreederProfile(activeAccount, state.breeders);
+    if (!breeder) {
+      const denied = {
+        ok: false,
+        messageIt: 'Accesso riservato agli allevatori con profilo collegato.',
+        messageEn: 'Access restricted to breeders with a linked profile.',
+      };
+      showToast(denied.messageIt, denied.messageEn, 'warning');
+      return denied;
+    }
+
+    const created = createQuestionnairePure({
+      breederId: breeder.id,
+      templateId,
+      language: targetLanguage || state.language,
+      titleOverride,
+      now: getCurrentIsoDate(),
+    });
+
+    setState((prev) => ({
+      ...prev,
+      breederQuestionnaires: [created, ...(prev.breederQuestionnaires || [])],
+    }));
+
+    const res = {
+      ok: true,
+      questionnaireId: created.id,
+      messageIt: 'Bozza del questionario creata.',
+      messageEn: 'Questionnaire draft created.',
+    };
+    showToast(res.messageIt, res.messageEn, 'success');
+    return res;
+  };
+
+  const updateBreederQuestionnaireDraft: KynexaContextValue['updateBreederQuestionnaireDraft'] = (
+    questionnaireId,
+    patch
+  ) => {
+    const target = (state.breederQuestionnaires || []).find(
+      (q) => q.id === questionnaireId
+    );
+    if (!target) {
+      return {
+        ok: false,
+        messageIt: 'Questionario non trovato.',
+        messageEn: 'Questionnaire not found.',
+      };
+    }
+    if (!canManageQuestionnaire(activeAccount, target, state.breeders)) {
+      const denied = {
+        ok: false,
+        messageIt: 'Non sei autorizzato a modificare questo questionario.',
+        messageEn: 'You are not authorized to edit this questionnaire.',
+      };
+      showToast(denied.messageIt, denied.messageEn, 'warning');
+      return denied;
+    }
+    if (target.status === 'archived') {
+      const denied = {
+        ok: false,
+        messageIt:
+          'I questionari archiviati sono di sola lettura. Duplicalo per modificarlo.',
+        messageEn:
+          'Archived questionnaires are read-only. Duplicate it to make changes.',
+      };
+      showToast(denied.messageIt, denied.messageEn, 'warning');
+      return denied;
+    }
+
+    const updated = updateDraftVersionPure(target, patch, getCurrentIsoDate());
+    setState((prev) => ({
+      ...prev,
+      breederQuestionnaires: (prev.breederQuestionnaires || []).map((q) =>
+        q.id === questionnaireId ? updated : q
+      ),
+    }));
+
+    return {
+      ok: true,
+      versionId: updated.activeDraftVersionId,
+      messageIt: 'Modifiche salvate in bozza.',
+      messageEn: 'Changes saved as draft.',
+    };
+  };
+
+  const publishBreederQuestionnaire: KynexaContextValue['publishBreederQuestionnaire'] = (
+    questionnaireId
+  ) => {
+    const target = (state.breederQuestionnaires || []).find(
+      (q) => q.id === questionnaireId
+    );
+    if (!target) {
+      return {
+        ok: false,
+        messageIt: 'Questionario non trovato.',
+        messageEn: 'Questionnaire not found.',
+      };
+    }
+    if (!canManageQuestionnaire(activeAccount, target, state.breeders)) {
+      const denied = {
+        ok: false,
+        messageIt: 'Non sei autorizzato a pubblicare questo questionario.',
+        messageEn: 'You are not authorized to publish this questionnaire.',
+      };
+      showToast(denied.messageIt, denied.messageEn, 'warning');
+      return denied;
+    }
+
+    const outcome = publishQuestionnairePure(target, getCurrentIsoDate());
+    if (!outcome.ok) {
+      const firstIssue = outcome.issues[0];
+      const msg = {
+        ok: false,
+        issues: outcome.issues,
+        messageIt:
+          firstIssue?.messageIt || 'Correggi gli errori prima di pubblicare.',
+        messageEn:
+          firstIssue?.messageEn || 'Fix validation errors before publishing.',
+      };
+      showToast(msg.messageIt, msg.messageEn, 'warning');
+      return msg;
+    }
+
+    setState((prev) => ({
+      ...prev,
+      breederQuestionnaires: (prev.breederQuestionnaires || []).map((q) =>
+        q.id === questionnaireId ? outcome.questionnaire : q
+      ),
+    }));
+
+    const res = {
+      ok: true,
+      versionId: outcome.publishedVersion?.id,
+      messageIt: `Versione v${outcome.publishedVersion?.versionNumber} pubblicata. Le cucciolate già associate non vengono aggiornate automaticamente.`,
+      messageEn: `Version v${outcome.publishedVersion?.versionNumber} published. Already assigned litters are not silently updated.`,
+    };
+    showToast(res.messageIt, res.messageEn, 'success');
+    return res;
+  };
+
+  const duplicateBreederQuestionnaire: KynexaContextValue['duplicateBreederQuestionnaire'] = (
+    questionnaireId
+  ) => {
+    const target = (state.breederQuestionnaires || []).find(
+      (q) => q.id === questionnaireId
+    );
+    if (!target) {
+      return {
+        ok: false,
+        messageIt: 'Questionario non trovato.',
+        messageEn: 'Questionnaire not found.',
+      };
+    }
+    if (!canManageQuestionnaire(activeAccount, target, state.breeders)) {
+      const denied = {
+        ok: false,
+        messageIt: 'Non sei autorizzato a duplicare questo questionario.',
+        messageEn: 'You are not authorized to duplicate this questionnaire.',
+      };
+      showToast(denied.messageIt, denied.messageEn, 'warning');
+      return denied;
+    }
+
+    const copy = duplicateQuestionnairePure(
+      target,
+      state.language,
+      getCurrentIsoDate()
+    );
+    setState((prev) => ({
+      ...prev,
+      breederQuestionnaires: [copy, ...(prev.breederQuestionnaires || [])],
+    }));
+
+    const res = {
+      ok: true,
+      questionnaireId: copy.id,
+      messageIt: 'Questionario duplicato come nuova bozza.',
+      messageEn: 'Questionnaire duplicated as a new draft.',
+    };
+    showToast(res.messageIt, res.messageEn, 'success');
+    return res;
+  };
+
+  const archiveBreederQuestionnaire: KynexaContextValue['archiveBreederQuestionnaire'] = (
+    questionnaireId
+  ) => {
+    const target = (state.breederQuestionnaires || []).find(
+      (q) => q.id === questionnaireId
+    );
+    if (!target) {
+      return {
+        ok: false,
+        messageIt: 'Questionario non trovato.',
+        messageEn: 'Questionnaire not found.',
+      };
+    }
+    if (!canManageQuestionnaire(activeAccount, target, state.breeders)) {
+      const denied = {
+        ok: false,
+        messageIt: 'Non sei autorizzato ad archiviare questo questionario.',
+        messageEn: 'You are not authorized to archive this questionnaire.',
+      };
+      showToast(denied.messageIt, denied.messageEn, 'warning');
+      return denied;
+    }
+
+    const archived = archiveQuestionnairePure(target, getCurrentIsoDate());
+    setState((prev) => ({
+      ...prev,
+      breederQuestionnaires: (prev.breederQuestionnaires || []).map((q) =>
+        q.id === questionnaireId ? archived : q
+      ),
+    }));
+
+    const res = {
+      ok: true,
+      messageIt:
+        'Questionario archiviato. Le candidature storiche restano consultabili.',
+      messageEn:
+        'Questionnaire archived. Historical applications remain readable.',
+    };
+    showToast(res.messageIt, res.messageEn, 'info');
+    return res;
+  };
+
+  const assignQuestionnaireToLitter: KynexaContextValue['assignQuestionnaireToLitter'] = (
+    litterId,
+    questionnaireId,
+    versionId
+  ) => {
+    const litter = state.litters.find((l) => l.id === litterId);
+    const questionnaire = (state.breederQuestionnaires || []).find(
+      (q) => q.id === questionnaireId
+    );
+    const guard = canAssignQuestionnaireToLitter(
+      activeAccount,
+      questionnaire,
+      litter,
+      state.breeders
+    );
+    if (!guard.ok || !litter || !questionnaire) {
+      const denied = {
+        ok: false,
+        messageIt: guard.reasonIt || 'Associazione non consentita.',
+        messageEn: guard.reasonEn || 'Assignment not permitted.',
+      };
+      showToast(denied.messageIt, denied.messageEn, 'warning');
+      return denied;
+    }
+
+    const resolvedVersion = versionId
+      ? getQuestionnaireVersionById(questionnaire, versionId)
+      : getLatestPublishedVersion(questionnaire);
+    if (!resolvedVersion || resolvedVersion.status !== 'published') {
+      const denied = {
+        ok: false,
+        messageIt: 'Solo le versioni pubblicate possono essere associate.',
+        messageEn: 'Only published versions can be assigned to a litter.',
+      };
+      showToast(denied.messageIt, denied.messageEn, 'warning');
+      return denied;
+    }
+
+    setState((prev) => ({
+      ...prev,
+      questionnaireAssignments: upsertLitterAssignmentPure(
+        prev.questionnaireAssignments || [],
+        {
+          breederId: litter.breederId,
+          litterId: litter.id,
+          questionnaireId: questionnaire.id,
+          versionId: resolvedVersion.id,
+          now: getCurrentIsoDate(),
+        }
+      ),
+    }));
+
+    const res = {
+      ok: true,
+      messageIt: `Versione v${resolvedVersion.versionNumber} associata alla cucciolata.`,
+      messageEn: `Version v${resolvedVersion.versionNumber} assigned to litter.`,
+    };
+    showToast(res.messageIt, res.messageEn, 'success');
+    return res;
+  };
+
+  const removeQuestionnaireFromLitter: KynexaContextValue['removeQuestionnaireFromLitter'] = (
+    litterId
+  ) => {
+    const litter = state.litters.find((l) => l.id === litterId);
+    if (!litter || !canManageLitter(activeAccount, litter, state.breeders)) {
+      const denied = {
+        ok: false,
+        messageIt: 'Non sei autorizzato a modificare questa cucciolata.',
+        messageEn: 'You are not authorized to modify this litter.',
+      };
+      showToast(denied.messageIt, denied.messageEn, 'warning');
+      return denied;
+    }
+    if (litter.archived || isLitterHistorical(litter)) {
+      const denied = {
+        ok: false,
+        messageIt: 'Le cucciolate storiche o archiviate non sono modificabili.',
+        messageEn: 'Historical or archived litters cannot be modified.',
+      };
+      showToast(denied.messageIt, denied.messageEn, 'warning');
+      return denied;
+    }
+
+    setState((prev) => ({
+      ...prev,
+      questionnaireAssignments: removeLitterAssignmentPure(
+        prev.questionnaireAssignments || [],
+        litterId,
+        getCurrentIsoDate()
+      ),
+    }));
+
+    const res = {
+      ok: true,
+      messageIt: 'Questionario scollegato dalla cucciolata.',
+      messageEn: 'Questionnaire unlinked from litter.',
+    };
+    showToast(res.messageIt, res.messageEn, 'info');
+    return res;
+  };
+
+  const setDefaultGeneralQuestionnaireForBreeder: KynexaContextValue['setDefaultGeneralQuestionnaireForBreeder'] = (
+    questionnaireId
+  ) => {
+    const breeder = getAuthorizedBreederProfile(activeAccount, state.breeders);
+    if (!breeder) {
+      const denied = {
+        ok: false,
+        messageIt: 'Accesso riservato agli allevatori con profilo collegato.',
+        messageEn: 'Access restricted to breeders with a linked profile.',
+      };
+      showToast(denied.messageIt, denied.messageEn, 'warning');
+      return denied;
+    }
+
+    if (questionnaireId === null) {
+      setState((prev) => ({
+        ...prev,
+        breederQuestionnaires: (prev.breederQuestionnaires || []).map((q) =>
+          q.breederId === breeder.id && q.isDefaultForGeneralApplications
+            ? {...q, isDefaultForGeneralApplications: false}
+            : q
+        ),
+      }));
+      const res = {
+        ok: true,
+        messageIt: 'Nessun questionario predefinito per le candidature generali.',
+        messageEn: 'Default questionnaire for general applications cleared.',
+      };
+      showToast(res.messageIt, res.messageEn, 'info');
+      return res;
+    }
+
+    const target = (state.breederQuestionnaires || []).find(
+      (q) => q.id === questionnaireId
+    );
+    if (
+      !target ||
+      target.breederId !== breeder.id ||
+      target.status !== 'published' ||
+      !target.latestPublishedVersionId
+    ) {
+      const denied = {
+        ok: false,
+        messageIt:
+          'Solo un tuo questionario pubblicato può essere impostato come predefinito.',
+        messageEn:
+          'Only one of your published questionnaires can be set as default.',
+      };
+      showToast(denied.messageIt, denied.messageEn, 'warning');
+      return denied;
+    }
+
+    setState((prev) => ({
+      ...prev,
+      breederQuestionnaires: (prev.breederQuestionnaires || []).map((q) =>
+        q.breederId !== breeder.id
+          ? q
+          : {
+              ...q,
+              isDefaultForGeneralApplications: q.id === questionnaireId,
+              updatedAt:
+                q.id === questionnaireId ? getCurrentIsoDate() : q.updatedAt,
+            }
+      ),
+    }));
+
+    const res = {
+      ok: true,
+      messageIt:
+        'Questionario impostato come predefinito per le candidature generali.',
+      messageEn:
+        'Questionnaire set as default for general applications.',
     };
     showToast(res.messageIt, res.messageEn, 'success');
     return res;
@@ -3772,6 +4368,14 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
         toggleDogArchived,
         toggleDogPublicVisible,
         submitBreederApplication,
+        createBreederQuestionnaire,
+        updateBreederQuestionnaireDraft,
+        publishBreederQuestionnaire,
+        duplicateBreederQuestionnaire,
+        archiveBreederQuestionnaire,
+        assignQuestionnaireToLitter,
+        removeQuestionnaireFromLitter,
+        setDefaultGeneralQuestionnaireForBreeder,
         updateApplicationAsBreeder,
         respondApplicationAsApplicant,
         proposeBreederColleagueReferral,

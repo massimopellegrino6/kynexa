@@ -823,7 +823,7 @@ test('10. Professional workspace URLs, whitelisted query params, and breadcrumbs
     linkedBreederId: 'br_valle_reno',
   };
   assert.equal(getTrainerSectionNavItems('it').length, 6);
-  assert.equal(getBreederSectionNavItems('it').length, 5);
+  assert.equal(getBreederSectionNavItems('it').length, 6);
   assert.equal(getWorkspaceNavItems(dualNavAcc, 'it').length, 3);
 });
 
