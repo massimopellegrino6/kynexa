@@ -128,21 +128,21 @@ export const BreederApplicationForm: React.FC<BreederApplicationFormProps> = ({
     allowRecipientSelect,
   ]);
 
-  const activeResolved = useMemo(
-    () =>
-      resolveActiveQuestionnaireForApplication(
-        state.breederQuestionnaires || [],
-        state.questionnaireAssignments || [],
-        effectiveBreederId,
-        effectiveLitter?.id
-      ),
-    [
-      state.breederQuestionnaires,
-      state.questionnaireAssignments,
+  const activeResolved = useMemo(() => {
+    if (mode === 'litter' && !effectiveLitter) return null;
+    return resolveActiveQuestionnaireForApplication(
+      state.breederQuestionnaires || [],
+      state.questionnaireAssignments || [],
       effectiveBreederId,
-      effectiveLitter?.id,
-    ]
-  );
+      effectiveLitter?.id
+    );
+  }, [
+    mode,
+    state.breederQuestionnaires,
+    state.questionnaireAssignments,
+    effectiveBreederId,
+    effectiveLitter?.id,
+  ]);
 
   // Lock the loaded questionnaire version on initial mount or when target breeder/litter changes.
   useEffect(() => {
@@ -170,9 +170,12 @@ export const BreederApplicationForm: React.FC<BreederApplicationFormProps> = ({
   const lockedQuestionnaire = useMemo(() => {
     if (!lockedRef || lockedRef.scopeKey !== scopeKey) return null;
     const q = (state.breederQuestionnaires || []).find(
-      (item) => item.id === lockedRef.questionnaireId
+      (item) =>
+        item.id === lockedRef.questionnaireId && item.status === 'published'
     );
-    const v = q?.versions.find((ver) => ver.id === lockedRef.versionId);
+    const v = q?.versions.find(
+      (ver) => ver.id === lockedRef.versionId && ver.status === 'published'
+    );
     return q && v ? {questionnaire: q, version: v} : null;
   }, [lockedRef, scopeKey, state.breederQuestionnaires]);
 

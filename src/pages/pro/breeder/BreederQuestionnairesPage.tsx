@@ -432,6 +432,16 @@ const BreederQuestionnairesContent: React.FC<{breeder: BreederProfile}> = ({
                     <button
                       type="button"
                       onClick={() => archiveBreederQuestionnaire(q.id)}
+                      title={
+                        assignedPairs.some(
+                          ({litter}) =>
+                            !litter.archived && !isLitterHistorical(litter)
+                        )
+                          ? isIt
+                            ? 'Rimuovi o sostituisci le associazioni alle cucciolate operative prima di archiviare'
+                            : 'Remove or replace active litter assignments before archiving'
+                          : undefined
+                      }
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] border border-[#CDD2D9] bg-white hover:bg-[#E8EBEF] text-[#485361] text-xs font-semibold cursor-pointer min-h-[40px] transition-colors ml-auto"
                     >
                       <Archive className="w-3.5 h-3.5" aria-hidden="true" />
@@ -439,6 +449,17 @@ const BreederQuestionnairesContent: React.FC<{breeder: BreederProfile}> = ({
                     </button>
                   )}
                 </div>
+
+                {q.status !== 'archived' &&
+                  assignedPairs.some(
+                    ({litter}) => !litter.archived && !isLitterHistorical(litter)
+                  ) && (
+                    <p className="text-[11px] text-[#485361]">
+                      {isIt
+                        ? 'Per archiviare questo questionario, scollegalo prima dalle cucciolate operative o sostituiscilo con un altro questionario.'
+                        : 'To archive this questionnaire, first unlink or replace it on operational litters.'}
+                    </p>
+                  )}
 
                 {isAssignOpen && (
                   <div className="p-4 rounded-xl bg-[#F8F8F4] border border-[#CDD2D9] flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-end">

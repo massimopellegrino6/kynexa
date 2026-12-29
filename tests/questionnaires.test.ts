@@ -20,6 +20,7 @@ import type {
 import {
   archiveQuestionnairePure,
   buildQuestionnaireResponse,
+  canArchiveQuestionnaire,
   canAssignQuestionnaireToLitter,
   canManageQuestionnaire,
   countApplicationsForQuestionnaire,
@@ -38,6 +39,7 @@ import {
   resolveActiveQuestionnaireForApplication,
   updateDraftVersionPure,
   upsertLitterAssignmentPure,
+  validateApplicationQuestionnaireBinding,
   validateQuestionnaireAnswers,
   validateQuestionnaireVersionForPublish,
 } from '../src/utils/questionnaireUtils';
@@ -389,7 +391,7 @@ test('07. Application answer validation, immutable response builder, and display
   ]);
   assert.equal(badIssues.length, 6);
 
-  // Valid answers + extra unknown ID stripped
+  // Valid answers pass; foreign IDs, duplicate questionIds, and non-numeric values are rejected
   const validAnswers: QuestionnaireAnswerItem[] = [
     {questionId: 'st', value: 'Marco'},
     {questionId: 'sc', value: 'o2'},
@@ -397,15 +399,41 @@ test('07. Application answer validation, immutable response builder, and display
     {questionId: 'yn', value: true},
     {questionId: 'num', value: 4},
     {questionId: 'dd', value: 'd1'},
-    {questionId: 'unknown_id', value: 'hack'},
   ];
   assert.equal(validateQuestionnaireAnswers(version, validAnswers).length, 0);
+
+  const foreignIssues = validateQuestionnaireAnswers(version, [
+    ...validAnswers,
+    {questionId: 'unknown_id', value: 'hack'},
+  ]);
+  assert.equal(foreignIssues.length, 1);
+  assert.equal(foreignIssues[0].questionId, 'unknown_id');
+
+  const duplicateIssues = validateQuestionnaireAnswers(version, [
+    ...validAnswers,
+    {questionId: 'st', value: 'Luca'},
+  ]);
+  assert.equal(duplicateIssues.length, 1);
+  assert.equal(duplicateIssues[0].questionId, 'st');
+
+  for (const invalidNum of ['4', true, [], Number.NaN, Number.POSITIVE_INFINITY]) {
+    const numIssues = validateQuestionnaireAnswers(version, [
+      {questionId: 'st', value: 'Marco'},
+      {questionId: 'sc', value: 'o2'},
+      {questionId: 'mc', value: ['m1']},
+      {questionId: 'yn', value: true},
+      {questionId: 'num', value: invalidNum as unknown as number},
+      {questionId: 'dd', value: 'd1'},
+    ]);
+    assert.equal(numIssues.length, 1, `Expected rejection for invalid numeric ${String(invalidNum)}`);
+    assert.equal(numIssues[0].questionId, 'num');
+  }
 
   const response = buildQuestionnaireResponse({
     applicationId: 'bapp_test',
     questionnaireId: version.questionnaireId,
     version,
-    answers: validAnswers,
+    answers: [...validAnswers, {questionId: 'unknown_id', value: 'hack'}],
     submittedAt: '2027-03-01',
   });
   assert.equal(response.versionId, version.id);
@@ -551,4 +579,229 @@ test('10. Storage migration v3 -> v4 preserves existing data and initializes que
     migrated.breederApplications.length,
     initial.breederApplications.length
   );
+});
+
+test('11. Sprint 2.0 fix #1: Archived questionnaires are excluded from new litter/general applications and archive is blocked while operationally assigned', () => {
+  const state = createInitialState();
+  const breeder = state.breeders[0];
+  const breederAcc = Object.values(state.accounts).find(
+    (a) => a.linkedBreederId === breeder.id
+  )!;
+  const activeLitter = state.litters.find(
+    (l) => l.breederId === breeder.id && !l.archived && l.status !== 'historical' && l.status !== 'completed'
+  )!;
+  const historicalLitter = {
+    ...activeLitter,
+    id: 'lit_hist_only',
+    isHistorical: true,
+    status: 'historical' as const,
+  };
+
+  const pub = publishQuestionnairePure(
+    createQuestionnairePure({
+      breederId: breeder.id,
+      templateId: 'general',
+      language: 'it',
+    })
+  );
+  const q = pub.questionnaire;
+  const vId = pub.publishedVersion!.id;
+
+  const activeAssignments = upsertLitterAssignmentPure([], {
+    breederId: breeder.id,
+    litterId: activeLitter.id,
+    questionnaireId: q.id,
+    versionId: vId,
+  });
+
+  // Archiving must be blocked while operational litter assignment is active
+  const blocked = canArchiveQuestionnaire(
+    breederAcc,
+    q,
+    activeAssignments,
+    [activeLitter],
+    state.breeders
+  );
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.blockingAssignments.length, 1);
+
+  // Even if forced in stale state, archived questionnaire MUST NOT resolve for new litter applications
+  const forcedArchived = archiveQuestionnairePure(q);
+  assert.equal(
+    resolveActiveQuestionnaireForApplication(
+      [forcedArchived],
+      activeAssignments,
+      breeder.id,
+      activeLitter.id
+    ),
+    null
+  );
+
+  // Once explicit assignment is removed (or litter is historical), archiving succeeds
+  const clearedAssignments = removeLitterAssignmentPure(
+    activeAssignments,
+    activeLitter.id
+  );
+  assert.equal(
+    canArchiveQuestionnaire(
+      breederAcc,
+      q,
+      clearedAssignments,
+      [activeLitter],
+      state.breeders
+    ).ok,
+    true
+  );
+
+  const histOnlyAssignments = upsertLitterAssignmentPure([], {
+    breederId: breeder.id,
+    litterId: historicalLitter.id,
+    questionnaireId: q.id,
+    versionId: vId,
+  });
+  assert.equal(
+    canArchiveQuestionnaire(
+      breederAcc,
+      q,
+      histOnlyAssignments,
+      [historicalLitter],
+      state.breeders
+    ).ok,
+    true
+  );
+});
+
+test('12. Sprint 2.0 fix #2: Customized application requires BOTH questionnaireId and questionnaireVersionId matching active published snapshot', () => {
+  const pub = publishQuestionnairePure(
+    createQuestionnairePure({
+      breederId: 'br_valle_reno',
+      templateId: 'companion',
+      language: 'it',
+    })
+  );
+  const q = pub.questionnaire;
+  const v = pub.publishedVersion!;
+  const assignments = upsertLitterAssignmentPure([], {
+    breederId: 'br_valle_reno',
+    litterId: 'lit_lagotto_2027',
+    questionnaireId: q.id,
+    versionId: v.id,
+  });
+
+  // Missing both IDs when active assignment exists -> rejected
+  assert.equal(
+    validateApplicationQuestionnaireBinding({
+      questionnaires: [q],
+      assignments,
+      breederId: 'br_valle_reno',
+      litterId: 'lit_lagotto_2027',
+    }).ok,
+    false
+  );
+
+  // Missing versionId -> rejected
+  assert.equal(
+    validateApplicationQuestionnaireBinding({
+      questionnaires: [q],
+      assignments,
+      breederId: 'br_valle_reno',
+      litterId: 'lit_lagotto_2027',
+      questionnaireId: q.id,
+    }).ok,
+    false
+  );
+
+  // Missing questionnaireId -> rejected
+  assert.equal(
+    validateApplicationQuestionnaireBinding({
+      questionnaires: [q],
+      assignments,
+      breederId: 'br_valle_reno',
+      litterId: 'lit_lagotto_2027',
+      questionnaireVersionId: v.id,
+    }).ok,
+    false
+  );
+
+  // Stray custom answers without active assignment -> rejected
+  assert.equal(
+    validateApplicationQuestionnaireBinding({
+      questionnaires: [q],
+      assignments: [],
+      breederId: 'br_valle_reno',
+      litterId: 'lit_lagotto_2027',
+      questionnaireAnswers: [{questionId: 'any', value: 'x'}],
+    }).ok,
+    false
+  );
+
+  // Matching IDs -> accepted
+  const valid = validateApplicationQuestionnaireBinding({
+    questionnaires: [q],
+    assignments,
+    breederId: 'br_valle_reno',
+    litterId: 'lit_lagotto_2027',
+    questionnaireId: q.id,
+    questionnaireVersionId: v.id,
+  });
+  assert.equal(valid.ok, true);
+  assert.equal(valid.resolved?.version.id, v.id);
+});
+
+test('13. Sprint 2.0 fix #4: General default questionnaire applies only to general applications unless explicitly assigned to a litter', () => {
+  const pub = publishQuestionnairePure(
+    createQuestionnairePure({
+      breederId: 'br_valle_reno',
+      templateId: 'general',
+      language: 'it',
+    })
+  );
+  const qDefault = {
+    ...pub.questionnaire,
+    isDefaultForGeneralApplications: true,
+  };
+
+  // General application -> uses general default
+  const generalResolved = resolveActiveQuestionnaireForApplication(
+    [qDefault],
+    [],
+    'br_valle_reno',
+    undefined
+  );
+  assert.equal(generalResolved?.questionnaire.id, qDefault.id);
+
+  // Litter application WITHOUT explicit assignment -> MUST NOT inherit general default
+  assert.equal(
+    resolveActiveQuestionnaireForApplication(
+      [qDefault],
+      [],
+      'br_valle_reno',
+      'lit_unassigned'
+    ),
+    null
+  );
+  assert.equal(
+    resolveActiveQuestionnaireForApplication(
+      [qDefault],
+      [],
+      'br_valle_reno',
+      ''
+    ),
+    null
+  );
+
+  // Litter application WITH explicit assignment to qDefault -> resolves qDefault
+  const explicitAssignments = upsertLitterAssignmentPure([], {
+    breederId: 'br_valle_reno',
+    litterId: 'lit_explicit',
+    questionnaireId: qDefault.id,
+    versionId: pub.publishedVersion!.id,
+  });
+  const litterResolved = resolveActiveQuestionnaireForApplication(
+    [qDefault],
+    explicitAssignments,
+    'br_valle_reno',
+    'lit_explicit'
+  );
+  assert.equal(litterResolved?.questionnaire.id, qDefault.id);
 });

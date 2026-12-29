@@ -102,6 +102,7 @@ import {
 import {
   archiveQuestionnairePure,
   buildQuestionnaireResponse,
+  canArchiveQuestionnaire,
   canAssignQuestionnaireToLitter,
   canManageQuestionnaire,
   createQuestionnairePure,
@@ -110,9 +111,9 @@ import {
   getQuestionnaireVersionById,
   publishQuestionnairePure,
   removeLitterAssignmentPure,
-  resolveActiveQuestionnaireForApplication,
   updateDraftVersionPure,
   upsertLitterAssignmentPure,
+  validateApplicationQuestionnaireBinding,
   validateQuestionnaireAnswers,
 } from '../utils/questionnaireUtils';
 
@@ -2440,63 +2441,30 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
 
     const questionnaires = state.breederQuestionnaires || [];
     const assignments = state.questionnaireAssignments || [];
-    const activeAssignment = resolveActiveQuestionnaireForApplication(
+    const binding = validateApplicationQuestionnaireBinding({
       questionnaires,
       assignments,
-      input.breederId,
-      input.litterId
-    );
-
-    if (input.questionnaireId && !activeAssignment) {
-      const requestedQ = questionnaires.find(
-        (q) => q.id === input.questionnaireId
-      );
-      if (
-        !requestedQ ||
-        requestedQ.breederId !== input.breederId ||
-        requestedQ.status !== 'published'
-      ) {
-        const msg = {
-          ok: false,
-          versionConflict: true,
-          messageIt:
-            'Il questionario selezionato non è più disponibile o pubblicato. Ricarica il modulo.',
-          messageEn:
-            'The selected questionnaire is no longer available or published. Please reload the form.',
-        };
-        showToast(msg.messageIt, msg.messageEn, 'warning');
-        return msg;
-      }
+      breederId: input.breederId,
+      litterId: input.litterId,
+      questionnaireId: input.questionnaireId,
+      questionnaireVersionId: input.questionnaireVersionId,
+      questionnaireAnswers: input.questionnaireAnswers,
+    });
+    if (!binding.ok) {
       const msg = {
         ok: false,
-        versionConflict: true,
+        versionConflict: binding.versionConflict,
         messageIt:
-          'Il questionario è stato rimosso o aggiornato durante la compilazione. Ricarica il modulo prima di inviare.',
+          binding.messageIt ||
+          'Errore di associazione del questionario. Ricarica il modulo.',
         messageEn:
-          'The questionnaire was removed or updated while you were filling it out. Reload the form before submitting.',
+          binding.messageEn ||
+          'Questionnaire binding error. Please reload the form.',
       };
       showToast(msg.messageIt, msg.messageEn, 'warning');
       return msg;
     }
-
-    if (
-      activeAssignment &&
-      ((input.questionnaireId &&
-        input.questionnaireId !== activeAssignment.questionnaire.id) ||
-        (input.questionnaireVersionId &&
-          input.questionnaireVersionId !== activeAssignment.version.id))
-    ) {
-      const msg = {
-        ok: false,
-        versionConflict: true,
-        messageIt:
-          'Il questionario è stato aggiornato a una nuova versione mentre stavi compilando. Ricarica per verificare le domande correnti.',
-        messageEn:
-          'The questionnaire was updated to a new version while you were completing it. Reload to review the current questions.',
-      };
-      showToast(msg.messageIt, msg.messageEn, 'warning');
-      return msg;
-    }
+    const activeAssignment = binding.resolved;
 
     const appId = `bapp_${Date.now()}`;
     let questionnaireId: string | undefined;
@@ -2777,11 +2745,21 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
         messageEn: 'Questionnaire not found.',
       };
     }
-    if (!canManageQuestionnaire(activeAccount, target, state.breeders)) {
+    const archiveGuard = canArchiveQuestionnaire(
+      activeAccount,
+      target,
+      state.questionnaireAssignments || [],
+      state.litters,
+      state.breeders
+    );
+    if (!archiveGuard.ok) {
       const denied = {
         ok: false,
-        messageIt: 'Non sei autorizzato ad archiviare questo questionario.',
-        messageEn: 'You are not authorized to archive this questionnaire.',
+        messageIt:
+          archiveGuard.reasonIt ||
+          'Impossibile archiviare questo questionario.',
+        messageEn:
+          archiveGuard.reasonEn || 'Cannot archive this questionnaire.',
       };
       showToast(denied.messageIt, denied.messageEn, 'warning');
       return denied;

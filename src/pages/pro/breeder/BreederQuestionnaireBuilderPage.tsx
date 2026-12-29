@@ -638,6 +638,11 @@ const EditQuestionnaireContent: React.FC<{breeder: BreederProfile}> = ({
             <button
               type="button"
               onClick={() => archiveBreederQuestionnaire(questionnaire.id)}
+              title={
+                isIt
+                  ? 'Richiede la rimozione o sostituzione di eventuali associazioni alle cucciolate operative'
+                  : 'Requires removing or replacing active operational litter assignments first'
+              }
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[12px] border border-[#CDD2D9] bg-white hover:bg-[#E8EBEF] text-[#485361] text-xs font-semibold cursor-pointer min-h-[42px] transition-colors"
             >
               <Archive className="w-3.5 h-3.5" aria-hidden="true" />

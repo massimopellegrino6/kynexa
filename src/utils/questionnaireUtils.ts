@@ -194,12 +194,17 @@ export const resolveActiveQuestionnaireForApplication = (
   version: QuestionnaireVersion;
   assignment?: QuestionnaireAssignment;
 } | null => {
-  if (litterId) {
+  // Litter-specific applications ONLY use an explicit active litter assignment
+  // and NEVER fall back to the breeder's general default questionnaire.
+  if (litterId !== undefined) {
+    if (!litterId.trim()) return null;
     const assignment = getActiveAssignmentForLitter(assignments, litterId);
     if (!assignment) return null;
     const questionnaire = questionnaires.find(
       (q) =>
-        q.id === assignment.questionnaireId && q.breederId === breederId
+        q.id === assignment.questionnaireId &&
+        q.breederId === breederId &&
+        q.status === 'published'
     );
     if (!questionnaire) return null;
     const version = getQuestionnaireVersionById(questionnaire, assignment.versionId);
@@ -224,6 +229,68 @@ export const getLittersAssignedToQuestionnaire = (
       (pair): pair is {assignment: QuestionnaireAssignment; litter: Litter} =>
         Boolean(pair.litter)
     );
+
+export const getOperationalAssignmentsForQuestionnaire = (
+  questionnaireId: string,
+  assignments: QuestionnaireAssignment[],
+  litters: Litter[]
+): {assignment: QuestionnaireAssignment; litter?: Litter}[] =>
+  assignments
+    .filter((a) => a.active && a.questionnaireId === questionnaireId)
+    .map((assignment) => ({
+      assignment,
+      litter: litters.find((l) => l.id === assignment.litterId),
+    }))
+    .filter(({litter}) => {
+      if (!litter) return true;
+      return !litter.archived && !isLitterHistorical(litter);
+    });
+
+export const canArchiveQuestionnaire = (
+  account: DemoAccount | null | undefined,
+  questionnaire: BreederQuestionnaire | null | undefined,
+  assignments: QuestionnaireAssignment[],
+  litters: Litter[],
+  breeders: BreederProfile[]
+): {
+  ok: boolean;
+  reasonIt?: string;
+  reasonEn?: string;
+  blockingAssignments: {assignment: QuestionnaireAssignment; litter?: Litter}[];
+} => {
+  if (!canManageQuestionnaire(account, questionnaire, breeders) || !questionnaire) {
+    return {
+      ok: false,
+      reasonIt: 'Non sei autorizzato ad archiviare questo questionario.',
+      reasonEn: 'You are not authorized to archive this questionnaire.',
+      blockingAssignments: [],
+    };
+  }
+  if (questionnaire.status === 'archived') {
+    return {
+      ok: false,
+      reasonIt: 'Il questionario è già archiviato.',
+      reasonEn: 'Questionnaire is already archived.',
+      blockingAssignments: [],
+    };
+  }
+  const blockingAssignments = getOperationalAssignmentsForQuestionnaire(
+    questionnaire.id,
+    assignments,
+    litters
+  );
+  if (blockingAssignments.length > 0) {
+    return {
+      ok: false,
+      reasonIt:
+        'Impossibile archiviare: il questionario è ancora associato a cucciolate operative. Rimuovi o sostituisci esplicitamente le associazioni prima di archiviare.',
+      reasonEn:
+        'Cannot archive while active litter assignments exist. Explicitly remove or replace the litter assignments before archiving.',
+      blockingAssignments,
+    };
+  }
+  return {ok: true, blockingAssignments: []};
+};
 
 export const countApplicationsForQuestionnaire = (
   applications: BreederApplication[],
@@ -409,8 +476,38 @@ export const validateQuestionnaireAnswers = (
   answers: QuestionnaireAnswerItem[]
 ): QuestionnaireValidationIssue[] => {
   const issues: QuestionnaireValidationIssue[] = [];
+  const questionIdsInVersion = new Set(version.questions.map((q) => q.id));
   const answerMap = new Map<string, QuestionnaireAnswerValue>();
+  const duplicateIds = new Set<string>();
+  const foreignIds = new Set<string>();
+
   for (const item of answers) {
+    if (!item.questionId || !questionIdsInVersion.has(item.questionId)) {
+      if (!foreignIds.has(item.questionId)) {
+        foreignIds.add(item.questionId);
+        issues.push({
+          field: item.questionId || 'questionId',
+          questionId: item.questionId,
+          messageIt: `Identificativo domanda estraneo a questa versione del questionario ("${item.questionId}").`,
+          messageEn: `Question identifier "${item.questionId}" does not belong to this questionnaire version.`,
+        });
+      }
+      continue;
+    }
+
+    if (answerMap.has(item.questionId)) {
+      if (!duplicateIds.has(item.questionId)) {
+        duplicateIds.add(item.questionId);
+        issues.push({
+          field: item.questionId,
+          questionId: item.questionId,
+          messageIt: 'Risposta duplicata per la stessa domanda.',
+          messageEn: 'Duplicate answer provided for the same question.',
+        });
+      }
+      continue;
+    }
+
     answerMap.set(item.questionId, item.value);
   }
 
@@ -463,17 +560,16 @@ export const validateQuestionnaireAnswers = (
         });
       }
     } else if (q.type === 'number') {
-      const num = typeof val === 'number' ? val : Number(val);
-      if (!Number.isFinite(num)) {
+      if (typeof val !== 'number' || !Number.isFinite(val)) {
         issues.push({
           field: q.id,
           questionId: q.id,
           messageIt: `Inserisci un valore numerico valido per "${q.title}".`,
-          messageEn: `Enter a valid number for "${q.title}".`,
+          messageEn: `Enter a valid numeric value for "${q.title}".`,
         });
         continue;
       }
-      if (v?.minValue !== undefined && num < v.minValue) {
+      if (v?.minValue !== undefined && val < v.minValue) {
         issues.push({
           field: q.id,
           questionId: q.id,
@@ -481,7 +577,7 @@ export const validateQuestionnaireAnswers = (
           messageEn: `Value must be at least ${v.minValue} for "${q.title}".`,
         });
       }
-      if (v?.maxValue !== undefined && num > v.maxValue) {
+      if (v?.maxValue !== undefined && val > v.maxValue) {
         issues.push({
           field: q.id,
           questionId: q.id,
@@ -510,7 +606,10 @@ export const validateQuestionnaireAnswers = (
       }
     } else if (q.type === 'multiple_choice') {
       const allowedOptionIds = new Set(q.options.map((o) => o.id));
-      if (!Array.isArray(val) || val.some((entry) => !allowedOptionIds.has(entry))) {
+      if (
+        !Array.isArray(val) ||
+        val.some((entry) => typeof entry !== 'string' || !allowedOptionIds.has(entry))
+      ) {
         issues.push({
           field: q.id,
           questionId: q.id,
@@ -540,6 +639,86 @@ export const validateQuestionnaireAnswers = (
   }
 
   return issues;
+};
+
+export const validateApplicationQuestionnaireBinding = (params: {
+  questionnaires: BreederQuestionnaire[];
+  assignments: QuestionnaireAssignment[];
+  breederId: string;
+  litterId?: string;
+  questionnaireId?: string;
+  questionnaireVersionId?: string;
+  questionnaireAnswers?: QuestionnaireAnswerItem[];
+}): {
+  ok: boolean;
+  versionConflict?: boolean;
+  resolved?: {
+    questionnaire: BreederQuestionnaire;
+    version: QuestionnaireVersion;
+    assignment?: QuestionnaireAssignment;
+  };
+  messageIt?: string;
+  messageEn?: string;
+} => {
+  const activeAssignment = resolveActiveQuestionnaireForApplication(
+    params.questionnaires,
+    params.assignments,
+    params.breederId,
+    params.litterId
+  );
+
+  const hasCustomPayload =
+    params.questionnaireId !== undefined ||
+    params.questionnaireVersionId !== undefined ||
+    params.questionnaireAnswers !== undefined;
+
+  if (hasCustomPayload && !activeAssignment) {
+    const requestedQ = params.questionnaireId
+      ? params.questionnaires.find((q) => q.id === params.questionnaireId)
+      : undefined;
+    if (
+      !requestedQ ||
+      requestedQ.breederId !== params.breederId ||
+      requestedQ.status !== 'published'
+    ) {
+      return {
+        ok: false,
+        versionConflict: true,
+        messageIt:
+          'Il questionario selezionato non è più disponibile, è stato archiviato o non è associato a questa candidatura. Ricarica il modulo.',
+        messageEn:
+          'The selected questionnaire is no longer available, was archived, or is not bound to this application. Please reload the form.',
+      };
+    }
+    return {
+      ok: false,
+      versionConflict: true,
+      messageIt:
+        'Il questionario è stato rimosso o aggiornato durante la compilazione. Ricarica il modulo prima di inviare.',
+      messageEn:
+        'The questionnaire was removed or updated while you were filling it out. Reload the form before submitting.',
+    };
+  }
+
+  if (activeAssignment) {
+    if (
+      !params.questionnaireId ||
+      !params.questionnaireVersionId ||
+      params.questionnaireId !== activeAssignment.questionnaire.id ||
+      params.questionnaireVersionId !== activeAssignment.version.id
+    ) {
+      return {
+        ok: false,
+        versionConflict: true,
+        messageIt:
+          'Per questa candidatura sono obbligatori identificativo questionario e versione correnti. Ricarica il modulo per allinearti alla versione attiva.',
+        messageEn:
+          'Current questionnaire and version identifiers are required for this customized application. Reload the form to match the active version.',
+      };
+    }
+  }
+
+  return {ok: true, resolved: activeAssignment || undefined};
 };
 
 // ============================================================================
@@ -933,7 +1112,13 @@ export const buildQuestionnaireResponse = (params: {
   submittedAt: string;
 }): QuestionnaireResponse => {
   const validQuestionIds = new Set(params.version.questions.map((q) => q.id));
-  const sanitized = params.answers.filter((a) => validQuestionIds.has(a.questionId));
+  const seen = new Set<string>();
+  const sanitized: QuestionnaireAnswerItem[] = [];
+  for (const a of params.answers) {
+    if (!validQuestionIds.has(a.questionId) || seen.has(a.questionId)) continue;
+    seen.add(a.questionId);
+    sanitized.push(a);
+  }
   return {
     id: makeQuestionnaireId('qres'),
     applicationId: params.applicationId,
