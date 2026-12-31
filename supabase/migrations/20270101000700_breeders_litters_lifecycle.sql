@@ -1778,12 +1778,24 @@ BEGIN
     RAISE EXCEPTION 'New owner must be different from current owner' USING ERRCODE = '23514';
   END IF;
 
+  -- Transfer is restricted to accounts already enabled with an active 'owner' role.
+  -- Never mutates public.account_roles for another account (preserves prevent_role_self_elevation()).
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.accounts a
+    JOIN public.account_roles ar ON ar.account_id = a.id
+    WHERE a.id = p_new_owner_account_id
+      AND ar.role = 'owner'
+      AND ar.status = 'active'
+  ) THEN
+    RAISE EXCEPTION 'Target account must already hold an active owner role' USING ERRCODE = '23514';
+  END IF;
+
   UPDATE public.life_dog_profiles
   SET current_owner_account_id = p_new_owner_account_id
   WHERE id = p_dog_id;
 
-  -- Revoke any active grants created by the former owner? Keep explicit grants separate
-  -- only for non-owners; revoke any grant held by the former owner if present.
+  -- Revoke any active grants held by the former owner while keeping third-party grants separate.
   UPDATE public.dog_permission_grants
   SET active = false, revoked_at = now()
   WHERE dog_id = p_dog_id AND grantee_account_id = v_dog.current_owner_account_id AND active = true;
@@ -1793,10 +1805,6 @@ BEGIN
   ) VALUES (
     p_dog_id, v_dog.current_owner_account_id, p_new_owner_account_id, COALESCE(p_reason, 'explicit_transfer'), v_actor
   );
-
-  INSERT INTO public.account_roles (account_id, role, status)
-  VALUES (p_new_owner_account_id, 'owner', 'active')
-  ON CONFLICT (account_id, role) DO NOTHING;
 
   PERFORM public.write_audit_log(
     'dog.ownership_transfer',

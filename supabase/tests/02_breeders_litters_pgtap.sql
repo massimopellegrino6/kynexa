@@ -44,7 +44,7 @@ BEGIN
     (v_acc_br_a, v_auth_br_a, 'Breeder A', 'bra@test.invalid', 'breeder'),
     (v_acc_br_b, v_auth_br_b, 'Breeder B', 'brb@test.invalid', 'breeder'),
     (v_acc_fam1, v_auth_fam1, 'Family 1', 'fam1@test.invalid', 'non_owner'),
-    (v_acc_fam2, v_auth_fam2, 'Family 2', 'fam2@test.invalid', 'non_owner'),
+    (v_acc_fam2, v_auth_fam2, 'Family 2', 'fam2@test.invalid', 'owner'),
     (v_acc_pro,  v_auth_pro,  'Trainer Pro', 'pro@test.invalid', 'trainer');
 
   INSERT INTO public.account_roles (account_id, role, status)
@@ -52,7 +52,7 @@ BEGIN
     (v_acc_br_a, 'breeder', 'active'),
     (v_acc_br_b, 'breeder', 'active'),
     (v_acc_fam1, 'non_owner', 'active'),
-    (v_acc_fam2, 'non_owner', 'active'),
+    (v_acc_fam2, 'owner', 'active'),
     (v_acc_pro,  'trainer', 'active');
 
   INSERT INTO public.professional_profiles (id, account_id, professional_type, verification_status, verified_at)
