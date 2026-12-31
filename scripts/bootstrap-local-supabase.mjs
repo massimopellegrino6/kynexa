@@ -501,7 +501,7 @@ async function seedBreedersAndLitters() {
           'Selezione attenta all’equilibrio caratteriale e alla ricerca olfattiva in ambiente familiare.',
         philosophy_en:
           'Thoughtful selection focused on balanced temperament and scent-work aptitude in a family home.',
-        photo_url: '/src/assets/images/breeder_lagotto_litter_1797086311912.jpg',
+        photo_url: '/src/assets/images/lagotto_breeder_meadow_1797086312916.jpg',
         verification_status: 'verified',
       },
       {
@@ -595,7 +595,7 @@ async function seedBreedersAndLitters() {
         'Litter raised indoors with gradual scent enrichment. Applications open with human review.',
       selection_criteria_it: 'Tempo quotidiano dedicato, ambiente sereno, disponibilità al colloquio.',
       selection_criteria_en: 'Daily shared time, calm environment, readiness for an interview.',
-      cover_image_url: '/src/assets/images/breeder_lagotto_litter_1797086311912.jpg',
+      cover_image_url: '/src/assets/images/breeders_lagotto_litter_1797237302561.jpg',
       visibility: 'public',
       is_historical: false,
       archived: false,
@@ -614,11 +614,16 @@ async function seedBreedersAndLitters() {
       country: 'Italia',
       status: 'planned',
       applications_open: false,
+      actual_birth_date: null,
       expected_puppies_count: 5,
+      male_count: null,
+      female_count: null,
       birth_confirmed: false,
       story_it: 'Accoppiamento programmato per la fine dell’estate 2027.',
       story_en: 'Planned pairing scheduled for late summer 2027.',
-      cover_image_url: '/src/assets/images/breeder_lagotto_litter_1797086311912.jpg',
+      selection_criteria_it: null,
+      selection_criteria_en: null,
+      cover_image_url: '/src/assets/images/lagotto_breeder_meadow_1797086312916.jpg',
       visibility: 'public',
       is_historical: false,
       archived: false,
@@ -644,6 +649,9 @@ async function seedBreedersAndLitters() {
       birth_confirmed: true,
       story_it: 'Cucciolata storica conclusa, mantenuta in sola lettura.',
       story_en: 'Historical completed litter kept read-only.',
+      selection_criteria_it: null,
+      selection_criteria_en: null,
+      cover_image_url: '/src/assets/images/lagotto_puppy_arms_1797102314334.jpg',
       visibility: 'public',
       is_historical: true,
       archived: false,
@@ -662,10 +670,16 @@ async function seedBreedersAndLitters() {
       country: 'Italia',
       status: 'planned',
       applications_open: false,
+      actual_birth_date: null,
       expected_puppies_count: 0,
+      male_count: null,
+      female_count: null,
       birth_confirmed: false,
       story_it: 'Cucciolata visibile solo all’allevatore titolare.',
       story_en: 'Draft visible solely to the owning breeder.',
+      selection_criteria_it: null,
+      selection_criteria_en: null,
+      cover_image_url: '/src/assets/images/academy_puppy_home_1797237297664.jpg',
       visibility: 'private',
       is_historical: false,
       archived: false,
@@ -684,10 +698,16 @@ async function seedBreedersAndLitters() {
       country: 'Italia',
       status: 'applications_open',
       applications_open: true,
+      actual_birth_date: null,
       expected_puppies_count: 4,
+      male_count: null,
+      female_count: null,
       birth_confirmed: false,
       story_it: 'Cucciolata dimostrativa del secondo allevatore isolato.',
       story_en: 'Demo litter owned by the isolated second breeder.',
+      selection_criteria_it: null,
+      selection_criteria_en: null,
+      cover_image_url: '/src/assets/images/territory_sunset_ridge_1797237300579.jpg',
       visibility: 'public',
       is_historical: false,
       archived: false,
@@ -1981,6 +2001,7 @@ async function runBootstrap() {
   ]);
 
   await seedBreedersAndLitters();
+  await verifyBootstrapCounts();
 
   console.log('\n[bootstrap-local-supabase] Bootstrap locale completato con successo!');
   console.log('  - Auth users & accounts creati/aggiornati:', DEMO_ACCOUNTS.length);
@@ -1991,6 +2012,91 @@ async function runBootstrap() {
   console.log('      * ADO-2027-1042 / elena.conti@esempio.it (o codice 9034) -> chiarimenti');
   console.log('      * ADO-2027-1044 / marco.bellini@esempio.it (o codice 6520) -> affido completato, invito Life pendente');
   console.log('  - Token handover dimostrativo per Elena Conti (acc_non_owner): KYN-DEMO-VERDE1');
+}
+
+async function countTableRows(table, filterFn) {
+  let query = admin.from(table).select('*', { count: 'exact', head: true });
+  if (filterFn) {
+    query = filterFn(query);
+  }
+  const { count, error } = await query;
+  if (error) {
+    throw new Error(`[verify count ${table}] ${error.message} (code=${error.code || 'unknown'})`);
+  }
+  return Number(count ?? 0);
+}
+
+async function verifyBootstrapCounts() {
+  // Note: DEMO_ACCOUNTS contains 9 accounts (8 base + acc_breeder_2 required by UNIQUE(breeders.account_id)).
+  const expectedDemoAccountCount = DEMO_ACCOUNTS.length;
+
+  const existingUsersRes = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
+  if (existingUsersRes.error) {
+    throw new Error(`[verify auth.users] ${existingUsersRes.error.message}`);
+  }
+  const seededEmails = new Set(DEMO_ACCOUNTS.map((a) => a.email.trim().toLowerCase()));
+  const authUsersCount = (existingUsersRes.data?.users || []).filter(
+    (u) => u.email && seededEmails.has(u.email.trim().toLowerCase())
+  ).length;
+
+  const [
+    accountsCount,
+    organizationsCount,
+    membershipsCount,
+    adoptionDogsCount,
+    adoptionListingsCount,
+    adoptionApplicationsCount,
+    breedersCount,
+    littersCount,
+    puppiesCount,
+    publishedQuestionnairesCount,
+    breederApplicationsCount,
+    handoverInvitesCount,
+  ] = await Promise.all([
+    countTableRows('accounts'),
+    countTableRows('adoption_organizations'),
+    countTableRows('organization_memberships'),
+    countTableRows('adoption_dogs'),
+    countTableRows('adoption_listings'),
+    countTableRows('adoption_applications'),
+    countTableRows('breeders'),
+    countTableRows('litters'),
+    countTableRows('puppies'),
+    countTableRows('breeder_questionnaires', (q) => q.eq('status', 'published')),
+    countTableRows('breeder_applications'),
+    countTableRows('breeder_handover_invites'),
+  ]);
+
+  const checks = [
+    { label: 'utenti auth demo', actual: authUsersCount, expected: expectedDemoAccountCount, mode: 'eq' },
+    { label: 'account (public.accounts)', actual: accountsCount, expected: expectedDemoAccountCount, mode: 'eq' },
+    { label: 'organizzazioni Adozioni', actual: organizationsCount, expected: 2, mode: 'eq' },
+    { label: 'membership organizzazioni', actual: membershipsCount, expected: 4, mode: 'eq' },
+    { label: 'cani Adozioni', actual: adoptionDogsCount, expected: 5, mode: 'eq' },
+    { label: 'appelli Adozioni', actual: adoptionListingsCount, expected: 5, mode: 'eq' },
+    { label: 'candidature Adozioni', actual: adoptionApplicationsCount, expected: 5, mode: 'eq' },
+    { label: 'allevatori', actual: breedersCount, expected: 2, mode: 'eq' },
+    { label: 'cucciolate', actual: littersCount, expected: 5, mode: 'eq' },
+    { label: 'cuccioli', actual: puppiesCount, expected: 2, mode: 'eq' },
+    { label: 'questionari allevatore pubblicati', actual: publishedQuestionnairesCount, expected: 1, mode: 'gte' },
+    { label: 'candidature allevatore', actual: breederApplicationsCount, expected: 1, mode: 'gte' },
+    { label: 'inviti handover', actual: handoverInvitesCount, expected: 1, mode: 'gte' },
+  ];
+
+  const failures = checks.filter((c) =>
+    c.mode === 'eq' ? c.actual !== c.expected : c.actual < c.expected
+  );
+
+  if (failures.length > 0) {
+    const details = failures
+      .map((f) =>
+        f.mode === 'eq'
+          ? `  - ${f.label}: atteso ${f.expected}, trovato ${f.actual}`
+          : `  - ${f.label}: atteso >= ${f.expected}, trovato ${f.actual}`
+      )
+      .join('\n');
+    throw new Error(`Verifica conteggi bootstrap locale fallita:\n${details}`);
+  }
 }
 
 runBootstrap().catch((err) => {
