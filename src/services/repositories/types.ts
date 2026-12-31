@@ -3,12 +3,14 @@ import type {
   BreederProfile,
   DemoAccount,
   DogProfile,
+  HandoverInvite,
   Language,
   Litter,
   PersonalizationDogSituation,
   PersonalizationInterestId,
   PersonalizationPathId,
   PersonalizationPreferences,
+  PuppyCard,
   Role,
 } from '../../types/kynexa';
 import type {
@@ -29,7 +31,14 @@ import type {
   OrganizationMembership,
   PublicAdoptionStatusView,
 } from '../../types/adoptions';
-import type {LitterCreationInput, PublicLitterProjection} from '../../types/litters';
+import type {
+  LitterBirthInput,
+  LitterCreationInput,
+  LitterStatus,
+  LitterVisibility,
+  LitterVisibilitySettings,
+  PublicLitterProjection,
+} from '../../types/litters';
 import type {
   BreederQuestionnaire,
   QuestionnaireAnswerItem,
@@ -198,6 +207,17 @@ export interface AdoptionVerticalSliceHydration {
   lifeDogs: DogProfile[];
 }
 
+export interface BreedersLittersVerticalSliceHydration {
+  authenticatedAccount: DemoAccount | null;
+  breeders: BreederProfile[];
+  litters: Litter[];
+  breederQuestionnaires: BreederQuestionnaire[];
+  questionnaireAssignments: QuestionnaireAssignment[];
+  breederApplications: BreederApplication[];
+  handoverInvites: HandoverInvite[];
+  lifeDogs: DogProfile[];
+}
+
 export interface AccountsRepository {
   getCurrentAccount(): Promise<DemoAccount | null>;
   listPublicRoles(accountId: string): Promise<Role[]>;
@@ -330,6 +350,36 @@ export interface LittersRepository {
   getPublicLitterByIdOrSlug(idOrSlug: string): Promise<PublicLitterProjection | null>;
   listOwnBreederLitters(breederId: string): Promise<Litter[]>;
   createLitter(input: LitterCreationInput): Promise<RepositoryResult<{litterId: string}>>;
+  hydrateSlice?(): Promise<RepositoryResult<BreedersLittersVerticalSliceHydration>>;
+  updateLitter?(litterId: string, patch: Partial<Litter>): Promise<RepositoryResult<void>>;
+  transitionLitterStatus?(
+    litterId: string,
+    nextStatus: LitterStatus,
+    noteIt?: string,
+    noteEn?: string
+  ): Promise<RepositoryResult<void>>;
+  toggleApplicationsOpen?(litterId: string): Promise<RepositoryResult<{applicationsOpen: boolean}>>;
+  registerBirth?(input: LitterBirthInput): Promise<RepositoryResult<{litterId: string; puppyIds: string[]}>>;
+  createPuppy?(
+    litterId: string,
+    puppy: Partial<PuppyCard> & {name: string; sex: 'M' | 'F'}
+  ): Promise<RepositoryResult<{puppyId: string}>>;
+  updatePuppy?(
+    litterId: string,
+    puppyId: string,
+    patch: Partial<PuppyCard>
+  ): Promise<RepositoryResult<void>>;
+  updateVisibility?(
+    litterId: string,
+    visibility: LitterVisibility,
+    visibilitySettings?: Partial<LitterVisibilitySettings>
+  ): Promise<RepositoryResult<void>>;
+  archiveLitter?(litterId: string): Promise<RepositoryResult<void>>;
+  markPuppyReturned?(
+    puppyId: string,
+    nextStatus?: 'retained_by_breeder' | 'unavailable',
+    reason?: string
+  ): Promise<RepositoryResult<void>>;
 }
 
 export interface QuestionnairesRepository {
@@ -373,6 +423,59 @@ export interface ApplicationsRepository {
   submit(
     input: BreederApplicationSubmissionInput
   ): Promise<RepositoryResult<{applicationId: string}>>;
+  updateAsBreeder?(
+    applicationId: string,
+    action: 'invite_interview' | 'offer_waitlist' | 'invite_group_meeting' | 'decline',
+    note?: string
+  ): Promise<RepositoryResult<void>>;
+  respondAsApplicant?(
+    applicationId: string,
+    action: 'accept_interview' | 'accept_waitlist' | 'accept_group_meeting' | 'withdraw'
+  ): Promise<RepositoryResult<void>>;
+}
+
+export interface HandoversRepository {
+  listForCurrentAccount(): Promise<HandoverInvite[]>;
+  createInvite(params: {
+    litterId: string;
+    puppyId: string;
+    targetAccountId: string;
+    applicationId?: string;
+  }): Promise<RepositoryResult<{inviteId: string; token: string; expiresAt: string}>>;
+  revokeInvite(inviteId: string): Promise<RepositoryResult<void>>;
+  acceptInvite(params: {
+    token: string;
+    joinGroup: boolean;
+  }): Promise<RepositoryResult<{dogId: string}>>;
+  completePlacement(params: {
+    inviteId: string;
+    joinGroup: boolean;
+  }): Promise<RepositoryResult<{dogId: string}>>;
+}
+
+export interface DogsRepository {
+  listForCurrentAccount(): Promise<DogProfile[]>;
+  transferOwnership(params: {
+    dogId: string;
+    newOwnerAccountId: string;
+    reason?: string;
+  }): Promise<RepositoryResult<void>>;
+  togglePermission(params: {
+    dogId: string;
+    granteeAccountId: string;
+    granteeLabel: string;
+    section: 'experience' | 'health' | 'diary';
+  }): Promise<RepositoryResult<{active: boolean}>>;
+  addDiaryEntry(params: {
+    dogId: string;
+    noteIt: string;
+    isPrivate: boolean;
+  }): Promise<RepositoryResult<{entryId: string}>>;
+  setFlags(params: {
+    dogId: string;
+    archived?: boolean;
+    publicVisible?: boolean;
+  }): Promise<RepositoryResult<void>>;
 }
 
 export interface AuditRepository {
@@ -389,5 +492,7 @@ export interface KynexaDataAccessLayer {
   litters: LittersRepository;
   questionnaires: QuestionnairesRepository;
   applications: ApplicationsRepository;
+  handovers?: HandoversRepository;
+  dogs?: DogsRepository;
   audit: AuditRepository;
 }

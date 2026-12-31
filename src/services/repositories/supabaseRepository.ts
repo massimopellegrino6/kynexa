@@ -16,16 +16,37 @@ import type {
   PublicAdoptionStatusView,
 } from '../../types/adoptions';
 import type {
+  BreederApplication,
+  BreederProfile,
   DemoAccount,
+  DiaryEntry,
+  DogPermissionGrant,
   DogProfile,
+  HandoverInvite,
+  Litter,
+  ParentDog,
   PersonalizationDogSituation,
   PersonalizationInterestId,
   PersonalizationPathId,
   PersonalizationPreferences,
+  PuppyCard,
   Role,
 } from '../../types/kynexa';
 import type {
+  DogLifecycleStage,
+  IndividualPuppyStatus,
+  LitterStatus,
+  LitterStatusHistoryEntry,
+  LitterVisibility,
+  LitterVisibilitySettings,
+  PublicLitterProjection,
+  PuppyStatus,
+} from '../../types/litters';
+import {normalizePuppyStatus} from '../../utils/litterPermissions';
+import type {
+  BreederQuestionnaire,
   QuestionnaireAnswerItem,
+  QuestionnaireAssignment,
   QuestionnaireOption,
   QuestionnaireQuestion,
   QuestionnaireQuestionType,
@@ -37,8 +58,11 @@ import {sanitizePersonalizationPreferences} from '../../utils/personalizedExperi
 import type {
   AdoptionVerticalSliceHydration,
   AuditLogEntry,
+  BreedersLittersVerticalSliceHydration,
   KynexaDataAccessLayer,
+  OpenVerifiedApplicationSummary,
   PublicBreederProjection,
+  PublicQuestionnaireSnapshot,
   RepositoryResult,
 } from './types';
 
@@ -274,7 +298,11 @@ const mapPlacementRow = (row: Record<string, unknown>): AdoptionPlacement => ({
   handoverSummaryEn: String(row.handover_summary_en || ''),
 });
 
-const mapLifeDogRow = (row: Record<string, unknown>): DogProfile => ({
+const mapLifeDogRow = (
+  row: Record<string, unknown>,
+  diaryEntries: DiaryEntry[] = [],
+  permissionGrants: DogPermissionGrant[] = []
+): DogProfile => ({
   id: String(row.id),
   ownerAccountId: String(row.owner_account_id),
   currentOwnerAccountId: row.current_owner_account_id
@@ -294,8 +322,226 @@ const mapLifeDogRow = (row: Record<string, unknown>): DogProfile => ({
   experienceEn: String(row.experience_en || ''),
   archived: Boolean(row.archived),
   publicVisible: Boolean(row.public_visible),
-  diaryEntries: [],
-  permissionGrants: [],
+  litterId: row.litter_id ? String(row.litter_id) : undefined,
+  originalBreederId: row.original_breeder_id ? String(row.original_breeder_id) : undefined,
+  temporaryName: row.temporary_name ? String(row.temporary_name) : undefined,
+  registeredName: row.registered_name ? String(row.registered_name) : undefined,
+  collarColor: row.collar_color ? String(row.collar_color) : undefined,
+  coatColorIt: row.coat_color_it ? String(row.coat_color_it) : undefined,
+  coatColorEn: row.coat_color_en ? String(row.coat_color_en) : undefined,
+  birthDate: row.birth_date ? String(row.birth_date) : undefined,
+  birthWeightGrams:
+    row.birth_weight_grams !== null && row.birth_weight_grams !== undefined
+      ? Number(row.birth_weight_grams)
+      : undefined,
+  lifecycleStage: row.lifecycle_stage ? (row.lifecycle_stage as DogLifecycleStage) : undefined,
+  individualStatus: row.individual_status
+    ? (row.individual_status as IndividualPuppyStatus)
+    : undefined,
+  diaryEntries,
+  permissionGrants,
+});
+
+const DEFAULT_VISIBILITY_SETTINGS: LitterVisibilitySettings = {
+  showParents: true,
+  showPuppies: true,
+  showIndividualNames: false,
+  showLifecycleHistory: true,
+  showFamilyCount: true,
+  allowCommunityTeaser: true,
+};
+
+const mapParentDogRow = (row: Record<string, unknown>): ParentDog => ({
+  id: String(row.id),
+  name: String(row.name || ''),
+  role: row.role === 'Sire' ? 'Sire' : 'Dam',
+  breed: String(row.breed || ''),
+  healthTestsIt: String(row.health_tests_it || ''),
+  healthTestsEn: String(row.health_tests_en || ''),
+  temperamentIt: String(row.temperament_it || ''),
+  temperamentEn: String(row.temperament_en || ''),
+});
+
+const mapPuppyRow = (
+  row: Record<string, unknown>,
+  priv?: Record<string, unknown>
+): PuppyCard => ({
+  id: String(row.id),
+  dogId: row.life_dog_profile_id ? String(row.life_dog_profile_id) : undefined,
+  name: String(row.temporary_name || row.name || ''),
+  temporaryName: row.temporary_name ? String(row.temporary_name) : undefined,
+  registeredName: row.registered_name ? String(row.registered_name) : undefined,
+  collarColor: row.collar_color ? String(row.collar_color) : undefined,
+  sex: row.sex === 'F' ? 'F' : 'M',
+  coatIt: String(row.coat_it || ''),
+  coatEn: String(row.coat_en || ''),
+  birthWeightGrams:
+    row.birth_weight_grams !== null && row.birth_weight_grams !== undefined
+      ? Number(row.birth_weight_grams)
+      : undefined,
+  photoUrl: row.photo_url ? String(row.photo_url) : undefined,
+  status: (row.status as PuppyStatus) || 'available_for_application',
+  assignedToAccountId: priv?.assigned_to_account_id
+    ? String(priv.assigned_to_account_id)
+    : undefined,
+  familyLabelPrivate: priv?.family_label_private
+    ? String(priv.family_label_private)
+    : undefined,
+  notesPrivateIt: priv?.notes_private_it ? String(priv.notes_private_it) : undefined,
+  notesPublicIt: row.notes_public_it ? String(row.notes_public_it) : undefined,
+  notesPublicEn: row.notes_public_en ? String(row.notes_public_en) : undefined,
+});
+
+const mapLitterStatusHistoryRow = (
+  row: Record<string, unknown>
+): LitterStatusHistoryEntry => ({
+  id: String(row.id),
+  fromStatus: row.from_status ? (row.from_status as LitterStatus) : undefined,
+  toStatus: (row.to_status as LitterStatus) || 'planned',
+  changedAt: String(row.changed_at || ''),
+  changedByAccountId: row.changed_by_account_id
+    ? String(row.changed_by_account_id)
+    : 'system',
+  noteIt: row.note_it ? String(row.note_it) : undefined,
+  noteEn: row.note_en ? String(row.note_en) : undefined,
+  isPublic: Boolean(row.is_public),
+});
+
+const mapLitterRow = (
+  row: Record<string, unknown>,
+  puppies: PuppyCard[] = [],
+  history: LitterStatusHistoryEntry[] = [],
+  privateNotesIt?: string
+): Litter => ({
+  id: String(row.id),
+  slug: row.slug ? String(row.slug) : undefined,
+  breederId: String(row.breeder_id),
+  breed: String(row.breed || ''),
+  titleIt: String(row.title_it || ''),
+  titleEn: String(row.title_en || row.title_it || ''),
+  plannedPeriod: String(row.planned_period || ''),
+  region: String(row.region || ''),
+  city: String(row.city || ''),
+  country: row.country ? String(row.country) : 'Italia',
+  status: (row.status as LitterStatus) || 'planned',
+  applicationsOpen: Boolean(row.applications_open),
+  matingDate: row.mating_date ? String(row.mating_date) : undefined,
+  expectedDate: row.expected_date ? String(row.expected_date) : undefined,
+  actualBirthDate: row.actual_birth_date ? String(row.actual_birth_date) : undefined,
+  expectedPuppiesCount: Number(row.expected_puppies_count || 0),
+  maleCount:
+    row.male_count !== null && row.male_count !== undefined
+      ? Number(row.male_count)
+      : undefined,
+  femaleCount:
+    row.female_count !== null && row.female_count !== undefined
+      ? Number(row.female_count)
+      : undefined,
+  birthConfirmed: Boolean(row.birth_confirmed),
+  storyIt: row.story_it ? String(row.story_it) : '',
+  storyEn: row.story_en ? String(row.story_en) : '',
+  selectionCriteriaIt: row.selection_criteria_it
+    ? String(row.selection_criteria_it)
+    : undefined,
+  selectionCriteriaEn: row.selection_criteria_en
+    ? String(row.selection_criteria_en)
+    : undefined,
+  coverImageUrl: row.cover_image_url ? String(row.cover_image_url) : undefined,
+  visibility: (row.visibility as LitterVisibility) || 'public',
+  visibilitySettings:
+    row.visibility_settings && typeof row.visibility_settings === 'object'
+      ? {
+          ...DEFAULT_VISIBILITY_SETTINGS,
+          ...(row.visibility_settings as Partial<LitterVisibilitySettings>),
+        }
+      : DEFAULT_VISIBILITY_SETTINGS,
+  statusHistory: history,
+  isHistorical: Boolean(row.is_historical),
+  archived: Boolean(row.archived),
+  breederPrivateNotesIt: privateNotesIt,
+  createdAt: row.created_at ? String(row.created_at) : undefined,
+  updatedAt: row.updated_at ? String(row.updated_at) : undefined,
+  puppies,
+  groupJoinedIds: [],
+  groupUpdatesSharedIds: [],
+  totalPlacedFamilies: Number(row.total_placed_families || 0),
+});
+
+const mapPublicLitterProjection = (
+  row: Record<string, unknown>,
+  puppies: PuppyCard[] = []
+): PublicLitterProjection => ({
+  id: String(row.id),
+  slug: String(row.slug || row.id),
+  breederId: String(row.breeder_id),
+  breed: String(row.breed || ''),
+  titleIt: String(row.title_it || ''),
+  titleEn: String(row.title_en || row.title_it || ''),
+  plannedPeriod: String(row.planned_period || ''),
+  region: String(row.region || ''),
+  city: String(row.city || ''),
+  country: String(row.country || 'Italia'),
+  status: (row.status as LitterStatus) || 'planned',
+  applicationsOpen: Boolean(row.applications_open),
+  expectedDate: row.expected_date ? String(row.expected_date) : undefined,
+  actualBirthDate: row.actual_birth_date ? String(row.actual_birth_date) : undefined,
+  expectedPuppiesCount: Number(row.expected_puppies_count || 0),
+  birthConfirmed: Boolean(row.birth_confirmed),
+  storyIt: String(row.story_it || ''),
+  storyEn: String(row.story_en || ''),
+  selectionCriteriaIt: row.selection_criteria_it
+    ? String(row.selection_criteria_it)
+    : undefined,
+  selectionCriteriaEn: row.selection_criteria_en
+    ? String(row.selection_criteria_en)
+    : undefined,
+  coverImageUrl: String(row.cover_image_url || ''),
+  isHistorical: Boolean(row.is_historical),
+  placedFamiliesCount: Number(row.total_placed_families || 0),
+  visibilitySettings:
+    row.visibility_settings && typeof row.visibility_settings === 'object'
+      ? {
+          ...DEFAULT_VISIBILITY_SETTINGS,
+          ...(row.visibility_settings as Partial<LitterVisibilitySettings>),
+        }
+      : DEFAULT_VISIBILITY_SETTINGS,
+  statusHistory: [],
+  communityStatus: row.is_historical ? 'archived' : 'predisposed',
+  communityMemberCount: 0,
+  puppies: puppies.map((p) => ({
+    id: p.id,
+    displayName: p.temporaryName || p.name,
+    collarColor: p.collarColor,
+    sex: p.sex,
+    coatIt: p.coatIt,
+    coatEn: p.coatEn,
+    photoUrl: p.photoUrl,
+    normalizedStatus: normalizePuppyStatus(p.status),
+    notesPublicIt: p.notesPublicIt,
+    notesPublicEn: p.notesPublicEn,
+  })),
+});
+
+const mapHandoverInviteRow = (
+  row: Record<string, unknown>,
+  puppyName: string,
+  breed: string,
+  breederName: string
+): HandoverInvite => ({
+  id: String(row.id),
+  token: String(row.token),
+  puppyId: String(row.puppy_id),
+  puppyName,
+  breed,
+  litterId: String(row.litter_id),
+  breederId: String(row.breeder_id),
+  breederName,
+  targetAccountId: String(row.target_account_id),
+  status: (row.status as HandoverInvite['status']) || 'pending',
+  expiresAt: String(row.expires_at || ''),
+  groupLitterInviteStatus:
+    (row.group_litter_invite_status as HandoverInvite['groupLitterInviteStatus']) || 'pending',
+  createdAt: String(row.created_at || ''),
 });
 
 const mapAnswerRows = (rows: Record<string, unknown>[]): QuestionnaireAnswerItem[] =>
@@ -1884,126 +2130,1518 @@ export const createSupabaseDataAccessLayer = (
         const list = await this.listPublicBreeders();
         return list.find((b) => b.id === breederId) || null;
       },
-      async getOwnBreederProfile() {
-        return null;
+      async getOwnBreederProfile(): Promise<BreederProfile | null> {
+        const current = await getCurrentAccountInternal();
+        if (!current || !current.roles.includes('breeder')) return null;
+        const {data: row, error} = await client
+          .from('breeders')
+          .select('*')
+          .eq('account_id', current.id)
+          .maybeSingle();
+        if (error || !row) return null;
+        const {data: parents} = await client
+          .from('breeder_parent_dogs')
+          .select('*')
+          .eq('breeder_id', row.id);
+        return {
+          id: String(row.id),
+          accountId: String(row.account_id),
+          kennelName: String(row.kennel_name || ''),
+          ownerName: String(row.owner_display_name || ''),
+          city: String(row.city || ''),
+          region: String(row.region || ''),
+          country: String(row.country || 'Italia'),
+          breeds: Array.isArray(row.breeds) ? (row.breeds as string[]) : [],
+          languages: Array.isArray(row.languages) ? (row.languages as string[]) : ['IT'],
+          philosophyIt: String(row.philosophy_it || ''),
+          philosophyEn: String(row.philosophy_en || ''),
+          qualifications: [],
+          parentDogs: (parents || []).map((p) => mapParentDogRow(p as Record<string, unknown>)),
+          photoUrl: String(row.photo_url || ''),
+          colleagueBreederIds: [],
+        };
       },
     },
 
     litters: {
-      async listPublicLitters() {
-        return [];
+      async listPublicLitters(): Promise<PublicLitterProjection[]> {
+        const {data: litterRows, error} = await client
+          .from('v_public_litters')
+          .select('*');
+        if (error || !litterRows) return [];
+        const {data: puppyRows} = await client
+          .from('v_public_puppies')
+          .select('*');
+        const byLitter = new Map<string, PuppyCard[]>();
+        for (const p of (puppyRows || []) as Record<string, unknown>[]) {
+          const lid = String(p.litter_id);
+          const list = byLitter.get(lid) || [];
+          list.push(mapPuppyRow(p));
+          byLitter.set(lid, list);
+        }
+        return (litterRows as Record<string, unknown>[]).map((l) =>
+          mapPublicLitterProjection(l, byLitter.get(String(l.id)) || [])
+        );
       },
-      async getPublicLitterByIdOrSlug() {
-        return null;
+      async getPublicLitterByIdOrSlug(idOrSlug): Promise<PublicLitterProjection | null> {
+        const all = await this.listPublicLitters();
+        return all.find((l) => l.id === idOrSlug || l.slug === idOrSlug) || null;
       },
-      async listOwnBreederLitters() {
-        return [];
+      async listOwnBreederLitters(breederId): Promise<Litter[]> {
+        const {data: litterRows, error} = await client
+          .from('litters')
+          .select('*')
+          .eq('breeder_id', breederId)
+          .order('created_at', {ascending: false});
+        if (error || !litterRows) return [];
+        const litterIds = litterRows.map((l) => String(l.id));
+        if (!litterIds.length) return [];
+
+        const [{data: puppyRows}, {data: privPupRows}, {data: histRows}, {data: privLitRows}] =
+          await Promise.all([
+            client.from('puppies').select('*').in('litter_id', litterIds),
+            client.from('puppy_private_details').select('*').eq('breeder_id', breederId),
+            client
+              .from('litter_status_history')
+              .select('*')
+              .in('litter_id', litterIds)
+              .order('changed_at', {ascending: true}),
+            client.from('litter_private_notes').select('*').eq('breeder_id', breederId),
+          ]);
+
+        const privPupById = new Map<string, Record<string, unknown>>();
+        for (const r of (privPupRows || []) as Record<string, unknown>[]) {
+          privPupById.set(String(r.puppy_id), r);
+        }
+        const pupsByLitter = new Map<string, PuppyCard[]>();
+        for (const r of (puppyRows || []) as Record<string, unknown>[]) {
+          const lid = String(r.litter_id);
+          const list = pupsByLitter.get(lid) || [];
+          list.push(mapPuppyRow(r, privPupById.get(String(r.id))));
+          pupsByLitter.set(lid, list);
+        }
+        const histByLitter = new Map<string, LitterStatusHistoryEntry[]>();
+        for (const r of (histRows || []) as Record<string, unknown>[]) {
+          const lid = String(r.litter_id);
+          const list = histByLitter.get(lid) || [];
+          list.push(mapLitterStatusHistoryRow(r));
+          histByLitter.set(lid, list);
+        }
+        const privNotesByLitter = new Map<string, string>();
+        for (const r of (privLitRows || []) as Record<string, unknown>[]) {
+          privNotesByLitter.set(String(r.litter_id), String(r.notes_it || ''));
+        }
+
+        return (litterRows as Record<string, unknown>[]).map((row) => {
+          const id = String(row.id);
+          return mapLitterRow(
+            row,
+            pupsByLitter.get(id) || [],
+            histByLitter.get(id) || [],
+            privNotesByLitter.get(id)
+          );
+        });
       },
-      async createLitter() {
+      async hydrateSlice(): Promise<RepositoryResult<BreedersLittersVerticalSliceHydration>> {
+        try {
+          const current = await getCurrentAccountInternal();
+          const {data: pubBreeders, error: pubBreedersErr} = await client
+            .from('v_public_breeders')
+            .select('*');
+          if (pubBreedersErr) {
+            return normalizeError(
+              pubBreedersErr,
+              'Impossibile leggere il catalogo allevatori da Supabase locale.',
+              'Unable to read breeders catalog from local Supabase.'
+            );
+          }
+
+          const {data: pubParents} = await client.from('v_public_parent_dogs').select('*');
+          const parentsByBreeder = new Map<string, ParentDog[]>();
+          for (const p of (pubParents || []) as Record<string, unknown>[]) {
+            const bid = String(p.breeder_id);
+            const list = parentsByBreeder.get(bid) || [];
+            list.push(mapParentDogRow(p));
+            parentsByBreeder.set(bid, list);
+          }
+
+          const breedersMap = new Map<string, BreederProfile>();
+          for (const r of (pubBreeders || []) as Record<string, unknown>[]) {
+            const id = String(r.id);
+            breedersMap.set(id, {
+              id,
+              accountId: '',
+              kennelName: String(r.kennel_name || ''),
+              ownerName: String(r.owner_display_name || ''),
+              city: String(r.city || ''),
+              region: String(r.region || ''),
+              country: String(r.country || 'Italia'),
+              breeds: Array.isArray(r.breeds) ? (r.breeds as string[]) : [],
+              languages: Array.isArray(r.languages) ? (r.languages as string[]) : ['IT'],
+              philosophyIt: String(r.philosophy_it || ''),
+              philosophyEn: String(r.philosophy_en || ''),
+              qualifications: [],
+              parentDogs: parentsByBreeder.get(id) || [],
+              photoUrl: String(r.photo_url || ''),
+              colleagueBreederIds: [],
+            });
+          }
+
+          let ownBreeder: BreederProfile | null = null;
+          if (current && current.roles.includes('breeder')) {
+            const {data: ownBRow} = await client
+              .from('breeders')
+              .select('*')
+              .eq('account_id', current.id)
+              .maybeSingle();
+            if (ownBRow) {
+              const bid = String(ownBRow.id);
+              const {data: ownParents} = await client
+                .from('breeder_parent_dogs')
+                .select('*')
+                .eq('breeder_id', bid);
+              ownBreeder = {
+                id: bid,
+                accountId: String(ownBRow.account_id),
+                kennelName: String(ownBRow.kennel_name || ''),
+                ownerName: String(ownBRow.owner_display_name || ''),
+                city: String(ownBRow.city || ''),
+                region: String(ownBRow.region || ''),
+                country: String(ownBRow.country || 'Italia'),
+                breeds: Array.isArray(ownBRow.breeds) ? (ownBRow.breeds as string[]) : [],
+                languages: Array.isArray(ownBRow.languages) ? (ownBRow.languages as string[]) : ['IT'],
+                philosophyIt: String(ownBRow.philosophy_it || ''),
+                philosophyEn: String(ownBRow.philosophy_en || ''),
+                qualifications: [],
+                parentDogs: (ownParents || []).map((p) =>
+                  mapParentDogRow(p as Record<string, unknown>)
+                ),
+                photoUrl: String(ownBRow.photo_url || ''),
+                colleagueBreederIds: [],
+              };
+              breedersMap.set(bid, ownBreeder);
+            }
+          }
+
+          const {data: pubLitterRows, error: pubLitterErr} = await client
+            .from('v_public_litters')
+            .select('*');
+          if (pubLitterErr) {
+            return normalizeError(
+              pubLitterErr,
+              'Impossibile leggere le cucciolate pubbliche da Supabase locale.',
+              'Unable to read public litters from local Supabase.'
+            );
+          }
+
+          const {data: pubPupRows} = await client.from('v_public_puppies').select('*');
+          const {data: pubHistRows} = await client
+            .from('litter_status_history')
+            .select('*')
+            .eq('is_public', true)
+            .order('changed_at', {ascending: true});
+
+          const littersMap = new Map<string, Litter>();
+          const pubPupsByLitter = new Map<string, PuppyCard[]>();
+          for (const r of (pubPupRows || []) as Record<string, unknown>[]) {
+            const lid = String(r.litter_id);
+            const list = pubPupsByLitter.get(lid) || [];
+            list.push(mapPuppyRow(r));
+            pubPupsByLitter.set(lid, list);
+          }
+          const pubHistByLitter = new Map<string, LitterStatusHistoryEntry[]>();
+          for (const r of (pubHistRows || []) as Record<string, unknown>[]) {
+            const lid = String(r.litter_id);
+            const list = pubHistByLitter.get(lid) || [];
+            list.push(mapLitterStatusHistoryRow(r));
+            pubHistByLitter.set(lid, list);
+          }
+          for (const r of (pubLitterRows || []) as Record<string, unknown>[]) {
+            const id = String(r.id);
+            littersMap.set(
+              id,
+              mapLitterRow(r, pubPupsByLitter.get(id) || [], pubHistByLitter.get(id) || [])
+            );
+          }
+
+          let breederQuestionnaires: BreederQuestionnaire[] = [];
+          let questionnaireAssignments: QuestionnaireAssignment[] = [];
+          let breederApplications: BreederApplication[] = [];
+          let handoverInvites: HandoverInvite[] = [];
+          let lifeDogs: DogProfile[] = [];
+
+          if (current) {
+            if (ownBreeder) {
+              const {data: ownLitterRows} = await client
+                .from('litters')
+                .select('*')
+                .eq('breeder_id', ownBreeder.id)
+                .order('created_at', {ascending: false});
+              const ownLitterIds = (ownLitterRows || []).map((l) => String(l.id));
+              if (ownLitterIds.length > 0) {
+                const [{data: ownPups}, {data: privPups}, {data: ownHist}, {data: privLit}] =
+                  await Promise.all([
+                    client.from('puppies').select('*').in('litter_id', ownLitterIds),
+                    client.from('puppy_private_details').select('*').eq('breeder_id', ownBreeder.id),
+                    client
+                      .from('litter_status_history')
+                      .select('*')
+                      .in('litter_id', ownLitterIds)
+                      .order('changed_at', {ascending: true}),
+                    client.from('litter_private_notes').select('*').eq('breeder_id', ownBreeder.id),
+                  ]);
+                const privPupById = new Map<string, Record<string, unknown>>();
+                for (const r of (privPups || []) as Record<string, unknown>[]) {
+                  privPupById.set(String(r.puppy_id), r);
+                }
+                const pupsByL = new Map<string, PuppyCard[]>();
+                for (const r of (ownPups || []) as Record<string, unknown>[]) {
+                  const lid = String(r.litter_id);
+                  const list = pupsByL.get(lid) || [];
+                  list.push(mapPuppyRow(r, privPupById.get(String(r.id))));
+                  pupsByL.set(lid, list);
+                }
+                const histByL = new Map<string, LitterStatusHistoryEntry[]>();
+                for (const r of (ownHist || []) as Record<string, unknown>[]) {
+                  const lid = String(r.litter_id);
+                  const list = histByL.get(lid) || [];
+                  list.push(mapLitterStatusHistoryRow(r));
+                  histByL.set(lid, list);
+                }
+                const notesByL = new Map<string, string>();
+                for (const r of (privLit || []) as Record<string, unknown>[]) {
+                  notesByL.set(String(r.litter_id), String(r.notes_it || ''));
+                }
+                for (const r of (ownLitterRows || []) as Record<string, unknown>[]) {
+                  const id = String(r.id);
+                  littersMap.set(
+                    id,
+                    mapLitterRow(r, pupsByL.get(id) || [], histByL.get(id) || [], notesByL.get(id))
+                  );
+                }
+              }
+            }
+
+            // Load questionnaires visible to current breeder or published assignments
+            const {data: bqRows} = await client
+              .from('breeder_questionnaires')
+              .select('*')
+              .order('updated_at', {ascending: false});
+            const bqIds = (bqRows || []).map((r) => String(r.id));
+            if (bqIds.length > 0) {
+              const {data: qvRows} = await client
+                .from('questionnaire_versions')
+                .select('*')
+                .in('questionnaire_id', bqIds)
+                .order('version_number', {ascending: true});
+              const qvIds = (qvRows || []).map((r) => String(r.id));
+              const [{data: secRows}, {data: qqRows}] = qvIds.length
+                ? await Promise.all([
+                    client
+                      .from('questionnaire_sections')
+                      .select('*')
+                      .in('version_id', qvIds)
+                      .order('position', {ascending: true}),
+                    client
+                      .from('questionnaire_questions')
+                      .select('*')
+                      .in('version_id', qvIds)
+                      .order('position', {ascending: true}),
+                  ])
+                : [{data: []}, {data: []}];
+              const qqIds = (qqRows || []).map((r) => String(r.id));
+              const {data: optRows} = qqIds.length
+                ? await client
+                    .from('questionnaire_options')
+                    .select('*')
+                    .in('question_id', qqIds)
+                    .order('position', {ascending: true})
+                : {data: []};
+
+              const optsByQ = new Map<string, QuestionnaireOption[]>();
+              for (const o of (optRows || []) as Record<string, unknown>[]) {
+                const qid = String(o.question_id);
+                const list = optsByQ.get(qid) || [];
+                list.push({
+                  id: String(o.id),
+                  label: String(o.label || ''),
+                  position: Number(o.position || 0),
+                });
+                optsByQ.set(qid, list);
+              }
+              const qsByVer = new Map<string, QuestionnaireQuestion[]>();
+              for (const q of (qqRows || []) as Record<string, unknown>[]) {
+                const vid = String(q.version_id);
+                const list = qsByVer.get(vid) || [];
+                list.push({
+                  id: String(q.id),
+                  sectionId: q.section_id ? String(q.section_id) : undefined,
+                  title: String(q.title || ''),
+                  description: q.description ? String(q.description) : undefined,
+                  type: (q.type as QuestionnaireQuestionType) || 'short_text',
+                  required: Boolean(q.required),
+                  position: Number(q.position || 0),
+                  options: optsByQ.get(String(q.id)) || [],
+                  validation: {
+                    minLength: q.min_length != null ? Number(q.min_length) : undefined,
+                    maxLength: q.max_length != null ? Number(q.max_length) : undefined,
+                    minValue: q.min_value != null ? Number(q.min_value) : undefined,
+                    maxValue: q.max_value != null ? Number(q.max_value) : undefined,
+                  },
+                });
+                qsByVer.set(vid, list);
+              }
+              const secsByVer = new Map<string, QuestionnaireSection[]>();
+              for (const s of (secRows || []) as Record<string, unknown>[]) {
+                const vid = String(s.version_id);
+                const list = secsByVer.get(vid) || [];
+                list.push({
+                  id: String(s.id),
+                  title: String(s.title || ''),
+                  description: s.description ? String(s.description) : undefined,
+                  position: Number(s.position || 0),
+                });
+                secsByVer.set(vid, list);
+              }
+              const versByBq = new Map<string, QuestionnaireVersion[]>();
+              for (const v of (qvRows || []) as Record<string, unknown>[]) {
+                const bid = String(v.questionnaire_id);
+                const vid = String(v.id);
+                const list = versByBq.get(bid) || [];
+                list.push({
+                  id: vid,
+                  questionnaireId: bid,
+                  versionNumber: Number(v.version_number || 1),
+                  status: v.status === 'published' ? 'published' : 'draft',
+                  title: String(v.title || ''),
+                  description: String(v.description || ''),
+                  confirmationMessage: String(v.confirmation_message || ''),
+                  language: v.language === 'en' ? 'en' : 'it',
+                  sections: secsByVer.get(vid) || [],
+                  questions: qsByVer.get(vid) || [],
+                  createdAt: String(v.created_at || ''),
+                  updatedAt: String(v.updated_at || v.created_at || ''),
+                  publishedAt: v.published_at ? String(v.published_at) : undefined,
+                });
+                versByBq.set(bid, list);
+              }
+              breederQuestionnaires = (bqRows || []).map((row) => {
+                const r = row as Record<string, unknown>;
+                const id = String(r.id);
+                const versions = versByBq.get(id) || [];
+                const published = versions
+                  .filter((v) => v.status === 'published')
+                  .sort((a, b) => b.versionNumber - a.versionNumber)[0];
+                const draft = versions.find((v) => v.status === 'draft');
+                return {
+                  id,
+                  breederId: String(r.breeder_id),
+                  status: (r.status as BreederQuestionnaire['status']) || 'draft',
+                  isDefaultForGeneralApplications: Boolean(r.is_default_for_general),
+                  activeDraftVersionId: draft?.id,
+                  latestPublishedVersionId: published?.id,
+                  versions,
+                  createdAt: String(r.created_at || ''),
+                  updatedAt: String(r.updated_at || ''),
+                  archivedAt: r.archived_at ? String(r.archived_at) : undefined,
+                };
+              });
+            }
+
+            const {data: qaRows} = await client
+              .from('questionnaire_assignments')
+              .select('*')
+              .eq('active', true);
+            questionnaireAssignments = (qaRows || []).map((row) => {
+              const r = row as Record<string, unknown>;
+              return {
+                id: String(r.id),
+                breederId: String(r.breeder_id),
+                litterId: String(r.litter_id),
+                questionnaireId: String(r.questionnaire_id),
+                versionId: String(r.version_id),
+                active: Boolean(r.active),
+                createdAt: String(r.created_at || r.assigned_at || ''),
+                updatedAt: String(r.updated_at || r.created_at || r.assigned_at || ''),
+              };
+            });
+
+            // Applications visible to current user (applicant or owning breeder)
+            const {data: appRows} = await client
+              .from('breeder_applications')
+              .select('*')
+              .order('created_at', {ascending: false});
+            const appIds = (appRows || []).map((r) => String(r.id));
+            if (appIds.length > 0) {
+              const [{data: privNoteRows}, {data: disclosureRows}, {data: respRows}, {data: applicantRows}] =
+                await Promise.all([
+                  client
+                    .from('application_private_breeder_notes')
+                    .select('*')
+                    .in('application_id', appIds),
+                  client
+                    .from('application_contact_disclosures')
+                    .select('*')
+                    .in('application_id', appIds),
+                  client
+                    .from('questionnaire_responses')
+                    .select('*')
+                    .in('application_id', appIds),
+                  client
+                    .from('applicants')
+                    .select('id, account_id, display_name'),
+                ]);
+
+              const respIds = (respRows || []).map((r) => String(r.id));
+              const {data: ansRows} = respIds.length
+                ? await client
+                    .from('questionnaire_answers')
+                    .select('*')
+                    .in('response_id', respIds)
+                : {data: []};
+
+              const ansByResp = new Map<string, Record<string, unknown>[]>();
+              for (const a of (ansRows || []) as Record<string, unknown>[]) {
+                const rid = String(a.response_id);
+                const list = ansByResp.get(rid) || [];
+                list.push(a);
+                ansByResp.set(rid, list);
+              }
+              const respByApp = new Map<string, QuestionnaireResponse>();
+              for (const rr of (respRows || []) as Record<string, unknown>[]) {
+                const aid = String(rr.application_id);
+                const rid = String(rr.id);
+                respByApp.set(aid, {
+                  id: rid,
+                  applicationId: aid,
+                  questionnaireId: String(rr.questionnaire_id),
+                  versionId: String(rr.version_id),
+                  submittedAt: String(rr.submitted_at || ''),
+                  answers: mapAnswerRows(ansByResp.get(rid) || []),
+                });
+              }
+              const notesByApp = new Map<string, Record<string, unknown>>();
+              for (const n of (privNoteRows || []) as Record<string, unknown>[]) {
+                notesByApp.set(String(n.application_id), n);
+              }
+              const contactByApp = new Map<string, string>();
+              for (const d of (disclosureRows || []) as Record<string, unknown>[]) {
+                contactByApp.set(
+                  String(d.application_id),
+                  String(d.applicant_contact_email || d.applicant_contact_phone || '')
+                );
+              }
+              const applicantById = new Map<string, {accountId: string; name: string}>();
+              for (const ap of (applicantRows || []) as Record<string, unknown>[]) {
+                applicantById.set(String(ap.id), {
+                  accountId: String(ap.account_id || ''),
+                  name: String(ap.display_name || ''),
+                });
+              }
+
+              breederApplications = (appRows || []).map((row) => {
+                const r = row as Record<string, unknown>;
+                const id = String(r.id);
+                const ap = applicantById.get(String(r.applicant_id));
+                const pn = notesByApp.get(id);
+                const resp = respByApp.get(id);
+                return {
+                  id,
+                  applicantId: ap?.accountId || String(r.applicant_id),
+                  applicantName: ap?.name || '',
+                  breederId: r.breeder_id ? String(r.breeder_id) : 'open_verified',
+                  litterId: r.litter_id ? String(r.litter_id) : undefined,
+                  breed: String(r.breed || ''),
+                  region: String(r.region || ''),
+                  desiredPeriod: String(r.desired_period || ''),
+                  experienceIt: String(r.experience_it || ''),
+                  experienceEn: String(r.experience_en || ''),
+                  desiredActivities: Array.isArray(r.desired_activities)
+                    ? (r.desired_activities as string[])
+                    : [],
+                  interviewAvailabilityIt: String(r.interview_availability_it || ''),
+                  interviewAvailabilityEn: String(r.interview_availability_en || ''),
+                  status: (r.status as BreederApplication['status']) || 'submitted',
+                  contactShared: Boolean(r.contact_shared),
+                  applicantContact: contactByApp.get(id) || '',
+                  privateBreederNotesIt: pn ? String(pn.private_notes_it || '') : '',
+                  privateBreederNotesEn: pn ? String(pn.private_notes_en || '') : '',
+                  rejectionReasonPrivateIt: pn?.rejection_reason_private_it
+                    ? String(pn.rejection_reason_private_it)
+                    : undefined,
+                  createdAt: String(r.created_at || ''),
+                  questionnaireId: r.questionnaire_id ? String(r.questionnaire_id) : undefined,
+                  questionnaireVersionId: r.questionnaire_version_id
+                    ? String(r.questionnaire_version_id)
+                    : undefined,
+                  questionnaireResponse: resp,
+                  questionnaireSubmittedAt: r.questionnaire_submitted_at
+                    ? String(r.questionnaire_submitted_at)
+                    : undefined,
+                };
+              });
+            }
+
+            // Handover invites visible to owning breeder OR target recipient
+            const {data: invRows} = await client
+              .from('breeder_handover_invites')
+              .select('*')
+              .order('created_at', {ascending: false});
+            handoverInvites = (invRows || []).map((row) => {
+              const r = row as Record<string, unknown>;
+              const litter = littersMap.get(String(r.litter_id));
+              const pup = litter?.puppies.find((p) => p.id === String(r.puppy_id));
+              const br = breedersMap.get(String(r.breeder_id));
+              return mapHandoverInviteRow(
+                r,
+                pup?.temporaryName || pup?.name || 'Cucciolo',
+                litter?.breed || '',
+                br?.kennelName || ''
+              );
+            });
+
+            // Life dog profiles (strictly current_owner, public_visible, or active grant)
+            const {data: dogRows} = await client
+              .from('life_dog_profiles')
+              .select('*')
+              .order('created_at', {ascending: false});
+            const dogIds = (dogRows || []).map((d) => String(d.id));
+            const [{data: diaryRows}, {data: grantRows}] = dogIds.length
+              ? await Promise.all([
+                  client
+                    .from('dog_diary_entries')
+                    .select('*')
+                    .in('dog_id', dogIds)
+                    .order('created_at', {ascending: false}),
+                  client.from('dog_permission_grants').select('*').in('dog_id', dogIds),
+                ])
+              : [{data: []}, {data: []}];
+
+            const diaryByDog = new Map<string, DiaryEntry[]>();
+            for (const d of (diaryRows || []) as Record<string, unknown>[]) {
+              const did = String(d.dog_id);
+              const list = diaryByDog.get(did) || [];
+              list.push({
+                id: String(d.id),
+                date: String(d.created_at || ''),
+                authorRole: (d.author_role as Role) || 'owner',
+                authorName: String(d.author_name || ''),
+                noteIt: String(d.note_it || ''),
+                noteEn: String(d.note_en || d.note_it || ''),
+                isPrivate: Boolean(d.is_private),
+              });
+              diaryByDog.set(did, list);
+            }
+            const grantsByDog = new Map<string, DogPermissionGrant[]>();
+            for (const g of (grantRows || []) as Record<string, unknown>[]) {
+              const did = String(g.dog_id);
+              const list = grantsByDog.get(did) || [];
+              list.push({
+                proId: String(g.grantee_account_id),
+                proName: String(g.grantee_label || ''),
+                section: (g.section as DogPermissionGrant['section']) || 'diary',
+                active: Boolean(g.active),
+                grantedAt: String(g.granted_at || ''),
+              });
+              grantsByDog.set(did, list);
+            }
+            lifeDogs = (dogRows || []).map((row) => {
+              const r = row as Record<string, unknown>;
+              const did = String(r.id);
+              return mapLifeDogRow(r, diaryByDog.get(did) || [], grantsByDog.get(did) || []);
+            });
+          }
+
+          return {
+            ok: true,
+            data: {
+              authenticatedAccount: current,
+              breeders: Array.from(breedersMap.values()),
+              litters: Array.from(littersMap.values()),
+              breederQuestionnaires,
+              questionnaireAssignments,
+              breederApplications,
+              handoverInvites,
+              lifeDogs,
+            },
+            messageIt: 'Dati allevatori e cucciolate caricati da Supabase locale.',
+            messageEn: 'Breeders and litters data loaded from local Supabase.',
+          };
+        } catch (err) {
+          return normalizeError(
+            err,
+            'Impossibile idratare cucciolate e allevatori da Supabase locale.',
+            'Unable to hydrate breeders and litters from local Supabase.'
+          );
+        }
+      },
+      async createLitter(input) {
+        const {data, error} = await client.rpc('rpc_create_litter', {
+          p_breed: input.breed,
+          p_title_it: input.titleIt,
+          p_title_en: input.titleEn || input.titleIt,
+          p_planned_period: input.plannedPeriod,
+          p_region: input.region,
+          p_city: input.city,
+          p_country: input.country || 'Italia',
+          p_status: input.status,
+          p_applications_open: Boolean(input.applicationsOpen),
+          p_mating_date: input.matingDate || null,
+          p_expected_date: input.expectedDate || null,
+          p_expected_puppies_count: input.expectedPuppiesCount || 0,
+          p_story_it: input.storyIt || '',
+          p_story_en: input.storyEn || input.storyIt || '',
+          p_selection_criteria_it: input.selectionCriteriaIt || null,
+          p_selection_criteria_en: input.selectionCriteriaEn || null,
+          p_cover_image_url: input.coverImageUrl || '',
+          p_visibility: input.visibility || 'public',
+          p_visibility_settings: input.visibilitySettings || null,
+          p_is_historical: input.mode === 'historical',
+          p_breeder_private_notes_it: null,
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Impossibile creare la cucciolata.',
+            'Unable to create litter.'
+          );
+        }
         return {
-          ok: false,
-          errorCode: 'NOT_CONFIGURED_SPRINT_2_1B_2',
-          messageIt: 'Modulo cucciolate non ancora migrato a Supabase in questo sprint.',
-          messageEn: 'Litters module not yet migrated to Supabase in this sprint.',
+          ok: true,
+          data: {litterId: String(data)},
+          messageIt: 'Cucciolata creata e salvata su PostgreSQL.',
+          messageEn: 'Litter created and persisted in PostgreSQL.',
+        };
+      },
+      async updateLitter(litterId, patch) {
+        const {error} = await client.rpc('rpc_update_litter', {
+          p_litter_id: litterId,
+          p_patch: patch,
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Impossibile aggiornare la cucciolata.',
+            'Unable to update litter.'
+          );
+        }
+        return {
+          ok: true,
+          messageIt: 'Cucciolata aggiornata.',
+          messageEn: 'Litter updated.',
+        };
+      },
+      async transitionLitterStatus(litterId, nextStatus, noteIt, noteEn) {
+        const {error} = await client.rpc('rpc_transition_litter_status', {
+          p_litter_id: litterId,
+          p_next_status: nextStatus,
+          p_note_it: noteIt || null,
+          p_note_en: noteEn || null,
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Transizione stato cucciolata non consentita.',
+            'Litter status transition denied.'
+          );
+        }
+        return {
+          ok: true,
+          messageIt: 'Stato cucciolata aggiornato.',
+          messageEn: 'Litter status updated.',
+        };
+      },
+      async toggleApplicationsOpen(litterId) {
+        const {data, error} = await client.rpc('rpc_toggle_litter_applications_open', {
+          p_litter_id: litterId,
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Impossibile modificare la finestra candidature.',
+            'Unable to toggle applications window.'
+          );
+        }
+        return {
+          ok: true,
+          data: {applicationsOpen: Boolean(data)},
+          messageIt: 'Finestra candidature cucciolata aggiornata.',
+          messageEn: 'Litter application window updated.',
+        };
+      },
+      async registerBirth(input) {
+        const {data, error} = await client.rpc('rpc_register_litter_birth', {
+          p_litter_id: input.litterId,
+          p_actual_birth_date: input.actualBirthDate,
+          p_total_puppies: input.totalPuppies,
+          p_puppies: input.puppies || [],
+          p_open_applications: Boolean(input.openApplicationsAfterBirth),
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Impossibile registrare la nascita.',
+            'Unable to register litter birth.'
+          );
+        }
+        const payload = (data || {}) as {litterId?: string; puppyIds?: string[]};
+        return {
+          ok: true,
+          data: {
+            litterId: String(payload.litterId || input.litterId),
+            puppyIds: Array.isArray(payload.puppyIds) ? payload.puppyIds.map(String) : [],
+          },
+          messageIt: 'Nascita registrata su PostgreSQL.',
+          messageEn: 'Birth registered in PostgreSQL.',
+        };
+      },
+      async createPuppy(litterId, puppy) {
+        const {data, error} = await client.rpc('rpc_create_puppy', {
+          p_litter_id: litterId,
+          p_temporary_name: puppy.temporaryName || puppy.name,
+          p_sex: puppy.sex,
+          p_collar_color: puppy.collarColor || null,
+          p_coat_it: puppy.coatIt || '',
+          p_coat_en: puppy.coatEn || puppy.coatIt || '',
+          p_birth_weight_grams: puppy.birthWeightGrams ?? null,
+          p_status: puppy.status || 'under_evaluation',
+          p_notes_public_it: puppy.notesPublicIt || null,
+          p_notes_public_en: puppy.notesPublicEn || null,
+          p_notes_private_it: puppy.notesPrivateIt || null,
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Impossibile aggiungere il cucciolo.',
+            'Unable to create puppy.'
+          );
+        }
+        return {
+          ok: true,
+          data: {puppyId: String(data)},
+          messageIt: 'Cucciolo salvato.',
+          messageEn: 'Puppy saved.',
+        };
+      },
+      async updatePuppy(_litterId, puppyId, patch) {
+        const {error} = await client.rpc('rpc_update_puppy', {
+          p_puppy_id: puppyId,
+          p_patch: patch,
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Impossibile aggiornare la scheda del cucciolo.',
+            'Unable to update puppy card.'
+          );
+        }
+        return {
+          ok: true,
+          messageIt: 'Scheda cucciolo aggiornata.',
+          messageEn: 'Puppy card updated.',
+        };
+      },
+      async updateVisibility(litterId, visibility, visibilitySettings) {
+        const {error} = await client.rpc('rpc_update_litter', {
+          p_litter_id: litterId,
+          p_patch: {visibility, visibilitySettings},
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Impossibile aggiornare la visibilità della cucciolata.',
+            'Unable to update litter visibility.'
+          );
+        }
+        return {
+          ok: true,
+          messageIt: 'Visibilità cucciolata aggiornata.',
+          messageEn: 'Litter visibility updated.',
+        };
+      },
+      async archiveLitter(litterId) {
+        const {error} = await client.rpc('rpc_archive_litter', {
+          p_litter_id: litterId,
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Impossibile archiviare la cucciolata.',
+            'Unable to archive litter.'
+          );
+        }
+        return {
+          ok: true,
+          messageIt: 'Cucciolata archiviata.',
+          messageEn: 'Litter archived.',
+        };
+      },
+      async markPuppyReturned(puppyId, nextStatus = 'retained_by_breeder', reason) {
+        const {error} = await client.rpc('rpc_mark_puppy_returned', {
+          p_puppy_id: puppyId,
+          p_next_status: nextStatus,
+          p_reason: reason || 'Rientro in allevamento registrato',
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Impossibile registrare il rientro del cucciolo.',
+            'Unable to record puppy return.'
+          );
+        }
+        return {
+          ok: true,
+          messageIt: 'Rientro registrato: la cucciolata resta chiusa.',
+          messageEn: 'Return recorded: litter remains closed.',
         };
       },
     },
 
     questionnaires: {
-      async listForBreeder() {
-        return [];
+      async listForBreeder(breederId): Promise<BreederQuestionnaire[]> {
+        const {data: bqRows, error} = await client
+          .from('breeder_questionnaires')
+          .select('*')
+          .eq('breeder_id', breederId)
+          .order('updated_at', {ascending: false});
+        if (error || !bqRows || !bqRows.length) return [];
+        const bqIds = bqRows.map((r) => String(r.id));
+        const {data: qvRows} = await client
+          .from('questionnaire_versions')
+          .select('*')
+          .in('questionnaire_id', bqIds)
+          .order('version_number', {ascending: true});
+        const versByBq = new Map<string, QuestionnaireVersion[]>();
+        for (const v of (qvRows || []) as Record<string, unknown>[]) {
+          const bid = String(v.questionnaire_id);
+          const list = versByBq.get(bid) || [];
+          list.push({
+            id: String(v.id),
+            questionnaireId: bid,
+            versionNumber: Number(v.version_number || 1),
+            status: v.status === 'published' ? 'published' : 'draft',
+            title: String(v.title || ''),
+            description: String(v.description || ''),
+            confirmationMessage: String(v.confirmation_message || ''),
+            language: v.language === 'en' ? 'en' : 'it',
+            sections: [],
+            questions: [],
+            createdAt: String(v.created_at || ''),
+            updatedAt: String(v.updated_at || v.created_at || ''),
+            publishedAt: v.published_at ? String(v.published_at) : undefined,
+          });
+          versByBq.set(bid, list);
+        }
+        return (bqRows as Record<string, unknown>[]).map((r) => {
+          const id = String(r.id);
+          const versions = versByBq.get(id) || [];
+          return {
+            id,
+            breederId: String(r.breeder_id),
+            status: (r.status as BreederQuestionnaire['status']) || 'draft',
+            isDefaultForGeneralApplications: Boolean(r.is_default_for_general),
+            activeDraftVersionId: versions.find((v) => v.status === 'draft')?.id,
+            latestPublishedVersionId: versions
+              .filter((v) => v.status === 'published')
+              .sort((a, b) => b.versionNumber - a.versionNumber)[0]?.id,
+            versions,
+            createdAt: String(r.created_at || ''),
+            updatedAt: String(r.updated_at || ''),
+            archivedAt: r.archived_at ? String(r.archived_at) : undefined,
+          };
+        });
       },
-      async getByIdForBreeder() {
-        return null;
+      async getByIdForBreeder(questionnaireId) {
+        const {data: r, error} = await client
+          .from('breeder_questionnaires')
+          .select('*')
+          .eq('id', questionnaireId)
+          .maybeSingle();
+        if (error || !r) return null;
+        const list = await this.listForBreeder(String(r.breeder_id));
+        return list.find((q) => q.id === questionnaireId) || null;
       },
-      async listAssignmentsForBreeder() {
-        return [];
+      async listAssignmentsForBreeder(breederId) {
+        const {data, error} = await client
+          .from('questionnaire_assignments')
+          .select('*')
+          .eq('breeder_id', breederId);
+        if (error || !data) return [];
+        return (data as Record<string, unknown>[]).map((r) => ({
+          id: String(r.id),
+          breederId: String(r.breeder_id),
+          litterId: String(r.litter_id),
+          questionnaireId: String(r.questionnaire_id),
+          versionId: String(r.version_id),
+          active: Boolean(r.active),
+          createdAt: String(r.created_at || r.assigned_at || ''),
+          updatedAt: String(r.updated_at || r.created_at || r.assigned_at || ''),
+        }));
       },
-      async resolvePublicSnapshot() {
-        return null;
-      },
-      async createFromTemplate() {
+      async resolvePublicSnapshot({breederId, litterId}): Promise<PublicQuestionnaireSnapshot | null> {
+        let query = client
+          .from('v_public_questionnaire_snapshots')
+          .select('*')
+          .eq('breeder_id', breederId);
+        if (litterId) {
+          query = query.eq('litter_id', litterId);
+        } else {
+          query = query.eq('is_default_for_general', true);
+        }
+        const {data: snap} = await query.limit(1).maybeSingle();
+        if (!snap) return null;
+        const versionId = String(snap.version_id);
+        const [{data: secs}, {data: qs}] = await Promise.all([
+          client.from('questionnaire_sections').select('*').eq('version_id', versionId).order('position'),
+          client.from('questionnaire_questions').select('*').eq('version_id', versionId).order('position'),
+        ]);
+        const qIds = (qs || []).map((q) => String(q.id));
+        const {data: opts} = qIds.length
+          ? await client.from('questionnaire_options').select('*').in('question_id', qIds).order('position')
+          : {data: []};
+        const optsByQ = new Map<string, QuestionnaireOption[]>();
+        for (const o of (opts || []) as Record<string, unknown>[]) {
+          const qid = String(o.question_id);
+          const list = optsByQ.get(qid) || [];
+          list.push({id: String(o.id), label: String(o.label || ''), position: Number(o.position || 0)});
+          optsByQ.set(qid, list);
+        }
         return {
-          ok: false,
-          errorCode: 'NOT_CONFIGURED_SPRINT_2_1B_2',
-          messageIt: 'Questionari allevatore gestiti nello sprint successivo.',
-          messageEn: 'Breeder questionnaires scheduled for a later sprint.',
+          questionnaireId: String(snap.questionnaire_id),
+          breederId: String(snap.breeder_id),
+          assignmentId: snap.assignment_id ? String(snap.assignment_id) : undefined,
+          litterId: snap.litter_id ? String(snap.litter_id) : undefined,
+          version: {
+            id: versionId,
+            questionnaireId: String(snap.questionnaire_id),
+            versionNumber: Number(snap.version_number || 1),
+            status: 'published',
+            title: String(snap.title || ''),
+            description: String(snap.description || ''),
+            confirmationMessage: String(snap.confirmation_message || ''),
+            language: snap.language === 'en' ? 'en' : 'it',
+            sections: ((secs || []) as Record<string, unknown>[]).map((s) => ({
+              id: String(s.id),
+              title: String(s.title || ''),
+              description: s.description ? String(s.description) : undefined,
+              position: Number(s.position || 0),
+            })),
+            questions: ((qs || []) as Record<string, unknown>[]).map((q) => ({
+              id: String(q.id),
+              sectionId: q.section_id ? String(q.section_id) : undefined,
+              title: String(q.title || ''),
+              description: q.description ? String(q.description) : undefined,
+              type: (q.type as QuestionnaireQuestionType) || 'short_text',
+              required: Boolean(q.required),
+              position: Number(q.position || 0),
+              options: optsByQ.get(String(q.id)) || [],
+            })),
+            createdAt: String(snap.published_at || ''),
+            updatedAt: String(snap.updated_at || snap.published_at || ''),
+            publishedAt: snap.published_at ? String(snap.published_at) : undefined,
+          },
         };
       },
-      async updateDraft() {
+      async createFromTemplate({templateId, titleOverride, language}) {
+        const {data, error} = await client.rpc('rpc_create_breeder_questionnaire_draft', {
+          p_title: titleOverride || 'Nuovo questionario conoscitivo',
+          p_description: 'Questionario creato dal workspace allevatore.',
+          p_confirmation_message: 'Grazie per aver condiviso il tuo profilo.',
+          p_language: language,
+          p_template_id: templateId,
+          p_sections: [],
+          p_questions: [],
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Impossibile creare la bozza del questionario.',
+            'Unable to create questionnaire draft.'
+          );
+        }
+        const payload = (data || {}) as {questionnaireId?: string};
         return {
-          ok: false,
-          errorCode: 'NOT_CONFIGURED_SPRINT_2_1B_2',
-          messageIt: 'Questionari allevatore gestiti nello sprint successivo.',
-          messageEn: 'Breeder questionnaires scheduled for a later sprint.',
+          ok: true,
+          data: {questionnaireId: String(payload.questionnaireId || '')},
+          messageIt: 'Bozza questionario creata.',
+          messageEn: 'Questionnaire draft created.',
         };
       },
-      async publish() {
+      async updateDraft(questionnaireId, patch) {
+        const {data, error} = await client.rpc('rpc_update_breeder_questionnaire_draft', {
+          p_questionnaire_id: questionnaireId,
+          p_patch: patch,
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Impossibile aggiornare la bozza.',
+            'Unable to update draft.'
+          );
+        }
         return {
-          ok: false,
-          errorCode: 'NOT_CONFIGURED_SPRINT_2_1B_2',
-          messageIt: 'Questionari allevatore gestiti nello sprint successivo.',
-          messageEn: 'Breeder questionnaires scheduled for a later sprint.',
+          ok: true,
+          data: {versionId: String(data)},
+          messageIt: 'Bozza salvata su PostgreSQL.',
+          messageEn: 'Draft saved in PostgreSQL.',
         };
       },
-      async duplicate() {
+      async publish(questionnaireId) {
+        const {data, error} = await client.rpc('rpc_publish_questionnaire_version', {
+          p_questionnaire_id: questionnaireId,
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Impossibile pubblicare il questionario.',
+            'Unable to publish questionnaire.'
+          );
+        }
         return {
-          ok: false,
-          errorCode: 'NOT_CONFIGURED_SPRINT_2_1B_2',
-          messageIt: 'Questionari allevatore gestiti nello sprint successivo.',
-          messageEn: 'Breeder questionnaires scheduled for a later sprint.',
+          ok: true,
+          data: {versionId: String(data)},
+          messageIt: 'Versione pubblicata e resa immutabile.',
+          messageEn: 'Version published and locked immutable.',
         };
       },
-      async archive() {
+      async duplicate(questionnaireId) {
+        const {data, error} = await client.rpc('rpc_duplicate_breeder_questionnaire', {
+          p_questionnaire_id: questionnaireId,
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Impossibile duplicare il questionario.',
+            'Unable to duplicate questionnaire.'
+          );
+        }
         return {
-          ok: false,
-          errorCode: 'NOT_CONFIGURED_SPRINT_2_1B_2',
-          messageIt: 'Questionari allevatore gestiti nello sprint successivo.',
-          messageEn: 'Breeder questionnaires scheduled for a later sprint.',
+          ok: true,
+          data: {questionnaireId: String(data)},
+          messageIt: 'Questionario duplicato come nuova bozza.',
+          messageEn: 'Questionnaire duplicated as draft.',
         };
       },
-      async assignToLitter() {
+      async archive(questionnaireId) {
+        const {error} = await client.rpc('rpc_archive_questionnaire', {
+          p_questionnaire_id: questionnaireId,
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Impossibile archiviare il questionario.',
+            'Unable to archive questionnaire.'
+          );
+        }
         return {
-          ok: false,
-          errorCode: 'NOT_CONFIGURED_SPRINT_2_1B_2',
-          messageIt: 'Questionari allevatore gestiti nello sprint successivo.',
-          messageEn: 'Breeder questionnaires scheduled for a later sprint.',
+          ok: true,
+          messageIt: 'Questionario archiviato.',
+          messageEn: 'Questionnaire archived.',
         };
       },
-      async removeFromLitter() {
+      async assignToLitter({litterId, questionnaireId, versionId}) {
+        const {error} = await client.rpc('rpc_assign_questionnaire_to_litter', {
+          p_litter_id: litterId,
+          p_questionnaire_id: questionnaireId,
+          p_version_id: versionId || null,
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Impossibile assegnare il questionario alla cucciolata.',
+            'Unable to assign questionnaire to litter.'
+          );
+        }
         return {
-          ok: false,
-          errorCode: 'NOT_CONFIGURED_SPRINT_2_1B_2',
-          messageIt: 'Questionari allevatore gestiti nello sprint successivo.',
-          messageEn: 'Breeder questionnaires scheduled for a later sprint.',
+          ok: true,
+          messageIt: 'Questionario assegnato alla cucciolata.',
+          messageEn: 'Questionnaire assigned to litter.',
         };
       },
-      async setDefaultGeneral() {
+      async removeFromLitter(litterId) {
+        const {error} = await client.rpc('rpc_remove_litter_assignment', {
+          p_litter_id: litterId,
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Impossibile rimuovere il questionario dalla cucciolata.',
+            'Unable to remove questionnaire assignment.'
+          );
+        }
         return {
-          ok: false,
-          errorCode: 'NOT_CONFIGURED_SPRINT_2_1B_2',
-          messageIt: 'Questionari allevatore gestiti nello sprint successivo.',
-          messageEn: 'Breeder questionnaires scheduled for a later sprint.',
+          ok: true,
+          messageIt: 'Assegnazione rimossa dalla cucciolata.',
+          messageEn: 'Assignment removed from litter.',
+        };
+      },
+      async setDefaultGeneral(questionnaireId) {
+        const {error} = await client.rpc('rpc_set_default_general_questionnaire', {
+          p_questionnaire_id: questionnaireId,
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Impossibile impostare il questionario predefinito.',
+            'Unable to set default questionnaire.'
+          );
+        }
+        return {
+          ok: true,
+          messageIt: 'Questionario predefinito aggiornato.',
+          messageEn: 'Default questionnaire updated.',
         };
       },
     },
 
     applications: {
       async listForApplicant() {
-        return [];
+        const {data, error} = await client
+          .from('breeder_applications')
+          .select('*')
+          .order('created_at', {ascending: false});
+        if (error || !data) return [];
+        return (data as Record<string, unknown>[]).map((r) => ({
+          id: String(r.id),
+          applicantId: String(r.applicant_id),
+          applicantName: '',
+          breederId: r.breeder_id ? String(r.breeder_id) : 'open_verified',
+          litterId: r.litter_id ? String(r.litter_id) : undefined,
+          breed: String(r.breed || ''),
+          region: String(r.region || ''),
+          desiredPeriod: String(r.desired_period || ''),
+          experienceIt: String(r.experience_it || ''),
+          experienceEn: String(r.experience_en || ''),
+          desiredActivities: Array.isArray(r.desired_activities)
+            ? (r.desired_activities as string[])
+            : [],
+          interviewAvailabilityIt: String(r.interview_availability_it || ''),
+          interviewAvailabilityEn: String(r.interview_availability_en || ''),
+          status: (r.status as BreederApplication['status']) || 'submitted',
+          contactShared: Boolean(r.contact_shared),
+          applicantContact: '',
+          privateBreederNotesIt: '',
+          privateBreederNotesEn: '',
+          createdAt: String(r.created_at || ''),
+          questionnaireId: r.questionnaire_id ? String(r.questionnaire_id) : undefined,
+          questionnaireVersionId: r.questionnaire_version_id
+            ? String(r.questionnaire_version_id)
+            : undefined,
+        }));
       },
-      async listForBreeder() {
-        return [];
+      async listForBreeder(breederId) {
+        const {data, error} = await client
+          .from('breeder_applications')
+          .select('*')
+          .eq('breeder_id', breederId)
+          .neq('status', 'withdrawn')
+          .order('created_at', {ascending: false});
+        if (error || !data) return [];
+        return (data as Record<string, unknown>[]).map((r) => ({
+          id: String(r.id),
+          applicantId: String(r.applicant_id),
+          applicantName: '',
+          breederId: String(r.breeder_id || breederId),
+          litterId: r.litter_id ? String(r.litter_id) : undefined,
+          breed: String(r.breed || ''),
+          region: String(r.region || ''),
+          desiredPeriod: String(r.desired_period || ''),
+          experienceIt: String(r.experience_it || ''),
+          experienceEn: String(r.experience_en || ''),
+          desiredActivities: Array.isArray(r.desired_activities)
+            ? (r.desired_activities as string[])
+            : [],
+          interviewAvailabilityIt: String(r.interview_availability_it || ''),
+          interviewAvailabilityEn: String(r.interview_availability_en || ''),
+          status: (r.status as BreederApplication['status']) || 'submitted',
+          contactShared: Boolean(r.contact_shared),
+          applicantContact: '',
+          privateBreederNotesIt: '',
+          privateBreederNotesEn: '',
+          createdAt: String(r.created_at || ''),
+          questionnaireId: r.questionnaire_id ? String(r.questionnaire_id) : undefined,
+          questionnaireVersionId: r.questionnaire_version_id
+            ? String(r.questionnaire_version_id)
+            : undefined,
+        }));
       },
-      async listOpenVerifiedSummariesForBreeder() {
-        return [];
+      async listOpenVerifiedSummariesForBreeder(): Promise<OpenVerifiedApplicationSummary[]> {
+        const {data, error} = await client.rpc('rpc_list_open_verified_summaries');
+        if (error || !data) return [];
+        return (data as Record<string, unknown>[]).map((r) => ({
+          id: String(r.application_id || r.id),
+          breed: String(r.breed || ''),
+          region: String(r.region || ''),
+          desiredPeriod: String(r.desired_period || ''),
+          desiredActivities: Array.isArray(r.desired_activities)
+            ? (r.desired_activities as string[])
+            : [],
+          createdAt: String(r.created_at || ''),
+          hasCustomQuestionnaire: false,
+        }));
       },
-      async submit() {
+      async submit(input) {
+        const {data, error} = await client.rpc('rpc_submit_breeder_application', {
+          p_targeting_mode:
+            input.breederId === 'open_verified' ? 'open_verified' : 'specific_breeder',
+          p_breeder_id: input.breederId === 'open_verified' ? null : input.breederId,
+          p_litter_id: input.litterId || null,
+          p_breed: input.breed,
+          p_region: input.region,
+          p_desired_period: input.desiredPeriod,
+          p_experience_it: input.experienceIt,
+          p_experience_en: input.experienceEn || input.experienceIt,
+          p_desired_activities: input.desiredActivities || [],
+          p_interview_availability_it: input.interviewAvailabilityIt,
+          p_interview_availability_en:
+            input.interviewAvailabilityEn || input.interviewAvailabilityIt,
+          p_questionnaire_id: input.questionnaireId || null,
+          p_questionnaire_version_id: input.questionnaireVersionId || null,
+          p_answers: input.questionnaireAnswers || [],
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Impossibile inviare la candidatura.',
+            'Unable to submit breeder application.'
+          );
+        }
         return {
-          ok: false,
-          errorCode: 'NOT_CONFIGURED_SPRINT_2_1B_2',
-          messageIt: 'Candidature allevatori gestite nello sprint successivo.',
-          messageEn: 'Breeder applications scheduled for a later sprint.',
+          ok: true,
+          data: {applicationId: String(data)},
+          messageIt: 'Candidatura inviata e salvata su PostgreSQL.',
+          messageEn: 'Application submitted and saved in PostgreSQL.',
+        };
+      },
+      async updateAsBreeder(applicationId, action, note) {
+        const {error} = await client.rpc('rpc_breeder_update_application', {
+          p_application_id: applicationId,
+          p_action: action,
+          p_note: note || null,
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Impossibile aggiornare la candidatura.',
+            'Unable to update application.'
+          );
+        }
+        return {
+          ok: true,
+          messageIt: 'Aggiornamento candidatura salvato.',
+          messageEn: 'Application update saved.',
+        };
+      },
+      async respondAsApplicant(applicationId, action) {
+        const {error} = await client.rpc('rpc_applicant_respond_application', {
+          p_application_id: applicationId,
+          p_action: action,
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Operazione non consentita sulla candidatura.',
+            'Operation denied on application.'
+          );
+        }
+        return {
+          ok: true,
+          messageIt:
+            action === 'withdraw'
+              ? 'Candidatura ritirata.'
+              : 'Risposta salvata correttamente.',
+          messageEn:
+            action === 'withdraw'
+              ? 'Application withdrawn.'
+              : 'Response saved successfully.',
+        };
+      },
+    },
+
+    handovers: {
+      async listForCurrentAccount(): Promise<HandoverInvite[]> {
+        const {data, error} = await client
+          .from('breeder_handover_invites')
+          .select('*')
+          .order('created_at', {ascending: false});
+        if (error || !data) return [];
+        return (data as Record<string, unknown>[]).map((r) =>
+          mapHandoverInviteRow(r, 'Cucciolo', '', '')
+        );
+      },
+      async createInvite({litterId, puppyId, targetAccountId, applicationId}) {
+        const {data, error} = await client.rpc('rpc_create_handover_invite', {
+          p_litter_id: litterId,
+          p_puppy_id: puppyId,
+          p_target_account_id: targetAccountId,
+          p_application_id: applicationId || null,
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Impossibile creare l’invito di passaggio scheda.',
+            'Unable to create handover invite.'
+          );
+        }
+        const payload = (data || {}) as {
+          inviteId?: string;
+          token?: string;
+          expiresAt?: string;
+        };
+        return {
+          ok: true,
+          data: {
+            inviteId: String(payload.inviteId || ''),
+            token: String(payload.token || ''),
+            expiresAt: String(payload.expiresAt || ''),
+          },
+          messageIt: 'Invito passaggio scheda creato (note interne escluse).',
+          messageEn: 'Handover invite created (internal notes excluded).',
+        };
+      },
+      async revokeInvite(inviteId) {
+        const {error} = await client.rpc('rpc_revoke_handover_invite', {
+          p_invite_id: inviteId,
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Impossibile revocare l’invito.',
+            'Unable to revoke invite.'
+          );
+        }
+        return {
+          ok: true,
+          messageIt: 'Invito passaggio scheda revocato.',
+          messageEn: 'Handover invite revoked.',
+        };
+      },
+      async acceptInvite({token, joinGroup}) {
+        const {data, error} = await client.rpc('rpc_accept_handover_invite', {
+          p_token: token,
+          p_join_group: joinGroup,
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Impossibile accettare l’invito di passaggio scheda.',
+            'Unable to accept handover invite.'
+          );
+        }
+        return {
+          ok: true,
+          data: {dogId: String(data)},
+          messageIt: 'Scheda del cane presa in carico nell’area personale!',
+          messageEn: 'Dog profile transferred to your personal area!',
+        };
+      },
+      async completePlacement({inviteId, joinGroup}) {
+        const {data, error} = await client.rpc('rpc_complete_puppy_placement', {
+          p_invite_id: inviteId,
+          p_join_group: joinGroup,
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Impossibile completare l’affido.',
+            'Unable to complete placement.'
+          );
+        }
+        return {
+          ok: true,
+          data: {dogId: String(data)},
+          messageIt: 'Affido completato e scheda trasferita atomicamente.',
+          messageEn: 'Placement completed and dog profile transferred atomically.',
+        };
+      },
+    },
+
+    dogs: {
+      async listForCurrentAccount(): Promise<DogProfile[]> {
+        const {data, error} = await client
+          .from('life_dog_profiles')
+          .select('*')
+          .order('created_at', {ascending: false});
+        if (error || !data) return [];
+        return (data as Record<string, unknown>[]).map((r) => mapLifeDogRow(r));
+      },
+      async transferOwnership({dogId, newOwnerAccountId, reason}) {
+        const {error} = await client.rpc('rpc_transfer_dog_ownership', {
+          p_dog_id: dogId,
+          p_new_owner_account_id: newOwnerAccountId,
+          p_reason: reason || 'explicit_transfer',
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Impossibile trasferire la proprietà del cane.',
+            'Unable to transfer dog ownership.'
+          );
+        }
+        return {
+          ok: true,
+          messageIt: 'Proprietà trasferita. L’ex proprietario non ha più accesso alla scheda.',
+          messageEn: 'Ownership transferred. Former owner no longer has access.',
+        };
+      },
+      async togglePermission({dogId, granteeAccountId, granteeLabel, section}) {
+        const {data, error} = await client.rpc('rpc_toggle_dog_permission', {
+          p_dog_id: dogId,
+          p_grantee_account_id: granteeAccountId,
+          p_grantee_label: granteeLabel,
+          p_section: section,
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Impossibile aggiornare i permessi della scheda.',
+            'Unable to update dog permission grants.'
+          );
+        }
+        return {
+          ok: true,
+          data: {active: Boolean(data)},
+          messageIt: 'Permesso di condivisione aggiornato.',
+          messageEn: 'Sharing permission updated.',
+        };
+      },
+      async addDiaryEntry({dogId, noteIt, isPrivate}) {
+        const {data, error} = await client.rpc('rpc_add_dog_diary_entry', {
+          p_dog_id: dogId,
+          p_note_it: noteIt,
+          p_is_private: isPrivate,
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Impossibile aggiungere la nota nel diario.',
+            'Unable to add diary entry.'
+          );
+        }
+        return {
+          ok: true,
+          data: {entryId: String(data)},
+          messageIt: 'Nota aggiunta al diario del cane.',
+          messageEn: 'Diary note added.',
+        };
+      },
+      async setFlags({dogId, archived, publicVisible}) {
+        const {error} = await client.rpc('rpc_set_dog_flags', {
+          p_dog_id: dogId,
+          p_archived: archived ?? null,
+          p_public_visible: publicVisible ?? null,
+        });
+        if (error) {
+          return normalizeError(
+            error,
+            'Impossibile aggiornare le impostazioni della scheda cane.',
+            'Unable to update dog profile settings.'
+          );
+        }
+        return {
+          ok: true,
+          messageIt: 'Impostazioni scheda aggiornate.',
+          messageEn: 'Dog profile settings updated.',
         };
       },
     },

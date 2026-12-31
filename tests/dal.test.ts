@@ -172,7 +172,7 @@ test('06. Supabase SQL migrations & pgTAP suite satisfy structural security inva
   const migrationsDir = path.join(WORKSPACE_ROOT, 'supabase/migrations');
   const migrationFiles = fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort();
 
-  assert.equal(migrationFiles.length, 6);
+  assert.equal(migrationFiles.length, 7);
 
   const fullSql = migrationFiles
     .map((file) => fs.readFileSync(path.join(migrationsDir, file), 'utf8'))
@@ -223,6 +223,10 @@ test('06. Supabase SQL migrations & pgTAP suite satisfy structural security inva
     'adoption_placements',
     'adoption_questionnaire_responses',
     'adoption_questionnaire_answers',
+    'breeder_handover_invites',
+    'dog_permission_grants',
+    'dog_ownership_history',
+    'dog_diary_entries',
   ];
 
   for (const tbl of expectedTables) {
@@ -246,6 +250,10 @@ test('06. Supabase SQL migrations & pgTAP suite satisfy structural security inva
   );
   assert.equal(
     fs.existsSync(path.join(WORKSPACE_ROOT, 'supabase/tests/01_adoptions_and_preferences_pgtap.sql')),
+    true
+  );
+  assert.equal(
+    fs.existsSync(path.join(WORKSPACE_ROOT, 'supabase/tests/02_breeders_litters_pgtap.sql')),
     true
   );
 });

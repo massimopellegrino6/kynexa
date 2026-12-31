@@ -196,6 +196,20 @@ const DEMO_ACCOUNTS = [
     bio_en:
       "Volunteer at Associazione Casa dell'Olmo supporting introductory meetings and post-adoption check-ins.",
   },
+  {
+    key: 'acc_breeder_2',
+    display_name: 'Beatrice Nardi',
+    email: 'info@boscodeisapori.esempio.it',
+    city: 'Parma',
+    country: 'Italia',
+    languages: ['IT', 'EN'],
+    active_role: 'breeder',
+    roles: ['breeder'],
+    bio_it:
+      'Allevatrice isolata di test per verificare la segregazione dati tra allevamenti in PostgreSQL.',
+    bio_en:
+      'Isolated demo breeder account used to verify cross-breeder RLS isolation in PostgreSQL.',
+  },
 ];
 
 async function upsertOrThrow(table, rows, onConflict = 'id') {
@@ -354,6 +368,631 @@ async function seedQuestionnaireIfNotPublished({
   if (publishErr) {
     throw new Error(`[publish adoption_questionnaire_versions] ${publishErr.message}`);
   }
+}
+
+async function seedBreederQuestionnaireIfNotPublished({
+  questionnaireRow,
+  versionRow,
+  sections,
+  questions,
+  options,
+}) {
+  await upsertOrThrow('breeder_questionnaires', [
+    {
+      ...questionnaireRow,
+      status: 'draft',
+      is_default_for_general: false,
+    },
+  ]);
+
+  const { data: existingVer, error: verCheckErr } = await admin
+    .from('questionnaire_versions')
+    .select('id, status')
+    .eq('id', versionRow.id)
+    .maybeSingle();
+
+  if (verCheckErr) {
+    throw new Error(`[questionnaire_versions check] ${verCheckErr.message}`);
+  }
+
+  if (existingVer && existingVer.status === 'published') {
+    await admin
+      .from('breeder_questionnaires')
+      .update({
+        status: questionnaireRow.status,
+        is_default_for_general: questionnaireRow.is_default_for_general,
+      })
+      .eq('id', questionnaireRow.id);
+    return;
+  }
+
+  await upsertOrThrow('questionnaire_versions', [
+    {
+      ...versionRow,
+      status: 'draft',
+      published_at: null,
+    },
+  ]);
+
+  if (sections.length) {
+    await upsertOrThrow('questionnaire_sections', sections);
+  }
+  if (questions.length) {
+    await upsertOrThrow('questionnaire_questions', questions);
+  }
+  if (options.length) {
+    await upsertOrThrow('questionnaire_options', options);
+  }
+
+  const { error: pubVerErr } = await admin
+    .from('questionnaire_versions')
+    .update({
+      status: 'published',
+      published_at: versionRow.published_at,
+    })
+    .eq('id', versionRow.id);
+
+  if (pubVerErr) {
+    throw new Error(`[publish questionnaire_versions] ${pubVerErr.message}`);
+  }
+
+  const { error: pubQErr } = await admin
+    .from('breeder_questionnaires')
+    .update({
+      status: questionnaireRow.status,
+      is_default_for_general: questionnaireRow.is_default_for_general,
+    })
+    .eq('id', questionnaireRow.id);
+
+  if (pubQErr) {
+    throw new Error(`[publish breeder_questionnaires] ${pubQErr.message}`);
+  }
+}
+
+async function seedBreedersAndLitters() {
+  const breeder1AccId = deterministicUuid('acc_breeder');
+  const breeder2AccId = deterministicUuid('acc_breeder_2');
+  const nonOwnerAccId = deterministicUuid('acc_non_owner');
+  const ownerAccId = deterministicUuid('acc_owner');
+
+  const pro1Id = deterministicUuid('pro_breeder_1');
+  const pro2Id = deterministicUuid('pro_breeder_2');
+  const br1Id = deterministicUuid('breeder_valle_reno');
+  const br2Id = deterministicUuid('breeder_bosco_sapori');
+
+  await upsertOrThrow(
+    'professional_profiles',
+    [
+      {
+        id: pro1Id,
+        account_id: breeder1AccId,
+        professional_type: 'breeder',
+        verification_status: 'verified',
+        verified_at: daysAgoIso(180),
+      },
+      {
+        id: pro2Id,
+        account_id: breeder2AccId,
+        professional_type: 'breeder',
+        verification_status: 'verified',
+        verified_at: daysAgoIso(120),
+      },
+    ],
+    'account_id,professional_type'
+  );
+
+  await upsertOrThrow(
+    'breeders',
+    [
+      {
+        id: br1Id,
+        account_id: breeder1AccId,
+        professional_profile_id: pro1Id,
+        professional_type: 'breeder',
+        slug: 'allevamento-valle-del-reno',
+        kennel_name: 'Allevamento Valle del Reno',
+        owner_display_name: 'Lorenzo Ferri',
+        city: 'Bologna',
+        region: 'Emilia-Romagna',
+        country: 'Italia',
+        breeds: ['Lagotto Romagnolo'],
+        languages: ['IT', 'EN'],
+        philosophy_it:
+          'Selezione attenta all’equilibrio caratteriale e alla ricerca olfattiva in ambiente familiare.',
+        philosophy_en:
+          'Thoughtful selection focused on balanced temperament and scent-work aptitude in a family home.',
+        photo_url: '/src/assets/images/breeder_lagotto_litter_1797086311912.jpg',
+        verification_status: 'verified',
+      },
+      {
+        id: br2Id,
+        account_id: breeder2AccId,
+        professional_profile_id: pro2Id,
+        professional_type: 'breeder',
+        slug: 'allevamento-bosco-dei-sapori',
+        kennel_name: 'Allevamento Bosco dei Sapori',
+        owner_display_name: 'Beatrice Nardi',
+        city: 'Parma',
+        region: 'Emilia-Romagna',
+        country: 'Italia',
+        breeds: ['Bracco Italiano'],
+        languages: ['IT'],
+        philosophy_it:
+          'Allevamento dimostrativo isolato su Parma per testare la separazione tra allevatori.',
+        philosophy_en:
+          'Isolated demo kennel in Parma used to verify breeder-level RLS isolation.',
+        photo_url: '/src/assets/images/adoption_dog_arturo_1798629303861.jpg',
+        verification_status: 'verified',
+      },
+    ],
+    'slug'
+  );
+
+  await upsertOrThrow('breeder_parent_dogs', [
+    {
+      id: deterministicUuid('pd_valle_dam_1'),
+      breeder_id: br1Id,
+      name: 'Nora della Valle',
+      role: 'Dam',
+      breed: 'Lagotto Romagnolo',
+      health_tests_it: 'HD A, ED 0, JE Clear, LSD Clear',
+      health_tests_en: 'HD A, ED 0, JE Clear, LSD Clear',
+      temperament_it: 'Calma, collaborativa e socievole.',
+      temperament_en: 'Calm, cooperative, and sociable.',
+    },
+    {
+      id: deterministicUuid('pd_valle_sire_1'),
+      breeder_id: br1Id,
+      name: 'Ettore dei Colli',
+      role: 'Sire',
+      breed: 'Lagotto Romagnolo',
+      health_tests_it: 'HD A, ED 0, JE Clear',
+      health_tests_en: 'HD A, ED 0, JE Clear',
+      temperament_it: 'Curioso sul naso, equilibrato in casa.',
+      temperament_en: 'Curious scent worker, steady indoors.',
+    },
+    {
+      id: deterministicUuid('pd_bosco_dam_1'),
+      breeder_id: br2Id,
+      name: 'Alba del Bosco',
+      role: 'Dam',
+      breed: 'Bracco Italiano',
+      health_tests_it: 'HD A, ED 0',
+      health_tests_en: 'HD A, ED 0',
+      temperament_it: 'Dolce e paziente.',
+      temperament_en: 'Gentle and patient.',
+    },
+  ]);
+
+  const litActiveId = deterministicUuid('lit_valle_2027_active');
+  const litPlannedId = deterministicUuid('lit_valle_2027_planned');
+  const litHistoricalId = deterministicUuid('lit_valle_2025_hist');
+  const litPrivateId = deterministicUuid('lit_valle_2027_private');
+  const litBr2Id = deterministicUuid('lit_bosco_2027_active');
+
+  await upsertOrThrow('litters', [
+    {
+      id: litActiveId,
+      breeder_id: br1Id,
+      slug: 'lagotto-valle-reno-primavera-2027',
+      breed: 'Lagotto Romagnolo',
+      title_it: 'Cucciolata Primavera 2027 · Nora x Ettore',
+      title_en: 'Spring 2027 Litter · Nora x Ettore',
+      planned_period: 'Primavera 2027',
+      region: 'Emilia-Romagna',
+      city: 'Bologna',
+      country: 'Italia',
+      status: 'applications_open',
+      applications_open: true,
+      actual_birth_date: '2026-11-15',
+      expected_puppies_count: 2,
+      male_count: 1,
+      female_count: 1,
+      birth_confirmed: true,
+      story_it:
+        'Cucciolata cresciuta in contesto domestico con stimolazioni olfattive graduali. Candidature aperte senza graduatorie automatiche.',
+      story_en:
+        'Litter raised indoors with gradual scent enrichment. Applications open with human review.',
+      selection_criteria_it: 'Tempo quotidiano dedicato, ambiente sereno, disponibilità al colloquio.',
+      selection_criteria_en: 'Daily shared time, calm environment, readiness for an interview.',
+      cover_image_url: '/src/assets/images/breeder_lagotto_litter_1797086311912.jpg',
+      visibility: 'public',
+      is_historical: false,
+      archived: false,
+      total_placed_families: 0,
+    },
+    {
+      id: litPlannedId,
+      breeder_id: br1Id,
+      slug: 'lagotto-valle-reno-autunno-2027',
+      breed: 'Lagotto Romagnolo',
+      title_it: 'Progetto Autunno 2027',
+      title_en: 'Autumn 2027 Planned Litter',
+      planned_period: 'Autunno 2027',
+      region: 'Emilia-Romagna',
+      city: 'Bologna',
+      country: 'Italia',
+      status: 'planned',
+      applications_open: false,
+      expected_puppies_count: 5,
+      birth_confirmed: false,
+      story_it: 'Accoppiamento programmato per la fine dell’estate 2027.',
+      story_en: 'Planned pairing scheduled for late summer 2027.',
+      cover_image_url: '/src/assets/images/breeder_lagotto_litter_1797086311912.jpg',
+      visibility: 'public',
+      is_historical: false,
+      archived: false,
+      total_placed_families: 0,
+    },
+    {
+      id: litHistoricalId,
+      breeder_id: br1Id,
+      slug: 'lagotto-valle-reno-storica-2025',
+      breed: 'Lagotto Romagnolo',
+      title_it: 'Cucciolata Storica 2025 · Archivio',
+      title_en: 'Historical 2025 Litter · Archive',
+      planned_period: 'Primavera 2025',
+      region: 'Emilia-Romagna',
+      city: 'Bologna',
+      country: 'Italia',
+      status: 'historical',
+      applications_open: false,
+      actual_birth_date: '2025-04-10',
+      expected_puppies_count: 4,
+      male_count: 2,
+      female_count: 2,
+      birth_confirmed: true,
+      story_it: 'Cucciolata storica conclusa, mantenuta in sola lettura.',
+      story_en: 'Historical completed litter kept read-only.',
+      visibility: 'public',
+      is_historical: true,
+      archived: false,
+      total_placed_families: 4,
+    },
+    {
+      id: litPrivateId,
+      breeder_id: br1Id,
+      slug: 'lagotto-valle-reno-bozza-privata',
+      breed: 'Lagotto Romagnolo',
+      title_it: 'Bozza Privata Riservata',
+      title_en: 'Private Breeder Draft',
+      planned_period: '2028',
+      region: 'Emilia-Romagna',
+      city: 'Bologna',
+      country: 'Italia',
+      status: 'planned',
+      applications_open: false,
+      expected_puppies_count: 0,
+      birth_confirmed: false,
+      story_it: 'Cucciolata visibile solo all’allevatore titolare.',
+      story_en: 'Draft visible solely to the owning breeder.',
+      visibility: 'private',
+      is_historical: false,
+      archived: false,
+      total_placed_families: 0,
+    },
+    {
+      id: litBr2Id,
+      breeder_id: br2Id,
+      slug: 'bracco-bosco-sapori-2027',
+      breed: 'Bracco Italiano',
+      title_it: 'Cucciolata Bracco 2027 · Bosco dei Sapori',
+      title_en: 'Bracco 2027 Litter · Bosco dei Sapori',
+      planned_period: 'Estate 2027',
+      region: 'Emilia-Romagna',
+      city: 'Parma',
+      country: 'Italia',
+      status: 'applications_open',
+      applications_open: true,
+      expected_puppies_count: 4,
+      birth_confirmed: false,
+      story_it: 'Cucciolata dimostrativa del secondo allevatore isolato.',
+      story_en: 'Demo litter owned by the isolated second breeder.',
+      visibility: 'public',
+      is_historical: false,
+      archived: false,
+      total_placed_families: 0,
+    },
+  ]);
+
+  await upsertOrThrow(
+    'litter_private_notes',
+    [
+      {
+        litter_id: litActiveId,
+        breeder_id: br1Id,
+        notes_it: 'Nota privata riservata all’allevatore: monitorare crescita cucciolo collare verde.',
+        notes_en: 'Breeder-only private note: monitor green collar puppy weight gain.',
+      },
+      {
+        litter_id: litBr2Id,
+        breeder_id: br2Id,
+        notes_it: 'Nota privata isolata di Bosco dei Sapori.',
+        notes_en: 'Isolated private note for Bosco dei Sapori.',
+      },
+    ],
+    'litter_id'
+  );
+
+  await upsertOrThrow('litter_status_history', [
+    {
+      id: deterministicUuid('lhist_valle_active_1'),
+      litter_id: litActiveId,
+      from_status: null,
+      to_status: 'applications_open',
+      changed_by_account_id: breeder1AccId,
+      note_it: 'Cucciolata aperta alle candidature conoscitive.',
+      note_en: 'Litter open for introductory applications.',
+      is_public: true,
+      changed_at: daysAgoIso(12),
+    },
+    {
+      id: deterministicUuid('lhist_valle_priv_1'),
+      litter_id: litPrivateId,
+      from_status: null,
+      to_status: 'planned',
+      changed_by_account_id: breeder1AccId,
+      note_it: 'Bozza privata interna.',
+      note_en: 'Internal private draft.',
+      is_public: false,
+      changed_at: daysAgoIso(2),
+    },
+  ]);
+
+  const pupGreenId = deterministicUuid('pup_valle_green');
+  const pupAmberId = deterministicUuid('pup_valle_amber');
+
+  await upsertOrThrow('puppies', [
+    {
+      id: pupGreenId,
+      litter_id: litActiveId,
+      breeder_id: br1Id,
+      temporary_name: 'Verde',
+      collar_color: 'Verde salvia',
+      sex: 'M',
+      coat_it: 'Bianco-marrone',
+      coat_en: 'White-brown',
+      birth_weight_grams: 310,
+      status: 'family_selected',
+      notes_public_it: 'Curioso e sereno nelle esplorazioni olfattive.',
+      notes_public_en: 'Curious and calm during scent explorations.',
+    },
+    {
+      id: pupAmberId,
+      litter_id: litActiveId,
+      breeder_id: br1Id,
+      temporary_name: 'Ambra',
+      collar_color: 'Ambra',
+      sex: 'F',
+      coat_it: 'Marrone roano',
+      coat_en: 'Brown roan',
+      birth_weight_grams: 295,
+      status: 'available_for_application',
+      notes_public_it: 'Indole dolce e collaborativa.',
+      notes_public_en: 'Gentle and cooperative temperament.',
+    },
+  ]);
+
+  await upsertOrThrow(
+    'puppy_private_details',
+    [
+      {
+        puppy_id: pupGreenId,
+        breeder_id: br1Id,
+        assigned_to_account_id: nonOwnerAccId,
+        family_label_private: 'Famiglia Conti (in attesa di conferma passaggio)',
+        notes_private_it: 'Nota privata non trasferita alla famiglia dopo il passaggio scheda.',
+      },
+    ],
+    'puppy_id'
+  );
+
+  // Breeder Questionnaire (strictly draft -> child nodes -> publish!)
+  const bq1Id = deterministicUuid('bq_valle_main');
+  const bqv1Id = deterministicUuid('bqv_valle_main_1');
+  const bsec1Id = deterministicUuid('bqsec_valle_1');
+  const bqq1Id = deterministicUuid('bqq_valle_routine');
+  const bqq2Id = deterministicUuid('bqq_valle_ready');
+  const bqo1Id = deterministicUuid('bqo_valle_1');
+  const bqo2Id = deterministicUuid('bqo_valle_2');
+
+  await seedBreederQuestionnaireIfNotPublished({
+    questionnaireRow: {
+      id: bq1Id,
+      breeder_id: br1Id,
+      status: 'published',
+      is_default_for_general: true,
+      created_at: daysAgoIso(40),
+      updated_at: daysAgoIso(10),
+    },
+    versionRow: {
+      id: bqv1Id,
+      questionnaire_id: bq1Id,
+      version_number: 1,
+      status: 'published',
+      title: 'Questionario conoscitivo Valle del Reno',
+      description: 'Raccontaci i tuoi ritmi quotidiani e cosa cerchi in un Lagotto Romagnolo.',
+      confirmation_message: 'Grazie: risponderemo personalmente dopo la lettura.',
+      language: 'it',
+      published_at: daysAgoIso(10),
+    },
+    sections: [
+      {
+        id: bsec1Id,
+        version_id: bqv1Id,
+        title: 'Vita quotidiana e disponibilità',
+        description: null,
+        position: 0,
+      },
+    ],
+    questions: [
+      {
+        id: bqq1Id,
+        version_id: bqv1Id,
+        section_id: bsec1Id,
+        title: 'Quante ore resterebbe solo il cucciolo dopo il primo ambientamento?',
+        type: 'single_choice',
+        required: true,
+        position: 0,
+      },
+      {
+        id: bqq2Id,
+        version_id: bqv1Id,
+        section_id: bsec1Id,
+        title: 'Siete disponibili a un colloquio conoscitivo di persona o in video?',
+        type: 'yes_no',
+        required: true,
+        position: 1,
+      },
+    ],
+    options: [
+      { id: bqo1Id, question_id: bqq1Id, label: 'Meno di 3 ore al giorno', position: 0 },
+      { id: bqo2Id, question_id: bqq1Id, label: 'Tra 3 e 5 ore con pause', position: 1 },
+    ],
+  });
+
+  await upsertOrThrow(
+    'questionnaire_assignments',
+    [
+      {
+        id: deterministicUuid('bqa_valle_active'),
+        breeder_id: br1Id,
+        litter_id: litActiveId,
+        questionnaire_id: bq1Id,
+        version_id: bqv1Id,
+        active: true,
+      },
+    ],
+    'id'
+  );
+
+  // Applicant & Breeder Application (with typed answers + private note)
+  const applicantNonOwnerId = deterministicUuid('applicant_elena_conti');
+  const applicantOwnerId = deterministicUuid('applicant_marco_bellini');
+  await upsertOrThrow(
+    'applicants',
+    [
+      {
+        id: applicantNonOwnerId,
+        account_id: nonOwnerAccId,
+        display_name: 'Elena Conti',
+        email_normalized: 'elena.conti@esempio.it',
+        email_verified_at: daysAgoIso(30),
+      },
+      {
+        id: applicantOwnerId,
+        account_id: ownerAccId,
+        display_name: 'Marco Bellini',
+        email_normalized: 'marco.bellini@esempio.it',
+        email_verified_at: daysAgoIso(30),
+      },
+    ],
+    'account_id'
+  );
+
+  const brApp1Id = deterministicUuid('br_app_elena_valle');
+  await upsertOrThrow('breeder_applications', [
+    {
+      id: brApp1Id,
+      applicant_id: applicantNonOwnerId,
+      targeting_mode: 'specific_breeder',
+      breeder_id: br1Id,
+      litter_id: litActiveId,
+      breed: 'Lagotto Romagnolo',
+      region: 'Emilia-Romagna',
+      desired_period: 'Primavera 2027',
+      experience_it: 'Esperienza come uditrice in attività olfattive e studio cinofilo.',
+      experience_en: 'Auditor experience in scent-work classes and canine study.',
+      desired_activities: ['Nosework', 'Vita in famiglia'],
+      interview_availability_it: 'Sabato mattina o mercoledì sera',
+      interview_availability_en: 'Saturday morning or Wednesday evening',
+      status: 'mutual_accepted',
+      contact_shared: true,
+      questionnaire_id: bq1Id,
+      questionnaire_version_id: bqv1Id,
+      questionnaire_submitted_at: daysAgoIso(8),
+    },
+  ]);
+
+  await upsertOrThrow(
+    'application_private_breeder_notes',
+    [
+      {
+        application_id: brApp1Id,
+        breeder_id: br1Id,
+        private_notes_it: 'Nota privata allevatore: colloquio molto positivo.',
+        private_notes_en: 'Private breeder note: very positive interview.',
+      },
+    ],
+    'application_id'
+  );
+
+  await upsertOrThrow(
+    'application_contact_disclosures',
+    [
+      {
+        application_id: brApp1Id,
+        applicant_contact_email: 'elena.conti@esempio.it',
+      },
+    ],
+    'application_id'
+  );
+
+  const brResp1Id = deterministicUuid('bqres_elena_valle');
+  await upsertOrThrow('questionnaire_responses', [
+    {
+      id: brResp1Id,
+      application_id: brApp1Id,
+      questionnaire_id: bq1Id,
+      version_id: bqv1Id,
+      submitted_at: daysAgoIso(8),
+    },
+  ]);
+
+  await upsertOrThrow(
+    'questionnaire_answers',
+    [
+      {
+        id: deterministicUuid('bqans_elena_1'),
+        response_id: brResp1Id,
+        version_id: bqv1Id,
+        question_id: bqq1Id,
+        question_type: 'single_choice',
+        selected_option_id: bqo1Id,
+      },
+      {
+        id: deterministicUuid('bqans_elena_2'),
+        response_id: brResp1Id,
+        version_id: bqv1Id,
+        question_id: bqq2Id,
+        question_type: 'yes_no',
+        answer_boolean: true,
+      },
+    ],
+    'response_id,question_id'
+  );
+
+  // Pending handover invite (single-use, expires in 7 days; zero internal notes exposed!)
+  const expires = new Date();
+  expires.setUTCDate(expires.getUTCDate() + 7);
+  await upsertOrThrow(
+    'breeder_handover_invites',
+    [
+      {
+        id: deterministicUuid('hov_valle_green_elena'),
+        token: 'KYN-DEMO-VERDE1',
+        breeder_id: br1Id,
+        litter_id: litActiveId,
+        puppy_id: pupGreenId,
+        application_id: brApp1Id,
+        target_account_id: nonOwnerAccId,
+        status: 'pending',
+        expires_at: expires.toISOString(),
+        group_litter_invite_status: 'pending',
+      },
+    ],
+    'token'
+  );
 }
 
 async function runBootstrap() {
@@ -1341,13 +1980,17 @@ async function runBootstrap() {
     },
   ]);
 
+  await seedBreedersAndLitters();
+
   console.log('\n[bootstrap-local-supabase] Bootstrap locale completato con successo!');
   console.log('  - Auth users & accounts creati/aggiornati:', DEMO_ACCOUNTS.length);
   console.log('  - Organizzazioni adozioni:', 2, '| Membership:', 4);
-  console.log('  - Cani adozione:', 5, '| Appelli:', 5, '| Candidature:', 5);
+  console.log('  - Cani adozione:', 5, '| Appelli:', 5, '| Candidature adozioni:', 5);
+  console.log('  - Allevatori isolati:', 2, '| Cucciolate:', 5, '| Cuccioli:', 2, '| Inviti handover:', 1);
   console.log('  - Riferimenti verifica stato senza account:');
   console.log('      * ADO-2027-1042 / elena.conti@esempio.it (o codice 9034) -> chiarimenti');
   console.log('      * ADO-2027-1044 / marco.bellini@esempio.it (o codice 6520) -> affido completato, invito Life pendente');
+  console.log('  - Token handover dimostrativo per Elena Conti (acc_non_owner): KYN-DEMO-VERDE1');
 }
 
 runBootstrap().catch((err) => {

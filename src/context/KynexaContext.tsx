@@ -141,6 +141,7 @@ import {
 import {
   createDataAccessLayer,
   type AdoptionVerticalSliceHydration,
+  type BreedersLittersVerticalSliceHydration,
   type KynexaDataAccessLayer,
   type RepositoryResult,
 } from '../services/repositories';
@@ -195,6 +196,12 @@ const createEmptyAdoptionSliceState = (base: KynexaState): KynexaState => ({
   ...base,
   demoAuthenticated: false,
   dogs: [],
+  breeders: [],
+  litters: [],
+  breederQuestionnaires: [],
+  questionnaireAssignments: [],
+  breederApplications: [],
+  handoverInvites: [],
   personalizationPreferencesByAccount: {},
   adoptionOrganizations: [],
   organizationMemberships: [],
@@ -209,6 +216,31 @@ const createEmptyAdoptionSliceState = (base: KynexaState): KynexaState => ({
   adoptionQuestionnaires: [],
   adoptionQuestionnaireAssignments: [],
 });
+
+const mergeBreedersLittersSliceIntoState = (
+  prev: KynexaState,
+  slice: BreedersLittersVerticalSliceHydration
+): KynexaState => {
+  const mergedDogsById = new Map<string, DogProfile>();
+  if (slice.authenticatedAccount) {
+    for (const d of prev.dogs) {
+      mergedDogsById.set(d.id, d);
+    }
+    for (const d of slice.lifeDogs) {
+      mergedDogsById.set(d.id, d);
+    }
+  }
+  return {
+    ...prev,
+    breeders: slice.breeders,
+    litters: slice.litters,
+    breederQuestionnaires: slice.breederQuestionnaires,
+    questionnaireAssignments: slice.questionnaireAssignments,
+    breederApplications: slice.breederApplications,
+    handoverInvites: slice.handoverInvites,
+    dogs: slice.authenticatedAccount ? Array.from(mergedDogsById.values()) : [],
+  };
+};
 
 const mergeHydratedSliceIntoState = (
   prev: KynexaState,
@@ -917,7 +949,12 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
       return;
     }
     setIsHydratingDataSource(true);
-    const res = await supabaseDalResult.dal.adoptions.hydrateSlice();
+    const [res, breederRes] = await Promise.all([
+      supabaseDalResult.dal.adoptions.hydrateSlice(),
+      supabaseDalResult.dal.litters.hydrateSlice
+        ? supabaseDalResult.dal.litters.hydrateSlice()
+        : Promise.resolve(null),
+    ]);
     if (!res.ok || !res.data) {
       setDataSourceError(
         res.messageIt ||
@@ -926,10 +963,45 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
       setIsHydratingDataSource(false);
       return;
     }
+    if (breederRes && (!breederRes.ok || !breederRes.data)) {
+      setDataSourceError(
+        breederRes.messageIt ||
+          'Impossibile caricare allevatori e cucciolate da Supabase locale.'
+      );
+      setIsHydratingDataSource(false);
+      return;
+    }
     setDataSourceError(null);
-    setState((prev) => mergeHydratedSliceIntoState(prev, res.data!));
+    setState((prev) => {
+      const withAdoptions = mergeHydratedSliceIntoState(prev, res.data!);
+      return breederRes?.data
+        ? mergeBreedersLittersSliceIntoState(withAdoptions, breederRes.data)
+        : withAdoptions;
+    });
     setIsHydratingDataSource(false);
   }, [dataSource, supabaseDalResult]);
+
+  const dispatchSupabaseAction = React.useCallback(
+    (
+      promise: Promise<RepositoryResult<unknown>>,
+      pendingIt: string,
+      pendingEn: string
+    ): ActionResult => {
+      void promise.then(async (res) => {
+        if (!res.ok) {
+          showToast(res.messageIt, res.messageEn, 'warning');
+          if (res.errorCode === 'NETWORK_ERROR') {
+            setDataSourceError(res.messageIt);
+          }
+          return;
+        }
+        await syncSupabaseSlice();
+        showToast(res.messageIt, res.messageEn, 'success');
+      });
+      return {ok: true, messageIt: pendingIt, messageEn: pendingEn};
+    },
+    [syncSupabaseSlice]
+  );
 
   useEffect(() => {
     if (dataSource === 'supabase_local') {
@@ -3156,6 +3228,13 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     noteIt,
     isPrivate
   ) => {
+    if (dataSource === 'supabase_local' && dal.dogs) {
+      return dispatchSupabaseAction(
+        dal.dogs.addDiaryEntry({dogId, noteIt, isPrivate}),
+        'Salvataggio annotazione diario...',
+        'Saving diary note...'
+      );
+    }
     const targetDog = state.dogs.find((d) => d.id === dogId);
     const linkedTrainer = getLinkedTrainerProfile(activeAccount, state.trainers);
     const isOwner = Boolean(
@@ -3214,6 +3293,20 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     proId: string,
     section: 'experience' | 'health' | 'diary'
   ) => {
+    if (dataSource === 'supabase_local' && dal.dogs) {
+      const proName = state.trainers.find((t) => t.id === proId)?.name || 'Professionista';
+      dispatchSupabaseAction(
+        dal.dogs.togglePermission({
+          dogId,
+          granteeAccountId: proId,
+          granteeLabel: proName,
+          section,
+        }),
+        'Aggiornamento permesso...',
+        'Updating permission...'
+      );
+      return;
+    }
     const targetDog = state.dogs.find((d) => d.id === dogId);
     if (!targetDog || !isDogOwnedByAccount(targetDog, activeAccount.id)) {
       showToast(
@@ -3312,6 +3405,13 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
   const submitBreederApplication: KynexaContextValue['submitBreederApplication'] = (
     input
   ) => {
+    if (dataSource === 'supabase_local') {
+      return dispatchSupabaseAction(
+        dal.applications.submit(input),
+        'Invio candidatura in corso...',
+        'Submitting application...'
+      );
+    }
     const today = getCurrentIsoDate();
     if (input.litterId) {
       const litter = state.litters.find((l) => l.id === input.litterId);
@@ -3481,6 +3581,17 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     titleOverride,
     targetLanguage
   ) => {
+    if (dataSource === 'supabase_local') {
+      return dispatchSupabaseAction(
+        dal.questionnaires.createFromTemplate({
+          templateId,
+          titleOverride,
+          language: targetLanguage || state.language,
+        }),
+        'Creazione bozza questionario...',
+        'Creating questionnaire draft...'
+      );
+    }
     const breeder = getAuthorizedBreederProfile(activeAccount, state.breeders);
     if (!breeder) {
       const denied = {
@@ -3519,6 +3630,13 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     questionnaireId,
     patch
   ) => {
+    if (dataSource === 'supabase_local') {
+      return dispatchSupabaseAction(
+        dal.questionnaires.updateDraft(questionnaireId, patch),
+        'Salvataggio bozza...',
+        'Saving draft...'
+      );
+    }
     const target = (state.breederQuestionnaires || []).find(
       (q) => q.id === questionnaireId
     );
@@ -3569,6 +3687,13 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
   const publishBreederQuestionnaire: KynexaContextValue['publishBreederQuestionnaire'] = (
     questionnaireId
   ) => {
+    if (dataSource === 'supabase_local') {
+      return dispatchSupabaseAction(
+        dal.questionnaires.publish(questionnaireId),
+        'Pubblicazione questionario...',
+        'Publishing questionnaire...'
+      );
+    }
     const target = (state.breederQuestionnaires || []).find(
       (q) => q.id === questionnaireId
     );
@@ -3624,6 +3749,13 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
   const duplicateBreederQuestionnaire: KynexaContextValue['duplicateBreederQuestionnaire'] = (
     questionnaireId
   ) => {
+    if (dataSource === 'supabase_local') {
+      return dispatchSupabaseAction(
+        dal.questionnaires.duplicate(questionnaireId),
+        'Duplicazione questionario...',
+        'Duplicating questionnaire...'
+      );
+    }
     const target = (state.breederQuestionnaires || []).find(
       (q) => q.id === questionnaireId
     );
@@ -3667,6 +3799,13 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
   const archiveBreederQuestionnaire: KynexaContextValue['archiveBreederQuestionnaire'] = (
     questionnaireId
   ) => {
+    if (dataSource === 'supabase_local') {
+      return dispatchSupabaseAction(
+        dal.questionnaires.archive(questionnaireId),
+        'Archiviazione questionario...',
+        'Archiving questionnaire...'
+      );
+    }
     const target = (state.breederQuestionnaires || []).find(
       (q) => q.id === questionnaireId
     );
@@ -3721,6 +3860,13 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     questionnaireId,
     versionId
   ) => {
+    if (dataSource === 'supabase_local') {
+      return dispatchSupabaseAction(
+        dal.questionnaires.assignToLitter({litterId, questionnaireId, versionId}),
+        'Assegnazione questionario alla cucciolata...',
+        'Assigning questionnaire to litter...'
+      );
+    }
     const litter = state.litters.find((l) => l.id === litterId);
     const questionnaire = (state.breederQuestionnaires || []).find(
       (q) => q.id === questionnaireId
@@ -3780,6 +3926,13 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
   const removeQuestionnaireFromLitter: KynexaContextValue['removeQuestionnaireFromLitter'] = (
     litterId
   ) => {
+    if (dataSource === 'supabase_local') {
+      return dispatchSupabaseAction(
+        dal.questionnaires.removeFromLitter(litterId),
+        'Rimozione assegnazione...',
+        'Removing assignment...'
+      );
+    }
     const litter = state.litters.find((l) => l.id === litterId);
     if (!litter || !canManageLitter(activeAccount, litter, state.breeders)) {
       const denied = {
@@ -3821,6 +3974,13 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
   const setDefaultGeneralQuestionnaireForBreeder: KynexaContextValue['setDefaultGeneralQuestionnaireForBreeder'] = (
     questionnaireId
   ) => {
+    if (dataSource === 'supabase_local') {
+      return dispatchSupabaseAction(
+        dal.questionnaires.setDefaultGeneral(questionnaireId),
+        'Aggiornamento questionario predefinito...',
+        'Updating default questionnaire...'
+      );
+    }
     const breeder = getAuthorizedBreederProfile(activeAccount, state.breeders);
     if (!breeder) {
       const denied = {
@@ -3900,6 +4060,13 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     action,
     note
   ) => {
+    if (dataSource === 'supabase_local' && dal.applications.updateAsBreeder) {
+      return dispatchSupabaseAction(
+        dal.applications.updateAsBreeder(applicationId, action, note),
+        'Aggiornamento candidatura...',
+        'Updating application...'
+      );
+    }
     const targetApp = state.breederApplications.find((a) => a.id === applicationId);
     if (!canManageBreederApplication(activeAccount, targetApp, state.breeders)) {
       const denied = {
@@ -3958,6 +4125,13 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     applicationId,
     action
   ) => {
+    if (dataSource === 'supabase_local' && dal.applications.respondAsApplicant) {
+      return dispatchSupabaseAction(
+        dal.applications.respondAsApplicant(applicationId, action),
+        'Invio risposta candidatura...',
+        'Sending application response...'
+      );
+    }
     const target = state.breederApplications.find((a) => a.id === applicationId);
     if (!target || target.applicantId !== activeAccount.id) {
       const denied = {
@@ -4105,6 +4279,13 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
   const registerLitterBirth: KynexaContextValue['registerLitterBirth'] = (
     input
   ) => {
+    if (dataSource === 'supabase_local' && dal.litters.registerBirth) {
+      return dispatchSupabaseAction(
+        dal.litters.registerBirth(input),
+        'Registrazione nascita...',
+        'Registering birth...'
+      );
+    }
     const today = getCurrentIsoDate();
     const litter = state.litters.find((l) => l.id === input.litterId);
     if (!litter) {
@@ -4197,6 +4378,14 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
   const toggleLitterApplicationsOpen: KynexaContextValue['toggleLitterApplicationsOpen'] = (
     litterId
   ) => {
+    if (dataSource === 'supabase_local' && dal.litters.toggleApplicationsOpen) {
+      dispatchSupabaseAction(
+        dal.litters.toggleApplicationsOpen(litterId),
+        'Aggiornamento finestra candidature...',
+        'Updating application window...'
+      );
+      return;
+    }
     const litter = state.litters.find((l) => l.id === litterId);
     if (!litter) return;
     if (!canManageLitter(activeAccount, litter, state.breeders)) {
@@ -4264,6 +4453,13 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
   };
 
   const createLitter: KynexaContextValue['createLitter'] = (input) => {
+    if (dataSource === 'supabase_local') {
+      return dispatchSupabaseAction(
+        dal.litters.createLitter(input),
+        'Creazione cucciolata...',
+        'Creating litter...'
+      );
+    }
     if (!activeAccount.roles.includes('breeder')) {
       const msg = {
         ok: false,
@@ -4520,6 +4716,13 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     litterId,
     patch
   ) => {
+    if (dataSource === 'supabase_local' && dal.litters.updateLitter) {
+      return dispatchSupabaseAction(
+        dal.litters.updateLitter(litterId, patch),
+        'Aggiornamento cucciolata...',
+        'Updating litter...'
+      );
+    }
     const litter = state.litters.find((l) => l.id === litterId);
     if (!litter) {
       return {
@@ -4595,6 +4798,13 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     noteIt,
     noteEn
   ) => {
+    if (dataSource === 'supabase_local' && dal.litters.transitionLitterStatus) {
+      return dispatchSupabaseAction(
+        dal.litters.transitionLitterStatus(litterId, nextStatus, noteIt, noteEn),
+        'Transizione stato cucciolata...',
+        'Transitioning litter status...'
+      );
+    }
     const litter = state.litters.find((l) => l.id === litterId);
     if (!litter) {
       return {
@@ -4662,6 +4872,13 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     puppyId,
     patch
   ) => {
+    if (dataSource === 'supabase_local' && dal.litters.updatePuppy) {
+      return dispatchSupabaseAction(
+        dal.litters.updatePuppy(litterId, puppyId, patch),
+        'Aggiornamento scheda cucciolo...',
+        'Updating puppy card...'
+      );
+    }
     const litter = state.litters.find((l) => l.id === litterId);
     if (!litter || !canManageLitter(activeAccount, litter, state.breeders)) {
       const msg = {
@@ -4749,6 +4966,13 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     visibility,
     visibilitySettings
   ) => {
+    if (dataSource === 'supabase_local' && dal.litters.updateVisibility) {
+      return dispatchSupabaseAction(
+        dal.litters.updateVisibility(litterId, visibility, visibilitySettings),
+        'Aggiornamento visibilità...',
+        'Updating visibility...'
+      );
+    }
     const litter = state.litters.find((l) => l.id === litterId);
     if (!litter || !canManageLitter(activeAccount, litter, state.breeders)) {
       const msg = {
@@ -4789,6 +5013,13 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
   };
 
   const archiveLitter: KynexaContextValue['archiveLitter'] = (litterId) => {
+    if (dataSource === 'supabase_local' && dal.litters.archiveLitter) {
+      return dispatchSupabaseAction(
+        dal.litters.archiveLitter(litterId),
+        'Archiviazione cucciolata...',
+        'Archiving litter...'
+      );
+    }
     const litter = state.litters.find((l) => l.id === litterId);
     if (!litter || !canManageLitter(activeAccount, litter, state.breeders)) {
       const msg = {
@@ -4834,6 +5065,13 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     puppyId,
     targetAccountId
   ) => {
+    if (dataSource === 'supabase_local' && dal.handovers) {
+      return dispatchSupabaseAction(
+        dal.handovers.createInvite({litterId, puppyId, targetAccountId}),
+        'Creazione invito passaggio scheda...',
+        'Creating handover invite...'
+      );
+    }
     const today = getCurrentIsoDate();
     const litter = state.litters.find((l) => l.id === litterId);
     const puppy = litter?.puppies.find((p) => p.id === puppyId);
@@ -4922,6 +5160,13 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     token,
     joinGroup
   ) => {
+    if (dataSource === 'supabase_local' && dal.handovers) {
+      return dispatchSupabaseAction(
+        dal.handovers.acceptInvite({token, joinGroup}),
+        'Presa in carico scheda cane...',
+        'Accepting dog handover...'
+      );
+    }
     const today = getCurrentIsoDate();
     const invite = state.handoverInvites.find((h) => h.token === token);
     const check = validateHandoverInvite(
@@ -5100,6 +5345,13 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
   const revokeHandoverInvite: KynexaContextValue['revokeHandoverInvite'] = (
     inviteId
   ) => {
+    if (dataSource === 'supabase_local' && dal.handovers) {
+      return dispatchSupabaseAction(
+        dal.handovers.revokeInvite(inviteId),
+        'Revoca invito...',
+        'Revoking invite...'
+      );
+    }
     const invite = state.handoverInvites.find((h) => h.id === inviteId);
     if (!canRevokeHandoverInvite(activeAccount, invite, state.breeders)) {
       const denied = {

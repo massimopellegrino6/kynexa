@@ -11,7 +11,7 @@
     "lint": "tsc --noEmit",
     "bootstrap:supabase-local": "node scripts/bootstrap-local-supabase.mjs",
     "test:supabase-local": "tsx --test tests/supabaseLocal.integration.test.ts",
-    "test": "tsx --test tests/matching.test.ts tests/academy.test.ts tests/academyDetail.test.ts tests/litters.test.ts tests/navigation.test.ts tests/discovery.test.ts tests/personalWorkspace.test.ts tests/professionalWorkspace.test.ts tests/sprint14.test.ts tests/questionnaires.test.ts tests/dal.test.ts tests/adoptions.test.ts tests/personalizedDashboard.test.ts tests/supabaseDalIntegration.test.ts"
+    "test": "tsx --test tests/matching.test.ts tests/academy.test.ts tests/academyDetail.test.ts tests/litters.test.ts tests/navigation.test.ts tests/discovery.test.ts tests/personalWorkspace.test.ts tests/professionalWorkspace.test.ts tests/sprint14.test.ts tests/questionnaires.test.ts tests/dal.test.ts tests/adoptions.test.ts tests/personalizedDashboard.test.ts tests/supabaseDalIntegration.test.ts tests/supabaseBreedersLitters.integration.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
