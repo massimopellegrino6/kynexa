@@ -36,7 +36,9 @@ DECLARE
   v_q1 UUID := '60000000-0000-4000-8000-000000000001';
   v_qv1_pub UUID := '61000000-0000-4000-8000-000000000001';
   v_qv1_draft UUID := '61000000-0000-4000-8000-000000000002';
+  v_sec1 UUID := '61500000-0000-4000-8000-000000000001';
   v_qq1 UUID := '62000000-0000-4000-8000-000000000001';
+  v_qo1 UUID := '63000000-0000-4000-8000-000000000001';
 
   v_app_assigned UUID := '70000000-0000-4000-8000-000000000001';
   v_app_unassigned UUID := '70000000-0000-4000-8000-000000000002';
@@ -85,13 +87,90 @@ BEGIN
   INSERT INTO public.adoption_questionnaires (id, organization_id, status, is_org_default)
   VALUES (v_q1, v_org1, 'published', true);
 
+  -- 1. Crea la versione v1 in stato draft
   INSERT INTO public.adoption_questionnaire_versions (id, questionnaire_id, version_number, status, title, language, published_at)
-  VALUES
-    (v_qv1_pub, v_q1, 1, 'published', 'Questionario Pubblicato v1', 'it', now()),
-    (v_qv1_draft, v_q1, 2, 'draft', 'Bozza Riservata v2', 'it', NULL);
+  VALUES (v_qv1_pub, v_q1, 1, 'draft', 'Questionario Pubblicato v1', 'it', NULL);
 
-  INSERT INTO public.adoption_questionnaire_questions (id, version_id, title, type, required, position)
-  VALUES (v_qq1, v_qv1_pub, 'Quante ore resta solo?', 'short_text', true, 0);
+  -- 2. Inserisci sezioni
+  INSERT INTO public.adoption_questionnaire_sections (id, version_id, title, position)
+  VALUES (v_sec1, v_qv1_pub, 'Ritmi quotidiani', 0);
+
+  -- 3. Inserisci domande
+  INSERT INTO public.adoption_questionnaire_questions (id, version_id, section_id, title, type, required, position)
+  VALUES (v_qq1, v_qv1_pub, v_sec1, 'Quante ore resta solo?', 'single_choice', true, 0);
+
+  -- 4. Inserisci opzioni
+  INSERT INTO public.adoption_questionnaire_options (id, question_id, label, position)
+  VALUES (v_qo1, v_qq1, 'Meno di 3 ore', 0);
+
+  -- 5. Pubblica la versione tramite il meccanismo previsto dallo schema
+  UPDATE public.adoption_questionnaire_versions
+  SET status = 'published', published_at = now()
+  WHERE id = v_qv1_pub;
+
+  -- Crea la successiva bozza v2 solo dopo la pubblicazione di v1 (vincolo uq_adoption_qv_one_draft)
+  INSERT INTO public.adoption_questionnaire_versions (id, questionnaire_id, version_number, status, title, language, published_at)
+  VALUES (v_qv1_draft, v_q1, 2, 'draft', 'Bozza Riservata v2', 'it', NULL);
+
+  -- 6. Verifica esplicita nel fixture che INSERT/UPDATE/DELETE su sezioni, domande e opzioni pubblicate siano bloccati
+  BEGIN
+    INSERT INTO public.adoption_questionnaire_sections (version_id, title, position)
+    VALUES (v_qv1_pub, 'Sezione non consentita', 1);
+    RAISE EXCEPTION 'Expected restrict_violation on section INSERT after publish';
+  EXCEPTION WHEN restrict_violation THEN NULL;
+  END;
+
+  BEGIN
+    UPDATE public.adoption_questionnaire_sections SET title = 'Sezione alterata' WHERE id = v_sec1;
+    RAISE EXCEPTION 'Expected restrict_violation on section UPDATE after publish';
+  EXCEPTION WHEN restrict_violation THEN NULL;
+  END;
+
+  BEGIN
+    DELETE FROM public.adoption_questionnaire_sections WHERE id = v_sec1;
+    RAISE EXCEPTION 'Expected restrict_violation on section DELETE after publish';
+  EXCEPTION WHEN restrict_violation THEN NULL;
+  END;
+
+  BEGIN
+    INSERT INTO public.adoption_questionnaire_questions (version_id, section_id, title, type, required, position)
+    VALUES (v_qv1_pub, v_sec1, 'Domanda non consentita', 'short_text', false, 1);
+    RAISE EXCEPTION 'Expected restrict_violation on question INSERT after publish';
+  EXCEPTION WHEN restrict_violation THEN NULL;
+  END;
+
+  BEGIN
+    UPDATE public.adoption_questionnaire_questions SET title = 'Domanda alterata' WHERE id = v_qq1;
+    RAISE EXCEPTION 'Expected restrict_violation on question UPDATE after publish';
+  EXCEPTION WHEN restrict_violation THEN NULL;
+  END;
+
+  BEGIN
+    DELETE FROM public.adoption_questionnaire_questions WHERE id = v_qq1;
+    RAISE EXCEPTION 'Expected restrict_violation on question DELETE after publish';
+  EXCEPTION WHEN restrict_violation THEN NULL;
+  END;
+
+  BEGIN
+    INSERT INTO public.adoption_questionnaire_options (question_id, label, position)
+    VALUES (v_qq1, 'Opzione non consentita', 1);
+    RAISE EXCEPTION 'Expected restrict_violation on option INSERT after publish';
+  EXCEPTION WHEN restrict_violation THEN NULL;
+  END;
+
+  BEGIN
+    UPDATE public.adoption_questionnaire_options SET label = 'Opzione alterata' WHERE id = v_qo1;
+    RAISE EXCEPTION 'Expected restrict_violation on option UPDATE after publish';
+  EXCEPTION WHEN restrict_violation THEN NULL;
+  END;
+
+  BEGIN
+    DELETE FROM public.adoption_questionnaire_options WHERE id = v_qo1;
+    RAISE EXCEPTION 'Expected restrict_violation on option DELETE after publish';
+  EXCEPTION WHEN restrict_violation THEN NULL;
+  END;
+
+  -- 7. Mantiene v_qv1_pub per le candidature e asserzioni successive
 
   INSERT INTO public.adoption_applications (
     id, organization_id, listing_id, dog_id, reference_code, verification_code_simulated,
