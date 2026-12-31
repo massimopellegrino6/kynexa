@@ -43,6 +43,8 @@ test('LOCAL SUPABASE 01. Anonymous hydration exposes public catalog only and red
   assert.equal(hydrated.data?.authenticatedAccount, null);
   assert.ok((hydrated.data?.adoptionOrganizations.length || 0) >= 2);
   assert.ok((hydrated.data?.adoptionDogs.length || 0) >= 1);
+  assert.ok(hydrated.data?.adoptionDogs.some((d) => d.name === 'Arturo'));
+  assert.ok(hydrated.data?.adoptionListings.some((l) => l.status === 'published'));
   assert.equal(hydrated.data?.adoptionApplications.length, 0);
   assert.equal(hydrated.data?.adoptionPrivateNotes.length, 0);
 
@@ -66,6 +68,7 @@ test('LOCAL SUPABASE 02. Organization & volunteer RLS isolation is enforced by r
     pwd
   );
   assert.equal(mgr1Login.ok, true, mgr1Login.messageIt);
+  assert.equal(mgr1Login.data?.email, 'chiara.montanari@rifugiocolline.esempio.it');
   const mgr1Slice = await mgr1Dal.adoptions.hydrateSlice();
   assert.equal(mgr1Slice.ok, true);
   assert.ok(
@@ -87,6 +90,7 @@ test('LOCAL SUPABASE 02. Organization & volunteer RLS isolation is enforced by r
     pwd
   );
   assert.equal(vol1Login.ok, true, vol1Login.messageIt);
+  assert.equal(vol1Login.data?.email, 'giulia.ferretti@rifugiocolline.esempio.it');
   const vol1Slice = await vol1Dal.adoptions.hydrateSlice();
   assert.equal(vol1Slice.ok, true);
   assert.equal(
@@ -103,6 +107,7 @@ test('LOCAL SUPABASE 03. Personalization preferences round-trip persists cleanly
     config.localDemoAuthPassword!
   );
   assert.equal(login.ok, true, login.messageIt);
+  assert.equal(login.data?.email, 'elena.conti@esempio.it');
 
   const saved = await elenaDal.preferences.saveForCurrentAccount({
     primaryPath: 'want_to_adopt',

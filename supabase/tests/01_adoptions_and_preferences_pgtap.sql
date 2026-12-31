@@ -8,7 +8,7 @@
 BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap;
-SELECT plan(22);
+SELECT plan(24);
 
 DO $$
 DECLARE
@@ -235,6 +235,12 @@ SELECT is(
 );
 
 SELECT is(
+  (SELECT count(*)::INT FROM public.v_public_adoption_dogs WHERE id = '40000000-0000-4000-8000-000000000001'),
+  1,
+  'T23: anon can see published adoption dog via v_public_adoption_dogs'
+);
+
+SELECT is(
   (SELECT count(*)::INT FROM public.adoption_questionnaire_versions WHERE status = 'draft'),
   0,
   'T2: anon cannot see draft adoption questionnaire versions'
@@ -376,6 +382,15 @@ SELECT is(
   ),
   true,
   'T22: returned dog listing closes and flags manual reactivation guard'
+);
+
+-- T24: PostgREST request.jwt.claims JSON GUC compatibility (when request.jwt.claim.sub is unset)
+SELECT pg_temp.set_jwt('authenticated', NULL);
+SELECT set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000004","role":"authenticated"}', true);
+SELECT is(
+  (SELECT count(*)::INT FROM public.accounts WHERE auth_user_id = '10000000-0000-4000-8000-000000000004'),
+  1,
+  'T24: authenticated account resolves via PostgREST request.jwt.claims JSON sub'
 );
 
 SELECT * FROM finish();

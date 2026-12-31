@@ -279,6 +279,30 @@ async function ensureAuthUsersAndAccounts() {
 
   await upsertOrThrow('accounts', accountRows, 'email_normalized');
   await upsertOrThrow('account_roles', roleRows, 'account_id,role');
+
+  const { data: verifiedAccounts, error: verifyAccErr } = await admin
+    .from('accounts')
+    .select('id, auth_user_id, email_normalized')
+    .in(
+      'email_normalized',
+      accountRows.map((row) => row.email_normalized)
+    );
+
+  if (verifyAccErr) {
+    throw new Error(`[accounts verify] ${verifyAccErr.message}`);
+  }
+
+  const byVerifiedEmail = new Map(
+    (verifiedAccounts || []).map((row) => [String(row.email_normalized), row])
+  );
+  for (const expected of accountRows) {
+    const actual = byVerifiedEmail.get(expected.email_normalized);
+    if (!actual || actual.auth_user_id !== expected.auth_user_id) {
+      throw new Error(
+        `[accounts verify] Mapping auth_user_id incoerente per ${expected.email_normalized}`
+      );
+    }
+  }
 }
 
 async function seedQuestionnaireIfNotPublished({

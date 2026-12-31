@@ -79,7 +79,10 @@ SET search_path = pg_catalog, public
 AS $$
   SELECT a.id
   FROM public.accounts a
-  WHERE a.auth_user_id = NULLIF(current_setting('request.jwt.claim.sub', true), '')::UUID
+  WHERE a.auth_user_id = COALESCE(
+    NULLIF(current_setting('request.jwt.claim.sub', true), ''),
+    NULLIF(NULLIF(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub', '')
+  )::UUID
   LIMIT 1;
 $$;
 
@@ -94,7 +97,10 @@ AS $$
   FROM public.breeders b
   JOIN public.accounts a ON a.id = b.account_id
   JOIN public.account_roles ar ON ar.account_id = a.id
-  WHERE a.auth_user_id = NULLIF(current_setting('request.jwt.claim.sub', true), '')::UUID
+  WHERE a.auth_user_id = COALESCE(
+    NULLIF(current_setting('request.jwt.claim.sub', true), ''),
+    NULLIF(NULLIF(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub', '')
+  )::UUID
     AND ar.role = 'breeder'
     AND ar.status = 'active'
   LIMIT 1;
@@ -112,7 +118,10 @@ AS $$
     FROM public.breeders b
     JOIN public.accounts a ON a.id = b.account_id
     JOIN public.account_roles ar ON ar.account_id = a.id
-    WHERE a.auth_user_id = NULLIF(current_setting('request.jwt.claim.sub', true), '')::UUID
+    WHERE a.auth_user_id = COALESCE(
+      NULLIF(current_setting('request.jwt.claim.sub', true), ''),
+      NULLIF(NULLIF(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub', '')
+    )::UUID
       AND ar.role = 'breeder'
       AND ar.status = 'active'
       AND b.verification_status = 'verified'
@@ -130,7 +139,10 @@ AS $$
     SELECT 1
     FROM public.account_roles ar
     JOIN public.accounts a ON a.id = ar.account_id
-    WHERE a.auth_user_id = NULLIF(current_setting('request.jwt.claim.sub', true), '')::UUID
+    WHERE a.auth_user_id = COALESCE(
+      NULLIF(current_setting('request.jwt.claim.sub', true), ''),
+      NULLIF(NULLIF(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub', '')
+    )::UUID
       AND ar.role = 'admin'
       AND ar.status = 'active'
   );

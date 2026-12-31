@@ -784,7 +784,7 @@ AS $$
   );
 $$;
 
-GRANT EXECUTE ON FUNCTION public.is_adoption_org_member(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_adoption_org_member(UUID) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.is_adoption_org_manager(UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.can_access_adoption_application(UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.is_adoption_q_version_public(UUID) TO anon, authenticated;
@@ -896,14 +896,14 @@ CREATE POLICY pol_org_memberships_read ON public.organization_memberships
     public.is_adoption_org_member(organization_id)
   );
 
--- Adoption Dogs: public if non-draft listing exists or adopted, else org member only
+-- Adoption Dogs: public if non-draft listing exists, else org member only
 CREATE POLICY pol_ado_dogs_read ON public.adoption_dogs
   FOR SELECT TO anon, authenticated
   USING (
     public.is_adoption_org_member(organization_id) OR
     EXISTS (
       SELECT 1 FROM public.adoption_listings l
-      WHERE l.dog_id = id AND l.status <> 'draft'
+      WHERE l.dog_id = adoption_dogs.id AND l.status <> 'draft'
     )
   );
 
