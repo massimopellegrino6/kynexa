@@ -10,7 +10,7 @@
 BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap;
-SELECT plan(34);
+SELECT plan(47);
 
 -- ----------------------------------------------------------------------------
 -- Fixture setup executed as table owner / postgres inside isolated test tx
@@ -137,9 +137,11 @@ BEGIN
   -- Publish v_qv_a1_v1 and v_qv_a_def (v_qv_a_arch stays archived on parent after test setup)
   UPDATE public.questionnaire_versions SET status = 'published', published_at = now() WHERE id IN (v_qv_a1_v1, v_qv_a_def);
 
-  -- Assign v_q_a1 / v_qv_a1_v1 actively to v_lit_a1
+  -- Assign v_q_a1 / v_qv_a1_v1 actively to v_lit_a1, plus an inactive historical assignment
   INSERT INTO public.questionnaire_assignments (breeder_id, litter_id, questionnaire_id, version_id, active)
-  VALUES (v_br_a, v_lit_a1, v_q_a1, v_qv_a1_v1, true);
+  VALUES
+    (v_br_a, v_lit_a1, v_q_a1, v_qv_a1_v1, true),
+    (v_br_a, v_lit_a_arch, v_q_a_arch, v_qv_a_arch, false);
 
   -- Unregistered applicant with SAME email as acc_d (must remain unlinked!)
   INSERT INTO public.applicants (id, account_id, display_name, email_normalized)
@@ -202,7 +204,7 @@ END;
 $$;
 
 -- ============================================================================
--- TEST 1-5: ANON ACCESS POSTURE (Public views allowed; sensitive tables denied)
+-- TEST 1-12: ANON ACCESS POSTURE (Public views allowed without recursion; sensitive tables/columns denied)
 -- ============================================================================
 SELECT pg_temp.set_jwt('anon', NULL);
 
@@ -227,36 +229,69 @@ SELECT is(
   'T3: anon never sees draft or archived questionnaires in v_public_questionnaire_snapshots'
 );
 
+SELECT is(
+  (SELECT count(*)::INT FROM public.v_public_questionnaire_snapshots WHERE breeder_id = 'a1111111-1111-4111-8111-111111111101'),
+  2,
+  'T4: anon reads published public snapshots via v_public_questionnaire_snapshots without RLS recursion'
+);
+
+SELECT throws_ok(
+  $$SELECT * FROM public.breeder_questionnaires$$,
+  '42501',
+  NULL,
+  'T5: anon is denied full-row SELECT on base public.breeder_questionnaires table'
+);
+
+SELECT throws_ok(
+  $$SELECT * FROM public.questionnaire_assignments$$,
+  '42501',
+  NULL,
+  'T6: anon is denied full-row SELECT on base public.questionnaire_assignments table'
+);
+
+SELECT is(
+  (SELECT count(*)::INT FROM public.questionnaire_assignments WHERE active = false),
+  0,
+  'T7: anon cannot see inactive or archived-litter assignments'
+);
+
 SELECT throws_ok(
   $$SELECT count(*) FROM public.accounts$$,
   '42501',
   NULL,
-  'T4: anon is denied SELECT on public.accounts'
+  'T8: anon is denied SELECT on public.accounts'
 );
 
 SELECT throws_ok(
   $$SELECT count(*) FROM public.breeder_applications$$,
   '42501',
   NULL,
-  'T5: anon is denied SELECT on public.breeder_applications'
+  'T9: anon is denied SELECT on public.breeder_applications'
 );
 
 SELECT throws_ok(
   $$SELECT count(*) FROM public.applicants$$,
   '42501',
   NULL,
-  'T6: anon is denied SELECT on public.applicants'
+  'T10: anon is denied SELECT on public.applicants'
 );
 
 SELECT throws_ok(
   $$SELECT count(*) FROM public.application_access_tokens$$,
   '42501',
   NULL,
-  'T7: anon is denied SELECT on public.application_access_tokens'
+  'T11: anon is denied SELECT on public.application_access_tokens'
+);
+
+SELECT throws_ok(
+  $$SELECT count(*) FROM public.questionnaire_responses$$,
+  '42501',
+  NULL,
+  'T12: anon is denied SELECT on public.questionnaire_responses'
 );
 
 -- ============================================================================
--- TEST 8-10: ANTI-SELF-ELEVATION & ANTI-AUTO-LINKING BY EMAIL
+-- TEST 13-15: ANTI-SELF-ELEVATION & ANTI-AUTO-LINKING BY EMAIL
 -- ============================================================================
 SELECT pg_temp.set_jwt('authenticated', '44444444-4444-4444-8444-444444444404'); -- Account D (same email as ap_anon!)
 
@@ -264,105 +299,157 @@ SELECT throws_ok(
   $$INSERT INTO public.account_roles (account_id, role, status) VALUES ('dddddddd-dddd-4ddd-8ddd-dddddddddd04', 'admin', 'active')$$,
   '42501',
   NULL,
-  'T8: authenticated user cannot self-assign admin role'
+  'T13: authenticated user cannot self-assign admin role'
 );
 
 SELECT throws_ok(
   $$INSERT INTO public.account_roles (account_id, role, status) VALUES ('dddddddd-dddd-4ddd-8ddd-dddddddddd04', 'breeder', 'active')$$,
   '42501',
   NULL,
-  'T9: authenticated user cannot self-activate breeder role'
+  'T14: authenticated user cannot self-activate breeder role'
 );
 
 SELECT is(
   (SELECT count(*)::INT FROM public.breeder_applications),
   0,
-  'T10: Account D receives ZERO auto-linked applications even though email matches unregistered applicant'
+  'T15: Account D receives ZERO auto-linked applications even though email matches unregistered applicant'
 );
 
 -- ============================================================================
--- TEST 11-17: BREEDER A vs BREEDER B ISOLATION & OPEN_VERIFIED REDACTION
+-- TEST 16-28: BREEDER A vs BREEDER B ISOLATION, QUESTIONNAIRE/ASSIGNMENT PROTECTION & OPEN_VERIFIED REDACTION
 -- ============================================================================
 SELECT pg_temp.set_jwt('authenticated', '22222222-2222-4222-8222-222222222202'); -- Breeder B
 
 SELECT is(
   (SELECT count(*)::INT FROM public.litter_private_notes WHERE breeder_id = 'a1111111-1111-4111-8111-111111111101'),
   0,
-  'T11: Breeder B cannot read Breeder A litter_private_notes'
+  'T16: Breeder B cannot read Breeder A litter_private_notes'
 );
 
 SELECT is(
   (SELECT count(*)::INT FROM public.puppy_private_details WHERE breeder_id = 'a1111111-1111-4111-8111-111111111101'),
   0,
-  'T12: Breeder B cannot read Breeder A puppy_private_details'
+  'T17: Breeder B cannot read Breeder A puppy_private_details'
 );
 
 SELECT is(
   (SELECT count(*)::INT FROM public.breeder_questionnaires WHERE id = 'a4111111-1111-4111-8111-111111111102'),
   0,
-  'T13: Breeder B cannot read Breeder A draft questionnaire'
+  'T18: Breeder B cannot read Breeder A draft questionnaire'
+);
+
+SELECT is(
+  (SELECT count(*)::INT FROM public.breeder_questionnaires WHERE id = 'a4111111-1111-4111-8111-111111111103'),
+  0,
+  'T19: Breeder B cannot read Breeder A archived questionnaire'
+);
+
+SELECT is(
+  (SELECT count(*)::INT FROM public.questionnaire_versions WHERE id = 'a5111111-1111-4111-8111-111111111102'),
+  0,
+  'T20: Breeder B cannot read Breeder A draft questionnaire version'
+);
+
+SELECT is(
+  (SELECT count(*)::INT FROM public.questionnaire_assignments WHERE litter_id = 'a2111111-1111-4111-8111-111111111102'),
+  0,
+  'T21: Breeder B cannot read Breeder A inactive or archived-litter assignments'
+);
+
+SELECT throws_ok(
+  $$INSERT INTO public.breeder_questionnaires (breeder_id, status) VALUES ('a1111111-1111-4111-8111-111111111101', 'draft')$$,
+  '42501',
+  NULL,
+  'T22: Breeder B cannot create a questionnaire under Breeder A'
+);
+
+SELECT throws_ok(
+  $$INSERT INTO public.questionnaire_assignments (breeder_id, litter_id, questionnaire_id, version_id, active)
+    VALUES ('a1111111-1111-4111-8111-111111111101', 'a2111111-1111-4111-8111-111111111103', 'a4111111-1111-4111-8111-111111111101', 'a5111111-1111-4111-8111-111111111101', true)$$,
+  '42501',
+  NULL,
+  'T23: Breeder B cannot insert questionnaire_assignments for Breeder A'
+);
+
+SELECT throws_ok(
+  $$SELECT public.rpc_assign_questionnaire_to_litter('a2111111-1111-4111-8111-111111111103', 'a4111111-1111-4111-8111-111111111101', NULL)$$,
+  '42501',
+  NULL,
+  'T24: Breeder B cannot assign questionnaires to Breeder A litter via RPC'
 );
 
 SELECT is(
   (SELECT count(*)::INT FROM public.breeder_applications WHERE breeder_id = 'a1111111-1111-4111-8111-111111111101'),
   0,
-  'T14: Breeder B cannot read applications targeted to Breeder A'
+  'T25: Breeder B cannot read applications targeted to Breeder A'
 );
 
 SELECT is(
   (SELECT count(*)::INT FROM public.breeder_applications WHERE targeting_mode = 'open_verified'),
   0,
-  'T15: Breeder B cannot directly SELECT open_verified rows from breeder_applications'
+  'T26: Breeder B cannot directly SELECT open_verified rows from breeder_applications'
 );
 
 SELECT is(
   (SELECT count(*)::INT FROM public.rpc_list_open_verified_summaries() WHERE application_id = 'ca111111-1111-4333-8333-111111111102'),
   1,
-  'T16: Verified Breeder B can inspect redacted open_verified summaries via rpc_list_open_verified_summaries()'
+  'T27: Verified Breeder B can inspect redacted open_verified summaries via rpc_list_open_verified_summaries()'
 );
 
 SELECT is(
   (SELECT count(*)::INT FROM public.application_private_breeder_notes WHERE application_id = 'ca111111-1111-4333-8333-111111111101'),
   0,
-  'T17: Breeder B cannot read Breeder A application private notes'
+  'T28: Breeder B cannot read Breeder A application private notes'
 );
 
 -- ============================================================================
--- TEST 18-21: APPLICANT PRIVACY, NOTES PROTECTION & CONTACT DISCLOSURE GATING
+-- TEST 29-34: APPLICANT PRIVACY, OWNER QUESTIONNAIRE/ASSIGNMENT ACCESS & CONTACT DISCLOSURE GATING
 -- ============================================================================
 SELECT pg_temp.set_jwt('authenticated', '33333333-3333-4333-8333-333333333303'); -- Applicant C
 
 SELECT is(
   (SELECT count(*)::INT FROM public.application_private_breeder_notes WHERE application_id = 'ca111111-1111-4333-8333-111111111101'),
   0,
-  'T18: Applicant C cannot read Breeder A private evaluation notes on own application'
+  'T29: Applicant C cannot read Breeder A private evaluation notes on own application'
 );
 
 SELECT throws_ok(
   $$UPDATE public.breeder_applications SET status = 'mutual_accepted', contact_shared = true WHERE id = 'ca111111-1111-4333-8333-111111111101'$$,
   '42501',
   NULL,
-  'T19: Applicant C cannot self-promote status from submitted to mutual_accepted'
+  'T30: Applicant C cannot self-promote status from submitted to mutual_accepted'
 );
 
--- Breeder A can only see disclosed contacts where contact_shared = true (NOT app_a1)
+-- Breeder A owns questionnaires & assignments and sees disclosed contacts only when contact_shared = true
 SELECT pg_temp.set_jwt('authenticated', '11111111-1111-4111-8111-111111111101'); -- Breeder A
+
+SELECT is(
+  (SELECT count(*)::INT FROM public.breeder_questionnaires WHERE breeder_id = 'a1111111-1111-4111-8111-111111111101'),
+  4,
+  'T31: Breeder A can read all own questionnaires (published, draft, default, archived) without recursion'
+);
+
+SELECT is(
+  (SELECT count(*)::INT FROM public.questionnaire_assignments WHERE breeder_id = 'a1111111-1111-4111-8111-111111111101'),
+  2,
+  'T32: Breeder A can read all own questionnaire assignments (active and inactive) without recursion'
+);
 
 SELECT is(
   (SELECT count(*)::INT FROM public.application_contact_disclosures WHERE application_id = 'ca111111-1111-4333-8333-111111111103'),
   1,
-  'T20: Breeder A can read disclosed contact once contact_shared = true'
+  'T33: Breeder A can read disclosed contact once contact_shared = true'
 );
 
 SELECT throws_ok(
   $$INSERT INTO public.application_contact_disclosures (application_id, applicant_contact_email) VALUES ('ca111111-1111-4333-8333-111111111101', 'leak@example.com')$$,
   '42501',
   NULL,
-  'T21: Breeder A cannot insert contact disclosures via RLS'
+  'T34: Breeder A cannot insert contact disclosures via RLS'
 );
 
 -- ============================================================================
--- TEST 22-28: IMMUTABILITY, ARCHIVE GUARD, ASSIGNMENT & COHERENCE INVARIANTS
+-- TEST 35-45: IMMUTABILITY, ARCHIVE GUARD, ASSIGNMENT & COHERENCE INVARIANTS
 -- ============================================================================
 -- Switch back to superuser/owner to verify core DB triggers & constraints directly
 RESET ROLE;
@@ -372,28 +459,28 @@ SELECT throws_ok(
   $$INSERT INTO public.application_contact_disclosures (application_id, applicant_contact_email) VALUES ('ca111111-1111-4333-8333-111111111101', 'early@example.com')$$,
   '23514',
   NULL,
-  'T22: Contact disclosure insert blocked at DB trigger level when contact_shared = false'
+  'T35: Contact disclosure insert blocked at DB trigger level when contact_shared = false'
 );
 
 SELECT throws_ok(
   $$UPDATE public.questionnaire_versions SET title = 'Tampered Title' WHERE id = 'a5111111-1111-4111-8111-111111111101'$$,
   '23001',
   NULL,
-  'T23: Published questionnaire_version is immutable on UPDATE'
+  'T36: Published questionnaire_version is immutable on UPDATE'
 );
 
 SELECT throws_ok(
   $$UPDATE public.questionnaire_questions SET title = 'Tampered Question' WHERE id = 'a7111111-1111-4111-8111-111111111101'$$,
   '23001',
   NULL,
-  'T24: Question belonging to published version is immutable on UPDATE'
+  'T37: Question belonging to published version is immutable on UPDATE'
 );
 
 SELECT throws_ok(
   $$DELETE FROM public.questionnaire_options WHERE id = 'a8111111-1111-4111-8111-111111111101'$$,
   '23001',
   NULL,
-  'T25: Option belonging to published version is immutable on DELETE'
+  'T38: Option belonging to published version is immutable on DELETE'
 );
 
 -- Sprint 2.0 Fix #1 DB guard: archiving q_a1 must fail while operational assignment to lit_a1 is active
@@ -401,7 +488,7 @@ SELECT throws_ok(
   $$UPDATE public.breeder_questionnaires SET status = 'archived' WHERE id = 'a4111111-1111-4111-8111-111111111101'$$,
   '23514',
   NULL,
-  'T26: Archiving questionnaire is blocked while active operational litter assignment exists'
+  'T39: Archiving questionnaire is blocked while active operational litter assignment exists'
 );
 
 -- Only 1 active assignment per litter allowed
@@ -410,7 +497,7 @@ SELECT throws_ok(
     VALUES ('a1111111-1111-4111-8111-111111111101', 'a2111111-1111-4111-8111-111111111101', 'a4111111-1111-4111-8111-111111111104', 'a5111111-1111-4111-8111-111111111104', true)$$,
   '23505',
   NULL,
-  'T27: Unique index enforces at most 1 active assignment per litter atomically'
+  'T40: Unique index enforces at most 1 active assignment per litter atomically'
 );
 
 -- Sprint 2.0 Fix #4 DB guard: unassigned litter cannot implicitly bind general default questionnaire
@@ -426,7 +513,7 @@ SELECT throws_ok(
     )$$,
   '23514',
   NULL,
-  'T28: Unassigned litter cannot implicitly fall back to general default questionnaire'
+  'T41: Unassigned litter cannot implicitly fall back to general default questionnaire'
 );
 
 -- Atomic duplicate active litter application blocked
@@ -442,7 +529,7 @@ SELECT throws_ok(
     )$$,
   '23505',
   NULL,
-  'T29: Unique index prevents duplicate active application per applicant + litter atomically'
+  'T42: Unique index prevents duplicate active application per applicant + litter atomically'
 );
 
 -- Duplicate answer for same question blocked
@@ -451,7 +538,7 @@ SELECT throws_ok(
     VALUES ('cb111111-1111-4333-8333-111111111101', 'a5111111-1111-4111-8111-111111111101', 'a7111111-1111-4111-8111-111111111101', 'short_text', 'Duplicata')$$,
   '23505',
   NULL,
-  'T30: Duplicate answer to same question in same response is rejected'
+  'T43: Duplicate answer to same question in same response is rejected'
 );
 
 -- Foreign question outside version rejected
@@ -460,7 +547,7 @@ SELECT throws_ok(
     VALUES ('cb111111-1111-4333-8333-111111111101', 'a5111111-1111-4111-8111-111111111101', 'a7111111-1111-4111-8111-111111111199', 'short_text', 'Esterna')$$,
   '23503',
   NULL,
-  'T31: Foreign question_id outside response version is rejected by composite FK'
+  'T44: Foreign question_id outside response version is rejected by composite FK'
 );
 
 -- Mismatched answer value column / type rejected
@@ -469,24 +556,24 @@ SELECT throws_ok(
     VALUES ('cb111111-1111-4333-8333-111111111101', 'a5111111-1111-4111-8111-111111111101', 'a7111111-1111-4111-8111-111111111102', 'number', 'not a number')$$,
   '23514',
   NULL,
-  'T32: Invalid value column for numeric question type is rejected by CHECK constraint'
+  'T45: Invalid value column for numeric question type is rejected by CHECK constraint'
 );
 
 -- ============================================================================
--- TEST 33-34: AUDIT LOG IMMUTABILITY & UNASSIGN + ARCHIVE WORKFLOW
+-- TEST 46-47: AUDIT LOG IMMUTABILITY & UNASSIGN + ARCHIVE WORKFLOW
 -- ============================================================================
 SELECT pg_temp.set_jwt('authenticated', '11111111-1111-4111-8111-111111111101'); -- Breeder A
 
 SELECT is(
   public.rpc_remove_litter_assignment('a2111111-1111-4111-8111-111111111101'),
   true,
-  'T33: rpc_remove_litter_assignment deactivates operational assignment cleanly'
+  'T46: rpc_remove_litter_assignment deactivates operational assignment cleanly'
 );
 
 -- Now archiving succeeds!
 SELECT lives_ok(
   $$SELECT public.rpc_archive_questionnaire('a4111111-1111-4111-8111-111111111101')$$,
-  'T34: rpc_archive_questionnaire succeeds once operational assignments are removed'
+  'T47: rpc_archive_questionnaire succeeds once operational assignments are removed'
 );
 
 SELECT * FROM finish();

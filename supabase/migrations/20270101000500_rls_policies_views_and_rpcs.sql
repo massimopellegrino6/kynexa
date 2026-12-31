@@ -159,10 +159,63 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION public.is_questionnaire_publicly_assigned(
+  p_questionnaire_id UUID,
+  p_version_id UUID DEFAULT NULL
+)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.questionnaire_assignments qa
+    JOIN public.litters l ON l.id = qa.litter_id
+    JOIN public.questionnaire_versions qv ON qv.id = qa.version_id
+    WHERE qa.questionnaire_id = p_questionnaire_id
+      AND (p_version_id IS NULL OR qa.version_id = p_version_id)
+      AND qa.active = true
+      AND l.visibility = 'public'
+      AND l.archived = false
+      AND qv.status = 'published'
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_public_published_assignment(
+  p_litter_id UUID,
+  p_questionnaire_id UUID,
+  p_version_id UUID
+)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.litters l
+    JOIN public.breeder_questionnaires bq ON bq.id = p_questionnaire_id
+    JOIN public.questionnaire_versions qv ON qv.id = p_version_id
+    WHERE l.id = p_litter_id
+      AND l.visibility = 'public'
+      AND l.archived = false
+      AND bq.status = 'published'
+      AND qv.questionnaire_id = bq.id
+      AND qv.status = 'published'
+  );
+$$;
+
 GRANT EXECUTE ON FUNCTION public.current_account_id() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.current_breeder_id() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.is_verified_breeder() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
+REVOKE ALL ON FUNCTION public.is_questionnaire_publicly_assigned(UUID, UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_questionnaire_publicly_assigned(UUID, UUID) TO anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.is_public_published_assignment(UUID, UUID, UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_public_published_assignment(UUID, UUID, UUID) TO anon, authenticated, service_role;
 -- write_audit_log is internal; only callable by service_role or server-side DEFINER RPCs
 REVOKE ALL ON FUNCTION public.write_audit_log(TEXT, TEXT, TEXT, JSONB) FROM anon, authenticated;
 
@@ -432,15 +485,7 @@ CREATE POLICY pol_bq_public_or_owner_read ON public.breeder_questionnaires
         (is_default_for_general = true AND EXISTS (
           SELECT 1 FROM public.breeders b WHERE b.id = breeder_questionnaires.breeder_id AND b.verification_status = 'verified'
         ))
-        OR EXISTS (
-          SELECT 1
-          FROM public.questionnaire_assignments qa
-          JOIN public.litters l ON l.id = qa.litter_id
-          WHERE qa.questionnaire_id = breeder_questionnaires.id
-            AND qa.active = true
-            AND l.visibility = 'public'
-            AND l.archived = false
-        )
+        OR public.is_questionnaire_publicly_assigned(breeder_questionnaires.id, NULL)
       )
     )
   );
@@ -470,14 +515,7 @@ CREATE POLICY pol_qv_read ON public.questionnaire_versions
               (bq.is_default_for_general = true AND EXISTS (
                 SELECT 1 FROM public.breeders b WHERE b.id = bq.breeder_id AND b.verification_status = 'verified'
               ))
-              OR EXISTS (
-                SELECT 1 FROM public.questionnaire_assignments qa
-                JOIN public.litters l ON l.id = qa.litter_id
-                WHERE qa.version_id = questionnaire_versions.id
-                  AND qa.active = true
-                  AND l.visibility = 'public'
-                  AND l.archived = false
-              )
+              OR public.is_questionnaire_publicly_assigned(bq.id, questionnaire_versions.id)
             )
           )
         )
@@ -520,11 +558,7 @@ CREATE POLICY pol_qsec_read ON public.questionnaire_sections
               (bq.is_default_for_general = true AND EXISTS (
                 SELECT 1 FROM public.breeders b WHERE b.id = bq.breeder_id AND b.verification_status = 'verified'
               ))
-              OR EXISTS (
-                SELECT 1 FROM public.questionnaire_assignments qa
-                JOIN public.litters l ON l.id = qa.litter_id
-                WHERE qa.version_id = qv.id AND qa.active = true AND l.visibility = 'public' AND l.archived = false
-              )
+              OR public.is_questionnaire_publicly_assigned(bq.id, qv.id)
             )
           )
         )
@@ -567,11 +601,7 @@ CREATE POLICY pol_qq_read ON public.questionnaire_questions
               (bq.is_default_for_general = true AND EXISTS (
                 SELECT 1 FROM public.breeders b WHERE b.id = bq.breeder_id AND b.verification_status = 'verified'
               ))
-              OR EXISTS (
-                SELECT 1 FROM public.questionnaire_assignments qa
-                JOIN public.litters l ON l.id = qa.litter_id
-                WHERE qa.version_id = qv.id AND qa.active = true AND l.visibility = 'public' AND l.archived = false
-              )
+              OR public.is_questionnaire_publicly_assigned(bq.id, qv.id)
             )
           )
         )
@@ -614,11 +644,7 @@ CREATE POLICY pol_qopt_read ON public.questionnaire_options
               (bq.is_default_for_general = true AND EXISTS (
                 SELECT 1 FROM public.breeders b WHERE b.id = bq.breeder_id AND b.verification_status = 'verified'
               ))
-              OR EXISTS (
-                SELECT 1 FROM public.questionnaire_assignments qa
-                JOIN public.litters l ON l.id = qa.litter_id
-                WHERE qa.version_id = qv.id AND qa.active = true AND l.visibility = 'public' AND l.archived = false
-              )
+              OR public.is_questionnaire_publicly_assigned(bq.id, qv.id)
             )
           )
         )
@@ -654,13 +680,10 @@ CREATE POLICY pol_qa_read ON public.questionnaire_assignments
     OR public.is_admin()
     OR (
       active = true
-      AND EXISTS (
-        SELECT 1 FROM public.litters l
-        JOIN public.breeder_questionnaires bq ON bq.id = questionnaire_assignments.questionnaire_id
-        WHERE l.id = questionnaire_assignments.litter_id
-          AND l.visibility = 'public'
-          AND l.archived = false
-          AND bq.status = 'published'
+      AND public.is_public_published_assignment(
+        questionnaire_assignments.litter_id,
+        questionnaire_assignments.questionnaire_id,
+        questionnaire_assignments.version_id
       )
     )
   );
