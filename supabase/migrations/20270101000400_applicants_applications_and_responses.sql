@@ -410,6 +410,8 @@ CREATE TRIGGER trg_questionnaire_answers_constraints
 CREATE OR REPLACE FUNCTION public.enforce_contact_disclosure_guard()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
 AS $$
 DECLARE
   v_shared BOOLEAN;
@@ -420,7 +422,7 @@ BEGIN
 
   IF v_shared IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'Contact details cannot be disclosed before contact_shared = true'
-      USING ERRCODE = 'check_violation';
+      USING ERRCODE = '23514';
   END IF;
 
   RETURN NEW;

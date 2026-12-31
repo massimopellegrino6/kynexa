@@ -766,9 +766,9 @@ RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 DECLARE
-  v_db_role TEXT := COALESCE(current_setting('role', true), current_user);
-  v_is_applicant BOOLEAN;
-  v_is_breeder BOOLEAN;
+  v_db_role TEXT := current_user;
+  v_is_applicant BOOLEAN := false;
+  v_is_breeder BOOLEAN := false;
 BEGIN
   IF v_db_role IN ('authenticated', 'anon') AND NOT public.is_admin() THEN
     -- Block mutations to immutable targeting/binding columns
@@ -781,20 +781,25 @@ BEGIN
        OR NEW.questionnaire_version_id IS DISTINCT FROM OLD.questionnaire_version_id
        OR NEW.questionnaire_submitted_at IS DISTINCT FROM OLD.questionnaire_submitted_at THEN
       RAISE EXCEPTION 'Immutable application fields cannot be modified'
-        USING ERRCODE = 'insufficient_privilege';
+        USING ERRCODE = '42501';
     END IF;
 
-    SELECT EXISTS (
+    SELECT COALESCE(EXISTS (
       SELECT 1 FROM public.applicants ap
       WHERE ap.id = OLD.applicant_id AND ap.account_id = public.current_account_id()
-    ) INTO v_is_applicant;
+    ), false) INTO v_is_applicant;
 
-    v_is_breeder := (OLD.targeting_mode = 'specific_breeder' AND OLD.breeder_id = public.current_breeder_id());
+    v_is_breeder := COALESCE(
+      OLD.targeting_mode = 'specific_breeder'
+      AND OLD.breeder_id IS NOT NULL
+      AND OLD.breeder_id = public.current_breeder_id(),
+      false
+    );
 
     IF v_is_applicant AND NOT v_is_breeder THEN
       IF OLD.status = 'withdrawn' THEN
         RAISE EXCEPTION 'Withdrawn application cannot be modified'
-          USING ERRCODE = 'check_violation';
+          USING ERRCODE = '23514';
       END IF;
 
       IF NEW.status IS DISTINCT FROM OLD.status THEN
@@ -805,29 +810,32 @@ BEGIN
           OR (OLD.status = 'group_meeting_invited' AND NEW.status = 'group_meeting_accepted')
         ) THEN
           RAISE EXCEPTION 'Invalid applicant status transition from % to %', OLD.status, NEW.status
-            USING ERRCODE = 'insufficient_privilege';
+            USING ERRCODE = '42501';
         END IF;
       END IF;
 
       IF NEW.contact_shared IS DISTINCT FROM OLD.contact_shared THEN
         IF NOT (NEW.contact_shared = true AND NEW.status IN ('mutual_accepted', 'group_meeting_accepted')) THEN
           RAISE EXCEPTION 'Contact sharing can only be enabled upon mutual acceptance'
-            USING ERRCODE = 'insufficient_privilege';
+            USING ERRCODE = '42501';
         END IF;
       END IF;
     ELSIF v_is_breeder THEN
       IF OLD.status = 'withdrawn' THEN
         RAISE EXCEPTION 'Withdrawn application cannot be updated by breeder'
-          USING ERRCODE = 'check_violation';
+          USING ERRCODE = '23514';
       END IF;
       IF NEW.status = 'withdrawn' THEN
         RAISE EXCEPTION 'Only the applicant can withdraw an application'
-          USING ERRCODE = 'insufficient_privilege';
+          USING ERRCODE = '42501';
       END IF;
       IF NEW.contact_shared = true AND OLD.contact_shared = false THEN
         RAISE EXCEPTION 'Breeder cannot unilaterally disclose applicant contact without mutual acceptance'
-          USING ERRCODE = 'insufficient_privilege';
+          USING ERRCODE = '42501';
       END IF;
+    ELSE
+      RAISE EXCEPTION 'Unauthorized breeder_application update'
+        USING ERRCODE = '42501';
     END IF;
   END IF;
 
