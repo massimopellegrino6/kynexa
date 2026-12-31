@@ -26,6 +26,8 @@ DECLARE
   v_acc_b UUID := 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbb02';
   v_acc_c UUID := 'cccccccc-cccc-4ccc-8ccc-cccccccccc03';
   v_acc_d UUID := 'dddddddd-dddd-4ddd-8ddd-dddddddddd04';
+  v_prof_a UUID := 'a0111111-1111-4111-8111-111111111101';
+  v_prof_b UUID := 'b0222222-2222-4222-8222-222222222202';
   v_br_a UUID := 'a1111111-1111-4111-8111-111111111101';
   v_br_b UUID := 'b2222222-2222-4222-8222-222222222202';
   v_lit_a1 UUID := 'a2111111-1111-4111-8111-111111111101';
@@ -70,10 +72,15 @@ BEGIN
     (v_acc_c, 'non_owner', 'active'),
     (v_acc_d, 'non_owner', 'active');
 
-  INSERT INTO public.breeders (id, account_id, slug, kennel_name, owner_display_name, city, region, breeds, verification_status)
+  INSERT INTO public.professional_profiles (id, account_id, professional_type, verification_status, verified_at)
   VALUES
-    (v_br_a, v_acc_a, 'allevamento-test-a', 'Allevamento Test A', 'Mario Test A', 'Bologna', 'Emilia-Romagna', ARRAY['Lagotto Romagnolo'], 'verified'),
-    (v_br_b, v_acc_b, 'allevamento-test-b', 'Allevamento Test B', 'Elena Test B', 'Torino', 'Piemonte', ARRAY['Golden Retriever'], 'verified');
+    (v_prof_a, v_acc_a, 'breeder', 'verified', now()),
+    (v_prof_b, v_acc_b, 'breeder', 'verified', now());
+
+  INSERT INTO public.breeders (id, account_id, professional_profile_id, professional_type, slug, kennel_name, owner_display_name, city, region, breeds, verification_status)
+  VALUES
+    (v_br_a, v_acc_a, v_prof_a, 'breeder', 'allevamento-test-a', 'Allevamento Test A', 'Mario Test A', 'Bologna', 'Emilia-Romagna', ARRAY['Lagotto Romagnolo'], 'verified'),
+    (v_br_b, v_acc_b, v_prof_b, 'breeder', 'allevamento-test-b', 'Allevamento Test B', 'Elena Test B', 'Torino', 'Piemonte', ARRAY['Golden Retriever'], 'verified');
 
   -- Litters (active, archived, unassigned, breeder B)
   INSERT INTO public.litters (id, breeder_id, slug, breed, title_it, title_en, region, city, status, applications_open, visibility, archived, is_historical)
@@ -158,9 +165,11 @@ BEGIN
 
   -- Mutual shared application to Breeder A (contact_shared = true)
   INSERT INTO public.breeder_applications (
-    id, applicant_id, targeting_mode, breeder_id, litter_id, breed, region, status, contact_shared
+    id, applicant_id, targeting_mode, breeder_id, litter_id, breed, region, status, contact_shared,
+    questionnaire_id, questionnaire_version_id, questionnaire_submitted_at
   ) VALUES (
-    v_app_shared, v_ap_anon, 'specific_breeder', v_br_a, NULL, 'Lagotto Romagnolo', 'Lombardia', 'mutual_accepted', true
+    v_app_shared, v_ap_anon, 'specific_breeder', v_br_a, NULL, 'Lagotto Romagnolo', 'Lombardia', 'mutual_accepted', true,
+    v_q_a_def, v_qv_a_def, now()
   );
 
   INSERT INTO public.application_private_breeder_notes (application_id, breeder_id, private_notes_it)
