@@ -12,7 +12,7 @@ export const PersonalWorkspaceNav: React.FC<PersonalWorkspaceNavProps> = ({
   variant,
   pendingActionCount = 0,
 }) => {
-  const {state, nav, navigate} = useKynexa();
+  const {state, nav, navigate, selectedWorkspaceEnvironment} = useKynexa();
   const isIt = state.language === 'it';
   const items = getPersonalSectionNavItems(state.language);
 
@@ -23,7 +23,17 @@ export const PersonalWorkspaceNav: React.FC<PersonalWorkspaceNavProps> = ({
         className="lg:hidden flex items-center gap-2 overflow-x-auto kynexa-hscroll pb-1 -mx-1 px-1"
       >
         {items.map((item) => {
-          const isActive = nav.route === item.id;
+          const isDashboardItem = item.id === 'dashboard';
+          const isActive = isDashboardItem
+            ? nav.route === 'dashboard' &&
+              selectedWorkspaceEnvironment === 'personal'
+            : nav.route === item.id;
+          const targetLabel = isDashboardItem
+            ? isIt
+              ? 'Area personale'
+              : 'Personal area'
+            : item.label;
+
           return (
             <a
               key={item.id}
@@ -31,7 +41,11 @@ export const PersonalWorkspaceNav: React.FC<PersonalWorkspaceNavProps> = ({
               aria-current={isActive ? 'page' : undefined}
               onClick={(e) => {
                 e.preventDefault();
-                navigate(item.id);
+                if (isDashboardItem) {
+                  navigate('dashboard', undefined, {workspaceEnv: 'personal'});
+                } else {
+                  navigate(item.id);
+                }
               }}
               className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] text-xs font-semibold whitespace-nowrap shrink-0 min-h-[42px] border transition-colors ${
                 isActive
@@ -45,8 +59,8 @@ export const PersonalWorkspaceNav: React.FC<PersonalWorkspaceNavProps> = ({
                   isActive ? 'text-[#D5E86C]' : 'text-[#963818]'
                 }`}
               />
-              <span>{item.label}</span>
-              {item.id === 'dashboard' && pendingActionCount > 0 && (
+              <span>{targetLabel}</span>
+              {isDashboardItem && pendingActionCount > 0 && (
                 <span
                   className={`inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold tabular-nums ${
                     isActive
@@ -73,7 +87,17 @@ export const PersonalWorkspaceNav: React.FC<PersonalWorkspaceNavProps> = ({
         {isIt ? 'Area personale' : 'Personal area'}
       </p>
       {items.map((item) => {
-        const isActive = nav.route === item.id;
+        const isDashboardItem = item.id === 'dashboard';
+        const isActive = isDashboardItem
+          ? nav.route === 'dashboard' &&
+            selectedWorkspaceEnvironment === 'personal'
+          : nav.route === item.id;
+        const targetLabel = isDashboardItem
+          ? isIt
+            ? 'Riepilogo personale'
+            : 'Personal summary'
+          : item.label;
+
         return (
           <a
             key={item.id}
@@ -81,7 +105,11 @@ export const PersonalWorkspaceNav: React.FC<PersonalWorkspaceNavProps> = ({
             aria-current={isActive ? 'page' : undefined}
             onClick={(e) => {
               e.preventDefault();
-              navigate(item.id);
+              if (isDashboardItem) {
+                navigate('dashboard', undefined, {workspaceEnv: 'personal'});
+              } else {
+                navigate(item.id);
+              }
             }}
             className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-[10px] text-sm font-semibold transition-colors min-h-[44px] ${
               isActive
@@ -96,16 +124,10 @@ export const PersonalWorkspaceNav: React.FC<PersonalWorkspaceNavProps> = ({
                   isActive ? 'text-[#D5E86C]' : 'text-[#963818]'
                 }`}
               />
-              <span className="truncate">{item.label}</span>
+              <span className="truncate">{targetLabel}</span>
             </span>
-            {item.id === 'dashboard' && pendingActionCount > 0 && (
-              <span
-                className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold tabular-nums shrink-0 ${
-                  isActive
-                    ? 'bg-[#FF6B35] text-[#171D26]'
-                    : 'bg-[#FF6B35] text-[#171D26]'
-                }`}
-              >
+            {isDashboardItem && pendingActionCount > 0 && (
+              <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold tabular-nums shrink-0 bg-[#FF6B35] text-[#171D26]">
                 {pendingActionCount}
               </span>
             )}

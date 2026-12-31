@@ -129,6 +129,46 @@ const ProfileDetailPage = lazy(() =>
     default: m.ProfileDetailPage,
   }))
 );
+const AdoptionsCatalogPage = lazy(() =>
+  import('./pages/adoptions/AdoptionsCatalogPage').then((m) => ({
+    default: m.AdoptionsCatalogPage,
+  }))
+);
+const AdoptionDogDetailPage = lazy(() =>
+  import('./pages/adoptions/AdoptionDogDetailPage').then((m) => ({
+    default: m.AdoptionDogDetailPage,
+  }))
+);
+const AdoptionApplyPage = lazy(() =>
+  import('./pages/adoptions/AdoptionApplyPage').then((m) => ({
+    default: m.AdoptionApplyPage,
+  }))
+);
+const AdoptionStatusPage = lazy(() =>
+  import('./pages/adoptions/AdoptionStatusPage').then((m) => ({
+    default: m.AdoptionStatusPage,
+  }))
+);
+const AdoptionFollowPage = lazy(() =>
+  import('./pages/adoptions/AdoptionFollowPage').then((m) => ({
+    default: m.AdoptionFollowPage,
+  }))
+);
+const AdoptionWorkspacePage = lazy(() =>
+  import('./pages/pro/adoptions/AdoptionWorkspacePage').then((m) => ({
+    default: m.AdoptionWorkspacePage,
+  }))
+);
+const AdoptionDogsPage = lazy(() =>
+  import('./pages/pro/adoptions/AdoptionDogsPage').then((m) => ({
+    default: m.AdoptionDogsPage,
+  }))
+);
+const AdoptionApplicationDetailPage = lazy(() =>
+  import('./pages/pro/adoptions/AdoptionApplicationDetailPage').then((m) => ({
+    default: m.AdoptionApplicationDetailPage,
+  }))
+);
 const NotFoundPage = lazy(() =>
   import('./pages/NotFoundPage').then((m) => ({
     default: m.NotFoundPage,
@@ -229,6 +269,22 @@ const AppContent: React.FC = () => {
         return <ProfileDetailPage kind="breeder" />;
       case 'dog_detail':
         return <ProfileDetailPage kind="dog" />;
+      case 'adoptions':
+        return <AdoptionsCatalogPage />;
+      case 'adoption_detail':
+        return <AdoptionDogDetailPage />;
+      case 'adoption_apply':
+        return <AdoptionApplyPage />;
+      case 'adoption_status':
+        return <AdoptionStatusPage />;
+      case 'adoption_follow':
+        return <AdoptionFollowPage />;
+      case 'adoption_workspace':
+        return <AdoptionWorkspacePage />;
+      case 'adoption_dogs':
+        return <AdoptionDogsPage />;
+      case 'adoption_application_detail':
+        return <AdoptionApplicationDetailPage />;
       case 'not_found':
       default:
         return <NotFoundPage />;

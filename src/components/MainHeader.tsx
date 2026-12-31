@@ -21,7 +21,8 @@ import {DemoModeMenu} from './DemoModeMenu';
 import {NavIcon} from './navigation/NavIcon';
 
 export const MainHeader: React.FC = () => {
-  const {state, nav, navigate, setLanguage, activeAccount} = useKynexa();
+  const {state, nav, navigate, setLanguage, activeAccount, isAuthenticated} =
+    useKynexa();
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -49,7 +50,9 @@ export const MainHeader: React.FC = () => {
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
-      if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
+      const target = e.target as Element | null;
+      if (target?.closest?.('[data-demo-modal="true"]')) return;
+      if (headerRef.current && !headerRef.current.contains(target as Node)) {
         setMobileMenuOpen(false);
       }
     };
@@ -231,10 +234,14 @@ export const MainHeader: React.FC = () => {
                   ? 'bg-[#171D26] text-[#F8F8F4]'
                   : 'bg-[#FF6B35] hover:bg-[#E65320] active:bg-[#963818] active:text-[#FFFFFF] text-[#171D26]'
               }`}
-              title={`${activeAccount.name} · ${t.demoMenu.roles[activeAccount.activeRole]}`}
+              title={
+                isAuthenticated
+                  ? `${activeAccount.name} · ${t.demoMenu.roles[activeAccount.activeRole]}`
+                  : t.nav.signIn
+              }
             >
               <UserCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>{t.nav.myArea}</span>
+              <span>{isAuthenticated ? t.nav.myArea : t.nav.signIn}</span>
             </a>
           </div>
 
@@ -365,7 +372,9 @@ export const MainHeader: React.FC = () => {
                 >
                   <UserCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>
-                    {t.nav.myArea} · {activeAccount.name.split(' ')[0]}
+                    {isAuthenticated
+                      ? `${t.nav.myArea} · ${activeAccount.name.split(' ')[0]}`
+                      : t.nav.signIn}
                   </span>
                 </a>
               </div>

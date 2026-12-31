@@ -36,8 +36,8 @@ import {
 // 1. ROUTE REGISTRY INTEGRITY
 // ============================================================================
 
-test('01. Route registry contains all 39 canonical routes with unique paths', () => {
-  assert.equal(ALL_ROUTE_IDS.length, 39);
+test('01. Route registry contains all 47 canonical routes with unique paths', () => {
+  assert.equal(ALL_ROUTE_IDS.length, 47);
 
   const expectedLegacyAndNew: PageRoute[] = [
     'home',
@@ -75,6 +75,14 @@ test('01. Route registry contains all 39 canonical routes with unique paths', ()
     'magazine',
     'article_detail',
     'dog_detail',
+    'adoptions',
+    'adoption_detail',
+    'adoption_apply',
+    'adoption_status',
+    'adoption_follow',
+    'adoption_workspace',
+    'adoption_dogs',
+    'adoption_application_detail',
     'not_found',
   ];
 
@@ -348,16 +356,16 @@ test('08. Unknown paths return not_found and invalid tab values are ignored safe
 // 3. MENU COMPOSITION & ACTIVE STATES
 // ============================================================================
 
-test('09. Desktop primary nav has exactly 5 approved items and excludes Community/Esplora', () => {
+test('09. Desktop primary nav has 6 approved items including Adozioni and excludes Community/Esplora', () => {
   const itItems = getDesktopPrimaryNavItems('it');
-  assert.equal(itItems.length, 5);
+  assert.equal(itItems.length, 6);
   assert.deepEqual(
     itItems.map((i) => i.label),
-    ['Academy', 'Attività', 'Professionisti', 'Cucciolate', 'Magazine']
+    ['Academy', 'Attività', 'Professionisti', 'Cucciolate', 'Adozioni', 'Magazine']
   );
   assert.deepEqual(
     itItems.map((i) => i.href),
-    ['/academy', '/attivita', '/professionisti', '/cucciolate', '/magazine']
+    ['/academy', '/attivita', '/professionisti', '/cucciolate', '/adozioni', '/magazine']
   );
   for (const label of itItems.map((i) => i.label.toLowerCase())) {
     assert.ok(!label.includes('community'));
@@ -365,15 +373,15 @@ test('09. Desktop primary nav has exactly 5 approved items and excludes Communit
   }
 
   const enItems = getDesktopPrimaryNavItems('en');
-  assert.equal(enItems.length, 5);
+  assert.equal(enItems.length, 6);
   assert.deepEqual(
     enItems.map((i) => i.label),
-    ['Academy', 'Activities', 'Professionals', 'Litters', 'Magazine']
+    ['Academy', 'Activities', 'Professionals', 'Litters', 'Adoptions', 'Magazine']
   );
   // Canonical Italian URLs stay unchanged when UI switches to EN
   assert.deepEqual(
     enItems.map((i) => i.href),
-    ['/academy', '/attivita', '/professionisti', '/cucciolate', '/magazine']
+    ['/academy', '/attivita', '/professionisti', '/cucciolate', '/adozioni', '/magazine']
   );
 });
 
@@ -611,3 +619,65 @@ test('14. Breadcrumbs, back routes, and workspace navigation honor language and 
   );
   assert.equal(trainerNav[1].label, 'Trainer workspace');
 });
+
+import {
+  getWorkspaceMobileBottomNavItems,
+  getWorkspaceMobileMenuSecondaryItems,
+} from '../src/navigation/navigationSelectors';
+
+test('15. Dashboard /area?env=personal round-trips cleanly and strips unknown env params', () => {
+  assert.equal(buildUrlFromRoute('dashboard'), '/area');
+  assert.equal(
+    buildUrlFromRoute('dashboard', undefined, {workspaceEnv: 'personal'}),
+    '/area?env=personal'
+  );
+  assert.equal(
+    buildUrlFromRoute('dashboard', undefined, {workspaceEnv: 'for_you'}),
+    '/area'
+  );
+
+  const parsedDefault = parseUrlToRoute('/area');
+  assert.equal(parsedDefault.route, 'dashboard');
+  assert.equal(parsedDefault.canonicalUrl, '/area');
+  assert.equal(parsedDefault.prefilledFilters?.workspaceEnv, undefined);
+
+  const parsedPersonal = parseUrlToRoute('/area?env=personal');
+  assert.equal(parsedPersonal.route, 'dashboard');
+  assert.equal(parsedPersonal.canonicalUrl, '/area?env=personal');
+  assert.equal(parsedPersonal.prefilledFilters?.workspaceEnv, 'personal');
+
+  const parsedTampered = parseUrlToRoute('/area?env=trainer&token=abc');
+  assert.equal(parsedTampered.route, 'dashboard');
+  assert.equal(parsedTampered.canonicalUrl, '/area');
+  assert.equal(parsedTampered.prefilledFilters, undefined);
+});
+
+test('16. Private workspace mobile bottom nav and menu drawer items match exact navigation spec', () => {
+  const itTabs = getWorkspaceMobileBottomNavItems('it');
+  assert.equal(itTabs.length, 5);
+  assert.deepEqual(
+    itTabs.map((t) => t.label),
+    ['Home', 'Cani', 'Attività', 'Richieste', 'Menu']
+  );
+  assert.deepEqual(
+    itTabs.map((t) => t.href),
+    ['/', '/area/cani', '/area/attivita', '/area/richieste', undefined]
+  );
+
+  const enTabs = getWorkspaceMobileBottomNavItems('en');
+  assert.deepEqual(
+    enTabs.map((t) => t.label),
+    ['Home', 'Dogs', 'Activities', 'Requests', 'Menu']
+  );
+
+  const secondaryIt = getWorkspaceMobileMenuSecondaryItems('it');
+  assert.deepEqual(
+    secondaryIt.map((i) => i.label),
+    ['Candidature', 'Academy', 'Orientamento']
+  );
+  assert.deepEqual(
+    secondaryIt.map((i) => i.href),
+    ['/area/candidature', '/academy', '/area/orientamento']
+  );
+});
+

@@ -1,8 +1,13 @@
+import {
+  ADOPTION_DEMO_ACCOUNTS,
+  buildAdoptionSeedDataset,
+} from '../data/adoptionSeed';
 import type {KynexaState} from '../types/kynexa';
+import {getCurrentIsoDate} from './dateUtils';
 import {buildLitterSlug, ensureLitterCommunityForLitter} from './litterUtils';
 import {DEFAULT_VISIBILITY_SETTINGS} from './litterPermissions';
 
-export const CURRENT_SCHEMA_VERSION = 4;
+export const CURRENT_SCHEMA_VERSION = 5;
 
 export const migrateKynexaState = (raw: unknown): KynexaState | null => {
   if (!raw || typeof raw !== 'object') return null;
@@ -67,9 +72,20 @@ export const migrateKynexaState = (raw: unknown): KynexaState | null => {
     memberships = synced.memberships;
   }
 
+  const adoptionSeed = buildAdoptionSeedDataset(getCurrentIsoDate());
+  const mergedAccounts = {
+    ...ADOPTION_DEMO_ACCOUNTS,
+    ...candidate.accounts,
+  };
+
   return {
     ...(candidate as KynexaState),
     schemaVersion: CURRENT_SCHEMA_VERSION,
+    demoAuthenticated:
+      typeof candidate.demoAuthenticated === 'boolean'
+        ? candidate.demoAuthenticated
+        : true,
+    accounts: mergedAccounts,
     dogs: migratedDogs,
     litters: migratedLitters,
     litterCommunities: communities,
@@ -80,5 +96,52 @@ export const migrateKynexaState = (raw: unknown): KynexaState | null => {
     questionnaireAssignments: Array.isArray(candidate.questionnaireAssignments)
       ? candidate.questionnaireAssignments
       : [],
+    adoptionOrganizations:
+      Array.isArray(candidate.adoptionOrganizations) &&
+      candidate.adoptionOrganizations.length > 0
+        ? candidate.adoptionOrganizations
+        : adoptionSeed.adoptionOrganizations,
+    organizationMemberships:
+      Array.isArray(candidate.organizationMemberships) &&
+      candidate.organizationMemberships.length > 0
+        ? candidate.organizationMemberships
+        : adoptionSeed.organizationMemberships,
+    adoptionDogs:
+      Array.isArray(candidate.adoptionDogs) && candidate.adoptionDogs.length > 0
+        ? candidate.adoptionDogs
+        : adoptionSeed.adoptionDogs,
+    adoptionListings:
+      Array.isArray(candidate.adoptionListings) &&
+      candidate.adoptionListings.length > 0
+        ? candidate.adoptionListings
+        : adoptionSeed.adoptionListings,
+    adoptionQuestionnaires:
+      Array.isArray(candidate.adoptionQuestionnaires) &&
+      candidate.adoptionQuestionnaires.length > 0
+        ? candidate.adoptionQuestionnaires
+        : adoptionSeed.adoptionQuestionnaires,
+    adoptionQuestionnaireAssignments: Array.isArray(
+      candidate.adoptionQuestionnaireAssignments
+    )
+      ? candidate.adoptionQuestionnaireAssignments
+      : adoptionSeed.adoptionQuestionnaireAssignments,
+    adoptionApplications: Array.isArray(candidate.adoptionApplications)
+      ? candidate.adoptionApplications
+      : adoptionSeed.adoptionApplications,
+    adoptionApplicationEvents: Array.isArray(candidate.adoptionApplicationEvents)
+      ? candidate.adoptionApplicationEvents
+      : adoptionSeed.adoptionApplicationEvents,
+    adoptionPrivateNotes: Array.isArray(candidate.adoptionPrivateNotes)
+      ? candidate.adoptionPrivateNotes
+      : adoptionSeed.adoptionPrivateNotes,
+    adoptionPlacements: Array.isArray(candidate.adoptionPlacements)
+      ? candidate.adoptionPlacements
+      : adoptionSeed.adoptionPlacements,
+    adoptionFollowers: Array.isArray(candidate.adoptionFollowers)
+      ? candidate.adoptionFollowers
+      : adoptionSeed.adoptionFollowers,
+    adoptionStoryUpdates: Array.isArray(candidate.adoptionStoryUpdates)
+      ? candidate.adoptionStoryUpdates
+      : adoptionSeed.adoptionStoryUpdates,
   };
 };

@@ -2,7 +2,7 @@ import type {PageRoute, SearchFilters} from '../types/kynexa';
 
 export type RouteLayout = 'public' | 'workspace';
 
-export type WorkspaceArea = 'personal' | 'trainer' | 'breeder';
+export type WorkspaceArea = 'personal' | 'trainer' | 'breeder' | 'adoption';
 
 export type RouteSection =
   | 'home'
@@ -10,11 +10,13 @@ export type RouteSection =
   | 'events'
   | 'professionals'
   | 'litters'
+  | 'adoptions'
   | 'magazine'
   | 'search'
   | 'personal'
   | 'trainer_workspace'
   | 'breeder_workspace'
+  | 'adoption_workspace'
   | 'not_found';
 
 export type RouteAccess =
@@ -25,7 +27,10 @@ export type RouteAccess =
   | 'litter_owner'
   | 'litter_view'
   | 'dog_access'
-  | 'questionnaire_owner';
+  | 'questionnaire_owner'
+  | 'adoption_member'
+  | 'adoption_manager'
+  | 'adoption_application_access';
 
 export type NavIconKey =
   | 'home'
@@ -53,6 +58,7 @@ export type PrimaryDesktopNavKey =
   | 'events'
   | 'professionals'
   | 'litters'
+  | 'adoptions'
   | 'magazine';
 
 export type MobileBottomNavKey =

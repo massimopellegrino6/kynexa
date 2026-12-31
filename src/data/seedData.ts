@@ -1,6 +1,10 @@
 import {KynexaState} from '../types/kynexa';
 import {addDaysToIsoDate, getCurrentIsoDate} from '../utils/dateUtils';
 import {CURRENT_SCHEMA_VERSION} from '../utils/storageMigration';
+import {
+  ADOPTION_DEMO_ACCOUNTS,
+  buildAdoptionSeedDataset,
+} from './adoptionSeed';
 import {buildLitterDemoDataset} from './litterDemoData';
 
 export const IMAGES = {
@@ -26,11 +30,13 @@ export const createInitialState = (): KynexaState => {
   const recentDate = addDaysToIsoDate(today, -2);
   const yesterday = addDaysToIsoDate(today, -1);
   const litterDemo = buildLitterDemoDataset(IMAGES, today);
+  const adoptionSeed = buildAdoptionSeedDataset(today);
 
   return {
     schemaVersion: CURRENT_SCHEMA_VERSION,
     language: 'it',
     activeAccountId: 'acc_owner',
+    demoAuthenticated: true,
     pilotFeeEur: 49,
     accounts: {
       acc_owner: {
@@ -95,6 +101,7 @@ export const createInitialState = (): KynexaState => {
         bioEn:
           'Lagotto Romagnolo breeder in the Bologna hills focusing on balanced temperament and scent-work aptitude.',
       },
+      ...ADOPTION_DEMO_ACCOUNTS,
     },
     dogs: [
       {
@@ -877,5 +884,6 @@ export const createInitialState = (): KynexaState => {
         linkedTrainerId: 'tr_claire',
       },
     ],
+    ...adoptionSeed,
   };
 };

@@ -1,6 +1,8 @@
 import React, {useEffect, useRef, useState} from 'react';
+import {createPortal} from 'react-dom';
 import {
   Check,
+  LogOut,
   RotateCcw,
   ShieldCheck,
   SlidersHorizontal,
@@ -28,7 +30,9 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
   const {
     state,
     activeAccount,
+    isAuthenticated,
     switchDemoAccount,
+    logout,
     switchActiveRole,
     toggleCumulativeRole,
     resetDemo,
@@ -65,7 +69,7 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
   }, [open]);
 
   const handleLoadBolognaScenario = () => {
-    switchDemoAccount('acc_owner');
+    switchDemoAccount('acc_owner', {redirectToArea: false});
     setOpen(false);
     onAfterAction?.();
     navigate('requests', undefined, {
@@ -132,17 +136,20 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
         </button>
       )}
 
-      {open && (
-        <div
-          className="fixed inset-0 z-50 bg-[#0C1017]/70 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="demo-mode-menu-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setOpen(false);
-          }}
-        >
-          <div className="bg-[#F8F8F4] border border-[#D9DEE5] rounded-t-2xl sm:rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-7 shadow-2xl text-[#171D26]">
+      {open &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            data-demo-modal="true"
+            className="fixed inset-0 z-[100] bg-[#0C1017]/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="demo-mode-menu-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setOpen(false);
+            }}
+          >
+            <div className="bg-[#F8F8F4] border border-[#D9DEE5] rounded-2xl max-w-2xl w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 sm:p-7 shadow-2xl text-[#171D26]">
             <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#D9DEE5]">
               <div>
                 <p className="kynexa-eyebrow text-[#BD431A]">
@@ -177,6 +184,26 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {Object.values(state.accounts).map((acc) => {
                     const isCurrent = acc.id === activeAccount.id;
+                    const orgMembership = state.organizationMemberships.find(
+                      (m) => m.accountId === acc.id && m.status === 'active'
+                    );
+                    const orgName = orgMembership
+                      ? state.adoptionOrganizations.find(
+                          (o) => o.id === orgMembership.organizationId
+                        )?.name
+                      : undefined;
+                    const roleSubtitle = orgMembership
+                      ? `${
+                          orgMembership.role === 'manager'
+                            ? isIt
+                              ? 'Referente'
+                              : 'Manager'
+                            : isIt
+                            ? 'Volontario'
+                            : 'Volunteer'
+                        } · ${orgName || 'Ente'}`
+                      : acc.roles.map((r) => t.demoMenu.roles[r]).join(' + ');
+
                     return (
                       <button
                         key={acc.id}
@@ -199,7 +226,7 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
                               isCurrent ? 'text-[#D5E86C]' : 'text-[#626D7B]'
                             }`}
                           >
-                            {acc.city} · {acc.roles.map((r) => t.demoMenu.roles[r]).join(' + ')}
+                            {acc.city} · {roleSubtitle}
                           </p>
                         </div>
                         {isCurrent && (
@@ -232,13 +259,7 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
                           switchActiveRole(role);
                           setOpen(false);
                           onAfterAction?.();
-                          if (role === 'trainer') {
-                            navigate('trainer_workspace');
-                          } else if (role === 'breeder') {
-                            navigate('breeder_workspace');
-                          } else {
-                            navigate('dashboard');
-                          }
+                          navigate('dashboard');
                         }}
                         className={`px-4 py-2 rounded-[12px] text-xs font-semibold cursor-pointer min-h-[42px] whitespace-nowrap transition-colors ${
                           active
@@ -304,22 +325,40 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
                   <span>{t.demoMenu.scenarioBtn}</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetDemo();
-                    setOpen(false);
-                    onAfterAction?.();
-                  }}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[12px] border border-[#626D7B] bg-[#FFFFFF] hover:bg-[#E8EBEF] text-[#171D26] text-xs font-semibold cursor-pointer min-h-[44px]"
-                >
-                  <RotateCcw className="w-4 h-4 text-[#BD431A]" aria-hidden="true" />
-                  <span>{t.demoMenu.reset}</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {isAuthenticated && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        onAfterAction?.();
+                        logout();
+                      }}
+                      className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[12px] border border-[#D9DEE5] bg-[#FFFFFF] hover:bg-[#E8EBEF] text-[#171D26] text-xs font-semibold cursor-pointer min-h-[44px]"
+                    >
+                      <LogOut className="w-4 h-4 text-[#963818]" aria-hidden="true" />
+                      <span>{isIt ? 'Esci' : 'Sign out'}</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetDemo();
+                      setOpen(false);
+                      onAfterAction?.();
+                    }}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-[12px] border border-[#626D7B] bg-[#FFFFFF] hover:bg-[#E8EBEF] text-[#171D26] text-xs font-semibold cursor-pointer min-h-[44px]"
+                  >
+                    <RotateCcw className="w-4 h-4 text-[#BD431A]" aria-hidden="true" />
+                    <span>{t.demoMenu.reset}</span>
+                  </button>
+                </div>
               </section>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

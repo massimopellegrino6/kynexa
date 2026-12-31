@@ -481,8 +481,8 @@ test('08. Default general questionnaire resolution respects open_verified and ar
 });
 
 test('09. Routes, static precedence, breadcrumbs, RBAC, and nav invariants', () => {
-  assert.equal(ALL_ROUTE_IDS.length, 39);
-  assert.equal(DESKTOP_PRIMARY_NAV_ROUTES.length, 5);
+  assert.equal(ALL_ROUTE_IDS.length, 47);
+  assert.equal(DESKTOP_PRIMARY_NAV_ROUTES.length, 6);
   assert.equal(MOBILE_BOTTOM_NAV_ROUTES.length, 5);
   assert.equal(PERSONAL_WORKSPACE_NAV_ROUTES.length, 6);
   assert.equal(BREEDER_WORKSPACE_NAV_ROUTES.length, 6);

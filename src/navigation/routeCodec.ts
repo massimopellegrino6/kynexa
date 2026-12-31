@@ -184,6 +184,10 @@ export const buildUrlFromRoute = (
       ) {
         candidateParams.section = prefilledFilters.personalSection;
       }
+    } else if (route === 'dashboard') {
+      if (prefilledFilters.workspaceEnv === 'personal') {
+        candidateParams.env = 'personal';
+      }
     } else if (route === 'my_applications') {
       if (
         prefilledFilters.personalSection === 'applications' ||
@@ -244,6 +248,29 @@ export const buildUrlFromRoute = (
       }
       if (route === 'breeders' && prefilledFilters.language && prefilledFilters.language !== 'Tutte') {
         candidateParams.lang = prefilledFilters.language;
+      }
+    } else if (route === 'adoptions') {
+      if (prefilledFilters.city && prefilledFilters.city !== 'Tutte') {
+        candidateParams.city = prefilledFilters.city;
+      }
+      if (prefilledFilters.query) {
+        candidateParams.q = prefilledFilters.query;
+      }
+      if (prefilledFilters.adoptionSize && prefilledFilters.adoptionSize !== 'all') {
+        candidateParams.size = prefilledFilters.adoptionSize;
+      }
+      if (prefilledFilters.adoptionAgeBand && prefilledFilters.adoptionAgeBand !== 'all') {
+        candidateParams.age = prefilledFilters.adoptionAgeBand;
+      }
+      if (prefilledFilters.adoptionContext && prefilledFilters.adoptionContext !== 'all') {
+        candidateParams.context = prefilledFilters.adoptionContext;
+      }
+      if (prefilledFilters.adoptionOrgId && prefilledFilters.adoptionOrgId !== 'all') {
+        candidateParams.org = prefilledFilters.adoptionOrgId;
+      }
+    } else if (route === 'adoption_workspace' || route === 'adoption_dogs') {
+      if (prefilledFilters.query) {
+        candidateParams.q = prefilledFilters.query;
       }
     }
   }
@@ -332,6 +359,10 @@ export const parseUrlToRoute = (rawUrl: string): ResolvedRoute => {
         prefilled.handoverLitterId = value;
       } else if (key === 'puppyId' && def.id === 'breeder_handovers') {
         prefilled.handoverPuppyId = value;
+      } else if (key === 'env' && def.id === 'dashboard') {
+        if (value === 'personal' || value === 'for_you') {
+          prefilled.workspaceEnv = value;
+        }
       } else if (key === 'section') {
         if (
           def.id === 'my_requests' &&
@@ -353,6 +384,14 @@ export const parseUrlToRoute = (rawUrl: string): ResolvedRoute => {
         ) {
           prefilled.requestMode = value;
         }
+      } else if (key === 'size' && def.id === 'adoptions') {
+        prefilled.adoptionSize = value;
+      } else if (key === 'age' && def.id === 'adoptions') {
+        prefilled.adoptionAgeBand = value;
+      } else if (key === 'context' && def.id === 'adoptions') {
+        prefilled.adoptionContext = value;
+      } else if (key === 'org' && def.id === 'adoptions') {
+        prefilled.adoptionOrgId = value;
       }
     }
 

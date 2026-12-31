@@ -7,6 +7,15 @@ import type {
 } from '../types/kynexa';
 import type {LitterCommunityMembership} from '../types/litters';
 import type {BreederQuestionnaire} from '../types/questionnaires';
+import type {
+  AdoptionApplication,
+  OrganizationMembership,
+} from '../types/adoptions';
+import {
+  canAccessAdoptionOrgWorkspace,
+  canViewAdoptionApplication,
+  getAuthorizedOrgMemberships,
+} from '../utils/adoptionUtils';
 import {
   canEditLitter,
   canManageLitter,
@@ -28,7 +37,11 @@ export interface RouteAccessResult {
     | 'dog_not_found'
     | 'dog_private'
     | 'questionnaire_not_found'
-    | 'questionnaire_forbidden';
+    | 'questionnaire_forbidden'
+    | 'adoption_org_forbidden'
+    | 'adoption_manager_only'
+    | 'adoption_application_not_found'
+    | 'adoption_application_forbidden';
 }
 
 /**
@@ -68,23 +81,31 @@ export const getLinkedBreederProfile = (
  * Switching environments never changes the account or grants new roles.
  */
 export const getAvailableWorkspaces = (
-  account: DemoAccount | null | undefined
+  account: DemoAccount | null | undefined,
+  organizationMemberships: OrganizationMembership[] = []
 ): WorkspaceArea[] => {
   const workspaces: WorkspaceArea[] = ['personal'];
   if (!account) return workspaces;
   if (account.roles.includes('trainer')) workspaces.push('trainer');
   if (account.roles.includes('breeder')) workspaces.push('breeder');
+  if (canAccessAdoptionOrgWorkspace(account, organizationMemberships)) {
+    workspaces.push('adoption');
+  }
   return workspaces;
 };
 
 export const canAccessWorkspaceArea = (
   account: DemoAccount | null | undefined,
-  area: WorkspaceArea
+  area: WorkspaceArea,
+  organizationMemberships: OrganizationMembership[] = []
 ): boolean => {
   if (!account) return false;
   if (area === 'personal') return true;
   if (area === 'trainer') return account.roles.includes('trainer');
   if (area === 'breeder') return account.roles.includes('breeder');
+  if (area === 'adoption') {
+    return canAccessAdoptionOrgWorkspace(account, organizationMemberships);
+  }
   return false;
 };
 
@@ -99,6 +120,8 @@ export const canAccessRoute = (
     dogs: DogProfile[];
     litterCommunityMemberships?: LitterCommunityMembership[];
     questionnaires?: BreederQuestionnaire[];
+    organizationMemberships?: OrganizationMembership[];
+    adoptionApplications?: AdoptionApplication[];
   }
 ): RouteAccessResult => {
   const def = ROUTE_REGISTRY[route];
@@ -212,6 +235,43 @@ export const canAccessRoute = (
       return questionnaire.breederId === linkedBreeder.id
         ? {allowed: true}
         : {allowed: false, reason: 'questionnaire_forbidden'};
+    }
+
+    case 'adoption_member': {
+      const memberships = getAuthorizedOrgMemberships(
+        account,
+        ctx.organizationMemberships || []
+      );
+      return memberships.length > 0
+        ? {allowed: true}
+        : {allowed: false, reason: 'adoption_org_forbidden'};
+    }
+
+    case 'adoption_manager': {
+      const memberships = getAuthorizedOrgMemberships(
+        account,
+        ctx.organizationMemberships || []
+      );
+      if (memberships.length === 0) {
+        return {allowed: false, reason: 'adoption_org_forbidden'};
+      }
+      return memberships.some((m) => m.role === 'manager')
+        ? {allowed: true}
+        : {allowed: false, reason: 'adoption_manager_only'};
+    }
+
+    case 'adoption_application_access': {
+      const memberships = ctx.organizationMemberships || [];
+      if (getAuthorizedOrgMemberships(account, memberships).length === 0) {
+        return {allowed: false, reason: 'adoption_org_forbidden'};
+      }
+      const app = (ctx.adoptionApplications || []).find((a) => a.id === detailId);
+      if (!app) {
+        return {allowed: false, reason: 'adoption_application_not_found'};
+      }
+      return canViewAdoptionApplication(account, app, memberships)
+        ? {allowed: true}
+        : {allowed: false, reason: 'adoption_application_forbidden'};
     }
 
     default:

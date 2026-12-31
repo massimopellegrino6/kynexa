@@ -6,13 +6,17 @@ import type {
   Role,
   TrainerProfile,
 } from '../types/kynexa';
+import type {OrganizationMembership} from '../types/adoptions';
+import {canAccessAdoptionOrgWorkspace} from '../utils/adoptionUtils';
 import {
+  ADOPTION_WORKSPACE_NAV_ROUTES,
   BREEDER_WORKSPACE_NAV_ROUTES,
   DESKTOP_PRIMARY_NAV_ROUTES,
   FOOTER_ROUTE_GROUPS,
   MOBILE_BOTTOM_NAV_ROUTES,
   PERSONAL_WORKSPACE_NAV_ROUTES,
   TRAINER_WORKSPACE_NAV_ROUTES,
+  WORKSPACE_MOBILE_BOTTOM_TABS,
   WORKSPACE_ROOT_ROUTES,
 } from './navigationConfig';
 import {
@@ -72,6 +76,43 @@ export const getMobileBottomNavItems = (language: Language): NavMenuItem[] =>
     };
   });
 
+export interface WorkspaceMobileBottomTabItem {
+  key: 'home' | 'dogs' | 'activities' | 'requests' | 'menu';
+  route?: PageRoute;
+  label: string;
+  href?: string;
+  icon: NavIconKey;
+}
+
+export const getWorkspaceMobileBottomNavItems = (
+  language: Language
+): WorkspaceMobileBottomTabItem[] =>
+  WORKSPACE_MOBILE_BOTTOM_TABS.map((item) => ({
+    key: item.key,
+    route: item.route,
+    label: language === 'it' ? item.labelIt : item.labelEn,
+    href: item.route ? buildUrlFromRoute(item.route) : undefined,
+    icon: item.icon,
+  }));
+
+export const getWorkspaceMobileMenuSecondaryItems = (
+  language: Language
+): NavMenuItem[] =>
+  (['my_applications', 'academy', 'orientation'] as const).map((routeId) => {
+    const def = ROUTE_REGISTRY[routeId];
+    return {
+      id: routeId,
+      label:
+        routeId === 'my_applications'
+          ? language === 'it'
+            ? 'Candidature'
+            : 'Applications'
+          : getRouteTitle(routeId, language),
+      href: buildUrlFromRoute(routeId),
+      icon: def.icon,
+    };
+  });
+
 export const getFooterNavColumns = (
   language: Language
 ): {
@@ -120,9 +161,10 @@ export const getActiveWorkspaceArea = (
 
 export const getWorkspaceNavItems = (
   account: DemoAccount | null | undefined,
-  language: Language
+  language: Language,
+  organizationMemberships: OrganizationMembership[] = []
 ): {area: WorkspaceArea; route: PageRoute; label: string; href: string; icon: NavIconKey}[] => {
-  const areas = getAvailableWorkspaces(account);
+  const areas = getAvailableWorkspaces(account, organizationMemberships);
   return areas.map((area) => {
     const route = WORKSPACE_ROOT_ROUTES[area];
     const def = ROUTE_REGISTRY[route];
@@ -199,19 +241,48 @@ export const getBreederSectionNavItems = (language: Language): NavMenuItem[] =>
     };
   });
 
+export const getAdoptionSectionNavItems = (
+  language: Language,
+  isManager: boolean
+): NavMenuItem[] =>
+  ADOPTION_WORKSPACE_NAV_ROUTES.filter(
+    (routeId) => isManager || routeId !== 'adoption_dogs'
+  ).map((routeId) => {
+    const def = ROUTE_REGISTRY[routeId];
+    const label =
+      routeId === 'adoption_workspace'
+        ? language === 'it'
+          ? 'Candidature e percorsi'
+          : 'Applications & reviews'
+        : getRouteTitle(routeId, language);
+    return {
+      id: routeId,
+      label,
+      href: buildUrlFromRoute(routeId),
+      icon: def.icon,
+    };
+  });
+
 /**
  * Returns enabled professional workspace links ONLY when the account holds BOTH
- * the corresponding role AND a linked professional profile.
+ * the corresponding role AND a linked professional profile (or active org membership).
  */
 export const getEnabledProWorkspaceNavItems = (
   account: DemoAccount | null | undefined,
   trainers: TrainerProfile[],
   breeders: BreederProfile[],
-  language: Language
-): {area: 'trainer' | 'breeder'; route: PageRoute; label: string; href: string; icon: NavIconKey}[] => {
+  language: Language,
+  organizationMemberships: OrganizationMembership[] = []
+): {
+  area: 'trainer' | 'breeder' | 'adoption';
+  route: PageRoute;
+  label: string;
+  href: string;
+  icon: NavIconKey;
+}[] => {
   if (!account) return [];
   const items: {
-    area: 'trainer' | 'breeder';
+    area: 'trainer' | 'breeder' | 'adoption';
     route: PageRoute;
     label: string;
     href: string;
@@ -239,6 +310,17 @@ export const getEnabledProWorkspaceNavItems = (
     const route = WORKSPACE_ROOT_ROUTES.breeder;
     items.push({
       area: 'breeder',
+      route,
+      label: getRouteTitle(route, language),
+      href: buildUrlFromRoute(route),
+      icon: ROUTE_REGISTRY[route].icon,
+    });
+  }
+
+  if (canAccessAdoptionOrgWorkspace(account, organizationMemberships)) {
+    const route = WORKSPACE_ROOT_ROUTES.adoption;
+    items.push({
+      area: 'adoption',
       route,
       label: getRouteTitle(route, language),
       href: buildUrlFromRoute(route),

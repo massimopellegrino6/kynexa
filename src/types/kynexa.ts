@@ -15,6 +15,20 @@ import type {
   QuestionnaireAssignment,
   QuestionnaireResponse,
 } from './questionnaires';
+import type {
+  AdoptionApplication,
+  AdoptionApplicationEvent,
+  AdoptionDog,
+  AdoptionFollower,
+  AdoptionListing,
+  AdoptionOrganization,
+  AdoptionPlacement,
+  AdoptionPrivateNote,
+  AdoptionQuestionnaire,
+  AdoptionQuestionnaireAssignment,
+  AdoptionStoryUpdate,
+  OrganizationMembership,
+} from './adoptions';
 
 export type Language = 'it' | 'en';
 
@@ -59,6 +73,14 @@ export type PageRoute =
   | 'breeder_detail'
   | 'dog_detail'
   | 'article_detail'
+  | 'adoptions'
+  | 'adoption_detail'
+  | 'adoption_apply'
+  | 'adoption_status'
+  | 'adoption_follow'
+  | 'adoption_workspace'
+  | 'adoption_dogs'
+  | 'adoption_application_detail'
   | 'not_found';
 
 export type ExploreTab = 'all' | 'events' | 'trainers' | 'breeders' | 'dogs';
@@ -492,6 +514,13 @@ export interface MagazineArticle {
   linkedBreederId?: string;
 }
 
+export type WorkspaceEnvironmentId =
+  | 'for_you'
+  | 'personal'
+  | 'trainer'
+  | 'breeder'
+  | 'adoption';
+
 export interface SearchFilters {
   discipline: string;
   city: string;
@@ -509,14 +538,20 @@ export interface SearchFilters {
   litterBreed?: string;
   litterPeriod?: string;
   personalSection?: 'group' | 'individual' | 'applications' | 'handovers';
+  workspaceEnv?: 'for_you' | 'personal';
   handoverLitterId?: string;
   handoverPuppyId?: string;
+  adoptionSize?: string;
+  adoptionAgeBand?: string;
+  adoptionContext?: string;
+  adoptionOrgId?: string;
 }
 
 export interface KynexaState {
   schemaVersion: number;
   language: Language;
   activeAccountId: string;
+  demoAuthenticated?: boolean;
   accounts: Record<string, DemoAccount>;
   dogs: DogProfile[];
   stageDemands: StageDemand[];
@@ -534,4 +569,16 @@ export interface KynexaState {
   orientationByAccount: Record<string, OrientationState>;
   articles: MagazineArticle[];
   pilotFeeEur: number;
+  adoptionOrganizations: AdoptionOrganization[];
+  organizationMemberships: OrganizationMembership[];
+  adoptionDogs: AdoptionDog[];
+  adoptionListings: AdoptionListing[];
+  adoptionQuestionnaires: AdoptionQuestionnaire[];
+  adoptionQuestionnaireAssignments: AdoptionQuestionnaireAssignment[];
+  adoptionApplications: AdoptionApplication[];
+  adoptionApplicationEvents: AdoptionApplicationEvent[];
+  adoptionPrivateNotes: AdoptionPrivateNote[];
+  adoptionPlacements: AdoptionPlacement[];
+  adoptionFollowers: AdoptionFollower[];
+  adoptionStoryUpdates: AdoptionStoryUpdate[];
 }

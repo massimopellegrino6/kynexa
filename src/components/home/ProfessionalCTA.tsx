@@ -61,7 +61,6 @@ export const ProfessionalCTA: React.FC = () => {
   const handleExplicitDemoExplore = () => {
     setModalMode(null);
     switchDemoAccount('acc_trainer');
-    navigate('trainer_workspace');
   };
 
   return (
