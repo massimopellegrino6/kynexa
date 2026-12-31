@@ -37,6 +37,7 @@ export const createInitialState = (): KynexaState => {
     language: 'it',
     activeAccountId: 'acc_owner',
     demoAuthenticated: true,
+    personalizationPreferencesByAccount: {},
     pilotFeeEur: 49,
     accounts: {
       acc_owner: {

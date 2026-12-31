@@ -12,6 +12,10 @@ import {
   Litter,
   OrientationState,
   PageRoute,
+  PersonalizationDogSituation,
+  PersonalizationInterestId,
+  PersonalizationPathId,
+  PersonalizationPreferences,
   PuppyCard,
   Role,
   SearchFilters,
@@ -96,6 +100,7 @@ import {
   resolveDemoAccountSwitchRedirect,
   resolveLogoutRedirect,
   resolvePostLoginRedirect,
+  sanitizePersonalizationPreferences,
   WORKSPACE_ENVIRONMENT_ROUTE_MAP,
 } from '../utils/personalizedExperienceSelectors';
 import {
@@ -206,6 +211,16 @@ interface KynexaContextValue {
   toggleCumulativeRole: (role: Role) => void;
   resetDemo: () => void;
   activeAccount: DemoAccount;
+  activeAccountPreferences: PersonalizationPreferences | null;
+  savePersonalizationPreferences: (input: {
+    primaryPath: PersonalizationPathId | null;
+    secondaryPaths: PersonalizationPathId[];
+    dogSituation: PersonalizationDogSituation;
+    interests: PersonalizationInterestId[];
+  }) => void;
+  skipPersonalizationOnboarding: () => void;
+  resetPersonalizationPreferences: () => void;
+  reopenPersonalizationOnboarding: () => void;
   selectedWorkspaceEnvironment: WorkspaceEnvironmentId;
   setSelectedWorkspaceEnvironment: (
     env: WorkspaceEnvironmentId,
@@ -1057,6 +1072,89 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
 
   const setLanguage = (language: Language) => {
     setState((prev) => ({...prev, language}));
+  };
+
+  const rawActivePrefs =
+    state.personalizationPreferencesByAccount?.[activeAccount.id] ?? null;
+  const activeAccountPreferences = rawActivePrefs
+    ? sanitizePersonalizationPreferences(rawActivePrefs)
+    : null;
+
+  const savePersonalizationPreferences: KynexaContextValue['savePersonalizationPreferences'] =
+    (input) => {
+      const now = getCurrentIsoDate();
+      const sanitized = sanitizePersonalizationPreferences({
+        ...input,
+        completed: true,
+        skipped: false,
+        updatedAt: now,
+      });
+      setState((prev) => ({
+        ...prev,
+        personalizationPreferencesByAccount: {
+          ...(prev.personalizationPreferencesByAccount || {}),
+          [activeAccount.id]: sanitized,
+        },
+      }));
+      showToast(
+        'Preferenze personalizzate salvate per il tuo spazio Per te.',
+        'Personalized preferences saved for your For you space.',
+        'success'
+      );
+    };
+
+  const skipPersonalizationOnboarding = () => {
+    const now = getCurrentIsoDate();
+    setState((prev) => {
+      const existing = sanitizePersonalizationPreferences(
+        prev.personalizationPreferencesByAccount?.[activeAccount.id]
+      );
+      return {
+        ...prev,
+        personalizationPreferencesByAccount: {
+          ...(prev.personalizationPreferencesByAccount || {}),
+          [activeAccount.id]: {
+            ...existing,
+            skipped: true,
+            updatedAt: existing.updatedAt || now,
+          },
+        },
+      };
+    });
+  };
+
+  const resetPersonalizationPreferences = () => {
+    setState((prev) => {
+      const nextMap = {...(prev.personalizationPreferencesByAccount || {})};
+      delete nextMap[activeAccount.id];
+      return {
+        ...prev,
+        personalizationPreferencesByAccount: nextMap,
+      };
+    });
+    showToast(
+      'Preferenze azzerate: la dashboard usa ora il tuo profilo e le tue attività.',
+      'Preferences reset: your dashboard now uses your profile and activity data.',
+      'info'
+    );
+  };
+
+  const reopenPersonalizationOnboarding = () => {
+    setState((prev) => {
+      const existing = sanitizePersonalizationPreferences(
+        prev.personalizationPreferencesByAccount?.[activeAccount.id]
+      );
+      return {
+        ...prev,
+        personalizationPreferencesByAccount: {
+          ...(prev.personalizationPreferencesByAccount || {}),
+          [activeAccount.id]: {
+            ...existing,
+            skipped: false,
+          },
+        },
+      };
+    });
   };
 
   // 1. Login & Demo Account switch (ALWAYS redirect to /area in default "Per te" view)
@@ -6030,6 +6128,11 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
         toggleCumulativeRole,
         resetDemo,
         activeAccount,
+        activeAccountPreferences,
+        savePersonalizationPreferences,
+        skipPersonalizationOnboarding,
+        resetPersonalizationPreferences,
+        reopenPersonalizationOnboarding,
         selectedWorkspaceEnvironment,
         setSelectedWorkspaceEnvironment,
         submitStageDemand,

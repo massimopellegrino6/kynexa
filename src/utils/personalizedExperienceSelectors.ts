@@ -18,6 +18,10 @@ import type {
   Language,
   Litter,
   PageRoute,
+  PersonalizationDogSituation,
+  PersonalizationInterestId,
+  PersonalizationPathId,
+  PersonalizationPreferences,
   SearchFilters,
   StageDemand,
   StageProposal,
@@ -154,11 +158,15 @@ export interface AdoptionWorkspaceHighlights {
 
 export interface PersonalizedDiscoveryCard {
   id: string;
-  kind: 'academy' | 'orientation' | 'events' | 'litters' | 'adoptions';
+  kind: 'academy' | 'orientation' | 'events' | 'litters' | 'adoptions' | 'kinexa_life';
   titleIt: string;
   titleEn: string;
   subtitleIt: string;
   subtitleEn: string;
+  whyIt?: string;
+  whyEn?: string;
+  categoryBadgeIt?: string;
+  categoryBadgeEn?: string;
   ctaIt: string;
   ctaEn: string;
   targetRoute: PageRoute;
@@ -166,6 +174,271 @@ export interface PersonalizedDiscoveryCard {
   prefilledFilters?: Partial<SearchFilters>;
   icon: NavIconKey;
 }
+
+export interface PersonalizationOptionDescriptor<T extends string> {
+  id: T;
+  labelIt: string;
+  labelEn: string;
+  descriptionIt: string;
+  descriptionEn: string;
+}
+
+export const PERSONALIZATION_PATH_OPTIONS: PersonalizationOptionDescriptor<PersonalizationPathId>[] =
+  [
+    {
+      id: 'already_have_dog',
+      labelIt: 'Ho già un cane',
+      labelEn: 'I already have a dog',
+      descriptionIt: 'Gestione quotidiana, diario, attività e crescita insieme.',
+      descriptionEn: 'Daily care, dog journal, local activities, and learning.',
+    },
+    {
+      id: 'seeking_dog',
+      labelIt: 'Sto cercando un cane',
+      labelEn: 'I am looking for a dog',
+      descriptionIt: 'Orientamento, razze, allevamenti responsabili e adozioni.',
+      descriptionEn: 'Orientation, breeds, responsible breeders, and adoptions.',
+    },
+    {
+      id: 'want_to_adopt',
+      labelIt: 'Voglio adottare',
+      labelEn: 'I want to adopt',
+      descriptionIt: 'Appelli verificati, percorsi con enti e preparazione.',
+      descriptionEn: 'Verified rescue dogs, guided pre-adoption, and resources.',
+    },
+    {
+      id: 'preparing_for_dog',
+      labelIt: 'Voglio prepararmi all’arrivo di un cane',
+      labelEn: 'I want to prepare for a dog’s arrival',
+      descriptionIt: 'Routine serene, primi giorni e risorse introduttive.',
+      descriptionEn: 'Calm home routines, first days, and introductory guides.',
+    },
+    {
+      id: 'want_to_learn',
+      labelIt: 'Voglio formarmi',
+      labelEn: 'I want to learn',
+      descriptionIt: 'Corsi Academy, docenti e attività pratiche sul territorio.',
+      descriptionEn: 'Academy courses, instructors, and hands-on field workshops.',
+    },
+    {
+      id: 'professional',
+      labelIt: 'Sono un professionista',
+      labelEn: 'I am a professional',
+      descriptionIt: 'Educatori, addestratori o allevatori attivi su KineXa.',
+      descriptionEn: 'Trainers, educators, or breeders active on KineXa.',
+    },
+    {
+      id: 'organization_member',
+      labelIt: 'Rappresento un’associazione',
+      labelEn: 'I represent an organization',
+      descriptionIt: 'Referenti e volontari di rifugi o associazioni cinofile.',
+      descriptionEn: 'Rescue managers and volunteers supporting adoptions.',
+    },
+  ];
+
+export const PERSONALIZATION_DOG_SITUATION_OPTIONS: PersonalizationOptionDescriptor<PersonalizationDogSituation>[] =
+  [
+    {
+      id: 'has_dogs',
+      labelIt: 'Convivo già con uno o più cani',
+      labelEn: 'Living with one or more dogs',
+      descriptionIt: 'Cerco spunti utili per attività, benessere e vita quotidiana.',
+      descriptionEn: 'Looking for activities, care tools, and everyday guidance.',
+    },
+    {
+      id: 'no_dog_yet',
+      labelIt: 'Non ho ancora un cane',
+      labelEn: 'I do not have a dog yet',
+      descriptionIt: 'Sto esplorando e preparando le basi con calma.',
+      descriptionEn: 'Exploring calmly and building foundations ahead of time.',
+    },
+    {
+      id: 'considering_dog',
+      labelIt: 'Sto valutando se è il momento giusto',
+      labelEn: 'Considering whether the timing is right',
+      descriptionIt: 'Voglio capire ritmi, impegno e compatibilità quotidiana.',
+      descriptionEn: 'Evaluating daily schedule, commitment, and readiness.',
+    },
+    {
+      id: 'collaborates_with_org',
+      labelIt: 'Collaboro con un’associazione o rifugio',
+      labelEn: 'Collaborating with a rescue or shelter',
+      descriptionIt: 'Supporto percorsi di adozione o attività sul territorio.',
+      descriptionEn: 'Supporting adoption journeys or community care.',
+    },
+    {
+      id: 'works_with_dogs',
+      labelIt: 'Lavoro professionalmente con i cani',
+      labelEn: 'Working professionally with dogs',
+      descriptionIt: 'Addestramento, educazione, allevamento o docenza.',
+      descriptionEn: 'Training, behavior, breeding, or teaching.',
+    },
+    {
+      id: 'prefer_not_to_say',
+      labelIt: 'Preferisco non specificarlo',
+      labelEn: 'Prefer not to say',
+      descriptionIt: 'Nessun dettaglio richiesto, puoi comunque continuare.',
+      descriptionEn: 'No details needed, you can proceed freely.',
+    },
+  ];
+
+export const PERSONALIZATION_INTEREST_OPTIONS: PersonalizationOptionDescriptor<PersonalizationInterestId>[] =
+  [
+    {
+      id: 'academy',
+      labelIt: 'Corsi Academy',
+      labelEn: 'Academy courses',
+      descriptionIt: 'Percorsi online e risorse gratuite con i docenti KineXa.',
+      descriptionEn: 'Online courses and free guides with KineXa instructors.',
+    },
+    {
+      id: 'adoptions',
+      labelIt: 'Adozioni consapevoli',
+      labelEn: 'Thoughtful adoptions',
+      descriptionIt: 'Cani in cerca di casa e preaffidi accompagnati.',
+      descriptionEn: 'Dogs seeking homes and guided pre-adoption care.',
+    },
+    {
+      id: 'litters',
+      labelIt: 'Cucciolate responsabili',
+      labelEn: 'Responsible litters',
+      descriptionIt: 'Allevamenti verificati, trasparenza e razze.',
+      descriptionEn: 'Verified breeders, transparent litters, and breeds.',
+    },
+    {
+      id: 'activities',
+      labelIt: 'Attività ed esperienze sul territorio',
+      labelEn: 'Local activities & workshops',
+      descriptionIt: 'Stage di gruppo, mantrailing e richieste locali.',
+      descriptionEn: 'Group workshops, mantrailing, and local requests.',
+    },
+    {
+      id: 'orientation',
+      labelIt: 'Orientamento privato',
+      labelEn: 'Private orientation',
+      descriptionIt: 'Simulazione della routine prima di accogliere un cane.',
+      descriptionEn: 'Daily routine readiness check before welcoming a dog.',
+    },
+    {
+      id: 'kinexa_life',
+      labelIt: 'KineXa Life e schede cane',
+      labelEn: 'KineXa Life & dog cards',
+      descriptionIt: 'Diario, permessi selettivi e continuità di cura.',
+      descriptionEn: 'Dog journal, selective permissions, and care continuity.',
+    },
+    {
+      id: 'dog_growth_care',
+      labelIt: 'Crescita e relazione',
+      labelEn: 'Growth & bonding',
+      descriptionIt: 'Lettura del cane, benessere quotidiano e ascolto.',
+      descriptionEn: 'Canine communication, daily calm, and enrichment.',
+    },
+    {
+      id: 'professional_work',
+      labelIt: 'Lavoro professionale cinofilo',
+      labelEn: 'Professional canine work',
+      descriptionIt: 'Strumenti per addestratori e allevatori autorizzati.',
+      descriptionEn: 'Tools for authorized trainers and breeders.',
+    },
+    {
+      id: 'volunteering',
+      labelIt: 'Volontariato ed enti',
+      labelEn: 'Volunteering & rescues',
+      descriptionIt: 'Supporto ad associazioni e gestione adozioni.',
+      descriptionEn: 'Supporting rescues and adoption workflows.',
+    },
+  ];
+
+const VALID_PATH_IDS = new Set<string>(
+  PERSONALIZATION_PATH_OPTIONS.map((o) => o.id)
+);
+const VALID_SITUATION_IDS = new Set<string>(
+  PERSONALIZATION_DOG_SITUATION_OPTIONS.map((o) => o.id)
+);
+const VALID_INTEREST_IDS = new Set<string>(
+  PERSONALIZATION_INTEREST_OPTIONS.map((o) => o.id)
+);
+
+export const createDefaultPersonalizationPreferences =
+  (): PersonalizationPreferences => ({
+    primaryPath: null,
+    secondaryPaths: [],
+    dogSituation: 'prefer_not_to_say',
+    interests: [],
+    completed: false,
+    skipped: false,
+    updatedAt: null,
+  });
+
+export const sanitizePersonalizationPreferences = (
+  raw: unknown
+): PersonalizationPreferences => {
+  if (!raw || typeof raw !== 'object') {
+    return createDefaultPersonalizationPreferences();
+  }
+  const obj = raw as Partial<PersonalizationPreferences>;
+  const primaryPath: PersonalizationPathId | null =
+    typeof obj.primaryPath === 'string' && VALID_PATH_IDS.has(obj.primaryPath)
+      ? (obj.primaryPath as PersonalizationPathId)
+      : null;
+  const secondaryPaths: PersonalizationPathId[] = Array.isArray(
+    obj.secondaryPaths
+  )
+    ? Array.from(
+        new Set(
+          obj.secondaryPaths.filter(
+            (p): p is PersonalizationPathId =>
+              typeof p === 'string' && VALID_PATH_IDS.has(p) && p !== primaryPath
+          )
+        )
+      )
+    : [];
+  const dogSituation: PersonalizationDogSituation =
+    typeof obj.dogSituation === 'string' &&
+    VALID_SITUATION_IDS.has(obj.dogSituation)
+      ? (obj.dogSituation as PersonalizationDogSituation)
+      : 'prefer_not_to_say';
+  const interests: PersonalizationInterestId[] = Array.isArray(obj.interests)
+    ? Array.from(
+        new Set(
+          obj.interests.filter(
+            (i): i is PersonalizationInterestId =>
+              typeof i === 'string' && VALID_INTEREST_IDS.has(i)
+          )
+        )
+      )
+    : [];
+
+  return {
+    primaryPath,
+    secondaryPaths,
+    dogSituation,
+    interests,
+    completed: Boolean(obj.completed),
+    skipped: Boolean(obj.skipped),
+    updatedAt: typeof obj.updatedAt === 'string' ? obj.updatedAt : null,
+  };
+};
+
+export const shouldShowContextualOnboarding = (
+  preferences?: PersonalizationPreferences | null
+): boolean => {
+  if (!preferences) return true;
+  return !preferences.completed && !preferences.skipped;
+};
+
+export const hasActivePersonalizationPreferences = (
+  preferences?: PersonalizationPreferences | null
+): boolean => {
+  if (!preferences || preferences.skipped) return false;
+  return (
+    preferences.completed ||
+    preferences.primaryPath !== null ||
+    preferences.secondaryPaths.length > 0 ||
+    preferences.interests.length > 0 ||
+    preferences.dogSituation !== 'prefer_not_to_say'
+  );
+};
 
 export interface PersonalizedDashboardModel {
   account: DemoAccount;
@@ -176,6 +449,11 @@ export interface PersonalizedDashboardModel {
     hasPersonalDog: boolean;
     isSeekingDog: boolean;
   };
+  preferences: PersonalizationPreferences | null;
+  hasActivePreferences: boolean;
+  shouldShowOnboardingPrompt: boolean;
+  personalizationSummaryIt?: string;
+  personalizationSummaryEn?: string;
   greetingSubtitleIt: string;
   greetingSubtitleEn: string;
   authorizedEnvironments: WorkspaceEnvironmentSummary[];
@@ -1106,8 +1384,160 @@ export const getPersonalizedSectionOrder = (params: {
   hasPersonalApplications: boolean;
   hasPersonalRequests: boolean;
   hasWorkspaces: boolean;
+  preferences?: PersonalizationPreferences | null;
 }): DashboardSectionId[] => {
-  const {primaryPersona, isMultiRole, hasWorkspaces} = params;
+  const {primaryPersona, isMultiRole, hasWorkspaces, preferences} = params;
+
+  if (hasActivePersonalizationPreferences(preferences) && preferences) {
+    const allPaths = new Set<PersonalizationPathId>([
+      ...(preferences.primaryPath ? [preferences.primaryPath] : []),
+      ...preferences.secondaryPaths,
+    ]);
+    const interestSet = new Set<PersonalizationInterestId>(
+      preferences.interests
+    );
+
+    const scores: Record<DashboardSectionId, number> = {
+      urgent_actions: 1000,
+      personal_dogs: params.hasPersonalDogs ? 45 : 15,
+      upcoming_activities: 40,
+      personal_applications: params.hasPersonalApplications ? 50 : 20,
+      personal_requests: params.hasPersonalRequests ? 38 : 14,
+      workspace_summaries: hasWorkspaces ? (isMultiRole ? 75 : 55) : -1000,
+      discovery_learning: 35,
+    };
+
+    // Primary path influence (never grants workspace access; workspace_summaries stays -1000 when !hasWorkspaces)
+    if (preferences.primaryPath === 'already_have_dog') {
+      scores.personal_dogs += 45;
+      scores.upcoming_activities += 35;
+      scores.personal_requests += 20;
+    } else if (
+      preferences.primaryPath === 'seeking_dog' ||
+      preferences.primaryPath === 'want_to_adopt'
+    ) {
+      scores.personal_applications += 50;
+      scores.discovery_learning += 42;
+      scores.upcoming_activities += 10;
+    } else if (preferences.primaryPath === 'preparing_for_dog') {
+      scores.discovery_learning += 48;
+      scores.personal_applications += 35;
+    } else if (preferences.primaryPath === 'want_to_learn') {
+      scores.discovery_learning += 52;
+      scores.upcoming_activities += 30;
+    } else if (
+      preferences.primaryPath === 'professional' ||
+      preferences.primaryPath === 'organization_member'
+    ) {
+      if (hasWorkspaces) {
+        scores.workspace_summaries += 55;
+      } else {
+        scores.discovery_learning += 30;
+      }
+    }
+
+    // Secondary paths light boost
+    for (const secPath of preferences.secondaryPaths) {
+      if (secPath === 'already_have_dog') scores.personal_dogs += 15;
+      if (secPath === 'seeking_dog' || secPath === 'want_to_adopt') {
+        scores.personal_applications += 16;
+        scores.discovery_learning += 14;
+      }
+      if (secPath === 'preparing_for_dog' || secPath === 'want_to_learn') {
+        scores.discovery_learning += 18;
+      }
+      if (
+        (secPath === 'professional' || secPath === 'organization_member') &&
+        hasWorkspaces
+      ) {
+        scores.workspace_summaries += 18;
+      }
+    }
+
+    // Situation nuance
+    if (preferences.dogSituation === 'has_dogs') {
+      scores.personal_dogs += 14;
+      scores.upcoming_activities += 10;
+    } else if (
+      preferences.dogSituation === 'no_dog_yet' ||
+      preferences.dogSituation === 'considering_dog'
+    ) {
+      scores.discovery_learning += 12;
+      scores.personal_applications += 10;
+    } else if (
+      (preferences.dogSituation === 'works_with_dogs' ||
+        preferences.dogSituation === 'collaborates_with_org') &&
+      hasWorkspaces
+    ) {
+      scores.workspace_summaries += 14;
+    }
+
+    // Interest weights
+    if (interestSet.has('academy')) scores.discovery_learning += 24;
+    if (interestSet.has('orientation')) scores.discovery_learning += 22;
+    if (interestSet.has('adoptions') || interestSet.has('litters')) {
+      scores.personal_applications += 24;
+      scores.discovery_learning += 18;
+    }
+    if (interestSet.has('activities')) {
+      scores.upcoming_activities += 26;
+      scores.personal_requests += 16;
+    }
+    if (interestSet.has('kinexa_life') || interestSet.has('dog_growth_care')) {
+      scores.personal_dogs += 24;
+    }
+    if (
+      (interestSet.has('professional_work') ||
+        interestSet.has('volunteering')) &&
+      hasWorkspaces
+    ) {
+      scores.workspace_summaries += 24;
+    }
+
+    const candidates: DashboardSectionId[] = [
+      'urgent_actions',
+      'personal_dogs',
+      'upcoming_activities',
+      'personal_applications',
+      'personal_requests',
+      'discovery_learning',
+      ...(hasWorkspaces ? (['workspace_summaries'] as const) : []),
+    ];
+
+    const tieOrder: Record<DashboardSectionId, number> = {
+      urgent_actions: 0,
+      workspace_summaries: 1,
+      personal_applications: 2,
+      personal_dogs: 3,
+      upcoming_activities: 4,
+      discovery_learning: 5,
+      personal_requests: 6,
+    };
+
+    // Hide zero-relevant empty personal_dogs only if user explicitly has no dogs & isn't seeking kinexa_life & is a pure pro/volunteer without dogs
+    const ordered = candidates
+      .filter((sec) => {
+        if (
+          sec === 'personal_dogs' &&
+          !params.hasPersonalDogs &&
+          !interestSet.has('kinexa_life') &&
+          !allPaths.has('already_have_dog') &&
+          (primaryPersona === 'adoption_manager' ||
+            primaryPersona === 'adoption_volunteer' ||
+            primaryPersona === 'breeder' ||
+            primaryPersona === 'trainer')
+        ) {
+          return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (scores[b] !== scores[a]) return scores[b] - scores[a];
+        return tieOrder[a] - tieOrder[b];
+      });
+
+    return ordered;
+  }
 
   if (isMultiRole) {
     return [
@@ -1174,13 +1604,411 @@ export const getPersonalizedDiscoverySuggestions = (params: {
   primaryPersona: DashboardPersonaKind;
   hasPersonalDog: boolean;
   hasOrientationStarted: boolean;
+  preferences?: PersonalizationPreferences | null;
+  hasActiveApplicationProcess?: boolean;
+  hasWorkspaces?: boolean;
 }): PersonalizedDiscoveryCard[] => {
+  const {preferences} = params;
+  const activePrefs = hasActivePersonalizationPreferences(preferences)
+    ? preferences
+    : null;
+
+  // Purity rule: never use private answers/notes; suppress competing breeder/upsell cards while user has active applications/pre-affido
+  const suppressCompetitorBreeders = Boolean(params.hasActiveApplicationProcess);
+
+  if (activePrefs) {
+    const allPaths = new Set<PersonalizationPathId>([
+      ...(activePrefs.primaryPath ? [activePrefs.primaryPath] : []),
+      ...activePrefs.secondaryPaths,
+    ]);
+    const interestSet = new Set<PersonalizationInterestId>(
+      activePrefs.interests
+    );
+
+    const pool: Array<{
+      score: number;
+      card: PersonalizedDiscoveryCard;
+    }> = [];
+
+    // 1. Free introductory Academy course (always safe & non-commercial, zero upsell)
+    const freeIntroCourse = ACADEMY_RAW_COURSES.find(
+      (c) => c.id === 'academy_first_days'
+    );
+    if (
+      allPaths.has('preparing_for_dog') ||
+      allPaths.has('want_to_adopt') ||
+      allPaths.has('seeking_dog') ||
+      allPaths.has('want_to_learn') ||
+      interestSet.has('academy') ||
+      interestSet.has('dog_growth_care') ||
+      suppressCompetitorBreeders
+    ) {
+      let score = 40;
+      if (allPaths.has('preparing_for_dog') || allPaths.has('want_to_adopt')) {
+        score += 40;
+      }
+      if (interestSet.has('academy') || allPaths.has('want_to_learn')) {
+        score += 32;
+      }
+      pool.push({
+        score,
+        card: {
+          id: 'disc-free-first-days',
+          kind: 'academy',
+          categoryBadgeIt: 'Corso gratuito Academy',
+          categoryBadgeEn: 'Free Academy course',
+          titleIt: freeIntroCourse?.titleIt || 'I primi giorni insieme',
+          titleEn: freeIntroCourse?.titleEn || 'The first days together',
+          subtitleIt:
+            'Corso introduttivo gratuito su spazi sereni, riposo e prime settimane insieme.',
+          subtitleEn:
+            'Free introductory course on calm home zones, rest, and early routines.',
+          whyIt: allPaths.has('preparing_for_dog')
+            ? 'Hai indicato di voler prepararti all’arrivo di un cane.'
+            : allPaths.has('want_to_adopt')
+            ? 'Risorsa gratuita utile per accompagnare i primi giorni dopo l’adozione.'
+            : 'In linea con il tuo interesse per la formazione in Academy.',
+          whyEn: allPaths.has('preparing_for_dog')
+            ? 'You shared that you are preparing for a dog’s arrival.'
+            : allPaths.has('want_to_adopt')
+            ? 'Free resource to support the first days after adoption.'
+            : 'Matches your interest in Academy learning.',
+          ctaIt: 'Apri corso gratuito',
+          ctaEn: 'Open free course',
+          targetRoute: 'academy_course_detail',
+          detailId: freeIntroCourse?.slug || 'i-primi-giorni-insieme',
+          icon: 'graduation_cap',
+        },
+      });
+    }
+
+    // 2. Orientation card
+    if (
+      allPaths.has('seeking_dog') ||
+      allPaths.has('preparing_for_dog') ||
+      allPaths.has('want_to_adopt') ||
+      interestSet.has('orientation') ||
+      !params.hasPersonalDog
+    ) {
+      let score = 35;
+      if (allPaths.has('seeking_dog') || allPaths.has('preparing_for_dog')) {
+        score += 45;
+      }
+      if (interestSet.has('orientation')) score += 45;
+      pool.push({
+        score,
+        card: {
+          id: 'disc-orientation',
+          kind: 'orientation',
+          categoryBadgeIt: 'Orientamento privato',
+          categoryBadgeEn: 'Private orientation',
+          titleIt: params.hasOrientationStarted
+            ? 'Continua il tuo orientamento privato'
+            : 'Valuta ritmi e routine prima dell’arrivo',
+          titleEn: params.hasOrientationStarted
+            ? 'Continue your private orientation'
+            : 'Check daily routine readiness privately',
+          subtitleIt:
+            'Simulazione privata visibile solo a te, senza condivisione con terzi.',
+          subtitleEn:
+            'Private simulation visible only to you, never shared externally.',
+          whyIt: interestSet.has('orientation')
+            ? 'Hai selezionato Orientamento privato tra i tuoi interessi.'
+            : 'Utile nella fase di scelta prima di accogliere un cane.',
+          whyEn: interestSet.has('orientation')
+            ? 'You selected Private orientation among your interests.'
+            : 'Helpful while evaluating welcoming a dog.',
+          ctaIt: 'Apri orientamento',
+          ctaEn: 'Open orientation',
+          targetRoute: 'orientation',
+          icon: 'compass',
+        },
+      });
+    }
+
+    // 3. Adoptions card
+    if (
+      allPaths.has('want_to_adopt') ||
+      allPaths.has('seeking_dog') ||
+      allPaths.has('organization_member') ||
+      interestSet.has('adoptions') ||
+      interestSet.has('volunteering')
+    ) {
+      let score = 38;
+      if (allPaths.has('want_to_adopt')) score += 55;
+      if (interestSet.has('adoptions')) score += 48;
+      if (allPaths.has('organization_member') || interestSet.has('volunteering')) {
+        score += 25;
+      }
+      pool.push({
+        score,
+        card: {
+          id: 'disc-adoptions',
+          kind: 'adoptions',
+          categoryBadgeIt: 'KineXa Adozioni',
+          categoryBadgeEn: 'KineXa Adoptions',
+          titleIt: 'Cani disponibili & percorsi seguiti',
+          titleEn: 'Available dogs & guided adoptions',
+          subtitleIt:
+            'Esplora gli appelli delle associazioni verificate o segui la storia di un cane.',
+          subtitleEn:
+            'Browse verified rescue listings or follow a dog’s journey.',
+          whyIt: allPaths.has('want_to_adopt')
+            ? 'Hai scelto il percorso Voglio adottare.'
+            : 'In base ai tuoi interessi su adozioni e volontariato.',
+          whyEn: allPaths.has('want_to_adopt')
+            ? 'You chose the adoption path.'
+            : 'Based on your interest in adoptions and volunteering.',
+          ctaIt: 'Vedi adozioni',
+          ctaEn: 'View adoptions',
+          targetRoute: 'adoptions',
+          icon: 'heart_handshake',
+        },
+      });
+    }
+
+    // 4. Responsible Litters card (NEVER shown as commercial push when user has active application / pre-affido!)
+    if (
+      !suppressCompetitorBreeders &&
+      (allPaths.has('seeking_dog') || interestSet.has('litters'))
+    ) {
+      let score = 36;
+      if (allPaths.has('seeking_dog')) score += 42;
+      if (interestSet.has('litters')) score += 46;
+      pool.push({
+        score,
+        card: {
+          id: 'disc-litters',
+          kind: 'litters',
+          categoryBadgeIt: 'Cucciolate',
+          categoryBadgeEn: 'Litters',
+          titleIt: 'Cucciolate responsabili e razze',
+          titleEn: 'Responsible litters & breeds',
+          subtitleIt:
+            'Allevamenti verificati, criteri di selezione e tempistiche trasparenti.',
+          subtitleEn:
+            'Verified breeders, selection transparency, and planned timelines.',
+          whyIt: interestSet.has('litters')
+            ? 'Hai indicato interesse per le cucciolate responsabili.'
+            : 'Coerente con la tua ricerca di un cane.',
+          whyEn: interestSet.has('litters')
+            ? 'Matches your interest in responsible litters.'
+            : 'Aligned with your search for a dog.',
+          ctaIt: 'Esplora cucciolate',
+          ctaEn: 'Explore litters',
+          targetRoute: 'litters',
+          icon: 'paw_print',
+        },
+      });
+    }
+
+    // 5. Local activities & practical workshops
+    if (
+      allPaths.has('already_have_dog') ||
+      allPaths.has('want_to_learn') ||
+      allPaths.has('professional') ||
+      interestSet.has('activities') ||
+      interestSet.has('dog_growth_care') ||
+      params.hasPersonalDog
+    ) {
+      let score = 38;
+      if (allPaths.has('already_have_dog')) score += 45;
+      if (interestSet.has('activities')) score += 50;
+      if (interestSet.has('dog_growth_care')) score += 28;
+      pool.push({
+        score,
+        card: {
+          id: 'disc-activities',
+          kind: 'events',
+          categoryBadgeIt: 'Attività sul territorio',
+          categoryBadgeEn: 'Local activities',
+          titleIt: 'Attività pratiche e stage nella tua area',
+          titleEn: 'Field activities & local workshops',
+          subtitleIt:
+            'Scopri gli stage confermati sul naso, lettura del cane e vita insieme o invia una richiesta.',
+          subtitleEn:
+            'Join confirmed scent, body-language, and field workshops or share local demand.',
+          whyIt: interestSet.has('activities')
+            ? 'Hai indicato interesse per attività pratiche sul territorio.'
+            : 'Pensato per chi condivide la quotidianità con un cane.',
+          whyEn: interestSet.has('activities')
+            ? 'You selected local activities among your interests.'
+            : 'Designed for households living with a dog.',
+          ctaIt: 'Esplora attività',
+          ctaEn: 'Browse activities',
+          targetRoute: 'events',
+          icon: 'calendar_days',
+        },
+      });
+    }
+
+    // 6. Full Academy Catalog / Instructors / Learning Path
+    if (
+      allPaths.has('want_to_learn') ||
+      allPaths.has('already_have_dog') ||
+      allPaths.has('professional') ||
+      interestSet.has('academy') ||
+      interestSet.has('dog_growth_care')
+    ) {
+      let score = 34;
+      if (allPaths.has('want_to_learn')) score += 52;
+      if (interestSet.has('academy')) score += 46;
+      if (allPaths.has('professional')) score += 26;
+      pool.push({
+        score,
+        card: {
+          id: 'disc-academy',
+          kind: 'academy',
+          categoryBadgeIt: 'KineXa Academy',
+          categoryBadgeEn: 'KineXa Academy',
+          titleIt: allPaths.has('want_to_learn')
+            ? 'Catalogo Academy · Docenti e percorsi'
+            : 'KineXa Academy · Ascolto e crescita',
+          titleEn: allPaths.has('want_to_learn')
+            ? 'Academy catalog · Instructors & paths'
+            : 'KineXa Academy · Growth & listening',
+          subtitleIt:
+            'Esplora tutti i corsi su ricerca olfattiva, comunicazione e vita quotidiana con docenti qualificati.',
+          subtitleEn:
+            'Explore courses on scent work, body language, and everyday partnership with verified instructors.',
+          whyIt: allPaths.has('want_to_learn')
+            ? 'Hai scelto il percorso Voglio formarmi.'
+            : 'In linea con il tuo interesse per crescita e formazione.',
+          whyEn: allPaths.has('want_to_learn')
+            ? 'You selected the learning path.'
+            : 'Matches your interest in growth and learning.',
+          ctaIt: 'Vai all’Academy',
+          ctaEn: 'Open Academy',
+          targetRoute: 'academy',
+          icon: 'graduation_cap',
+        },
+      });
+    }
+
+    // 7. KineXa Life card for existing owners or interested users
+    if (
+      allPaths.has('already_have_dog') ||
+      interestSet.has('kinexa_life') ||
+      params.hasPersonalDog
+    ) {
+      let score = 32;
+      if (interestSet.has('kinexa_life')) score += 48;
+      if (allPaths.has('already_have_dog')) score += 38;
+      pool.push({
+        score,
+        card: {
+          id: 'disc-kinexa-life',
+          kind: 'kinexa_life',
+          categoryBadgeIt: 'KineXa Life',
+          categoryBadgeEn: 'KineXa Life',
+          titleIt: 'Diario privato e gestione quotidiana del cane',
+          titleEn: 'Private dog journal & daily care',
+          subtitleIt:
+            'Tieni aggiornate le note private e decidi tu quali sezioni condividere con un professionista.',
+          subtitleEn:
+            'Keep private notes updated and choose selectively what to share with a specialist.',
+          whyIt: interestSet.has('kinexa_life')
+            ? 'Hai indicato interesse per la gestione KineXa Life.'
+            : 'Utile per organizzare le schede e il diario del tuo cane.',
+          whyEn: interestSet.has('kinexa_life')
+            ? 'You selected KineXa Life among your interests.'
+            : 'Helpful to organize dog profiles and diary notes.',
+          ctaIt: 'Apri I miei cani',
+          ctaEn: 'Open My dogs',
+          targetRoute: 'my_dogs',
+          icon: 'paw_print',
+        },
+      });
+    }
+
+    // Guarantee at least 3 useful cards if pool was very narrow
+    if (pool.length < 3) {
+      if (!pool.some((p) => p.card.id === 'disc-academy')) {
+        pool.push({
+          score: 20,
+          card: {
+            id: 'disc-academy',
+            kind: 'academy',
+            categoryBadgeIt: 'KineXa Academy',
+            categoryBadgeEn: 'KineXa Academy',
+            titleIt: 'KineXa Academy · Percorsi pratici',
+            titleEn: 'KineXa Academy · Practical courses',
+            subtitleIt:
+              'Corsi gratuiti e moduli su comunicazione, riposo ed esperienza sul campo.',
+            subtitleEn:
+              'Free courses and modules on communication, calm, and field practice.',
+            whyIt: 'Suggerimento informativo in base al tuo spazio attuale.',
+            whyEn: 'Informational suggestion based on your current space.',
+            ctaIt: 'Vai all’Academy',
+            ctaEn: 'Open Academy',
+            targetRoute: 'academy',
+            icon: 'graduation_cap',
+          },
+        });
+      }
+      if (!pool.some((p) => p.card.id === 'disc-activities')) {
+        pool.push({
+          score: 18,
+          card: {
+            id: 'disc-activities',
+            kind: 'events',
+            categoryBadgeIt: 'Attività',
+            categoryBadgeEn: 'Activities',
+            titleIt: 'Attività ed esperienze sul territorio',
+            titleEn: 'Local field activities & workshops',
+            subtitleIt:
+              'Scopri gli stage confermati nella tua città o segnala il tuo interesse.',
+            subtitleEn:
+              'Discover confirmed workshops near you or share local demand.',
+            whyIt: 'Suggerimento informativo sul territorio.',
+            whyEn: 'Local activity discovery.',
+            ctaIt: 'Esplora attività',
+            ctaEn: 'Browse activities',
+            targetRoute: 'events',
+            icon: 'calendar_days',
+          },
+        });
+      }
+      if (!pool.some((p) => p.card.id === 'disc-adoptions')) {
+        pool.push({
+          score: 15,
+          card: {
+            id: 'disc-adoptions',
+            kind: 'adoptions',
+            categoryBadgeIt: 'Adozioni',
+            categoryBadgeEn: 'Adoptions',
+            titleIt: 'Adozioni consapevoli',
+            titleEn: 'Thoughtful adoptions',
+            subtitleIt:
+              'Scopri cani seguiti da rifugi e associazioni con preaffidi accompagnati.',
+            subtitleEn:
+              'Discover dogs cared for by rescues with guided pre-adoption.',
+            whyIt: 'Area pubblica dedicata ad associazioni e famiglie.',
+            whyEn: 'Public area connecting rescues and families.',
+            ctaIt: 'Vedi adozioni',
+            ctaEn: 'View adoptions',
+            targetRoute: 'adoptions',
+            icon: 'heart_handshake',
+          },
+        });
+      }
+    }
+
+    const sorted = pool.sort((a, b) => b.score - a.score);
+    const maxCards =
+      interestSet.size >= 3 || activePrefs.secondaryPaths.length > 0 ? 4 : 3;
+    return sorted.slice(0, maxCards).map((item) => item.card);
+  }
+
+  // Fallback role + app-data suggestions when onboarding is skipped, reset, or not yet completed
   const cards: PersonalizedDiscoveryCard[] = [];
 
   if (params.primaryPersona === 'family_seeking_dog' || !params.hasPersonalDog) {
     cards.push({
       id: 'disc-orientation',
       kind: 'orientation',
+      categoryBadgeIt: 'Orientamento privato',
+      categoryBadgeEn: 'Private orientation',
       titleIt: params.hasOrientationStarted
         ? 'Continua il tuo orientamento privato'
         : 'Simula la routine quotidiana prima dell’arrivo',
@@ -1191,34 +2019,46 @@ export const getPersonalizedDiscoverySuggestions = (params: {
         'Strumento personale invisibile ad allevatori ed enti per valutare ritmi e disponibilità.',
       subtitleEn:
         'Private personal tool invisible to breeders and shelters to plan daily care.',
+      whyIt: 'Basato sul tuo profilo attuale.',
+      whyEn: 'Based on your current profile.',
       ctaIt: 'Apri orientamento',
       ctaEn: 'Open orientation',
       targetRoute: 'orientation',
       icon: 'compass',
     });
-    cards.push({
-      id: 'disc-litters',
-      kind: 'litters',
-      titleIt: 'Cucciolate responsabili',
-      titleEn: 'Responsible litters',
-      subtitleIt:
-        'Esplora gli allevamenti verificati e i percorsi trasparenti per razza e regione.',
-      subtitleEn:
-        'Browse verified breeders and transparent litter timelines by breed and region.',
-      ctaIt: 'Esplora cucciolate',
-      ctaEn: 'Explore litters',
-      targetRoute: 'litters',
-      icon: 'paw_print',
-    });
+    if (!suppressCompetitorBreeders) {
+      cards.push({
+        id: 'disc-litters',
+        kind: 'litters',
+        categoryBadgeIt: 'Cucciolate',
+        categoryBadgeEn: 'Litters',
+        titleIt: 'Cucciolate responsabili',
+        titleEn: 'Responsible litters',
+        subtitleIt:
+          'Esplora gli allevamenti verificati e i percorsi trasparenti per razza e regione.',
+        subtitleEn:
+          'Browse verified breeders and transparent litter timelines by breed and region.',
+        whyIt: 'Basato sulla tua fase di ricerca.',
+        whyEn: 'Based on your discovery stage.',
+        ctaIt: 'Esplora cucciolate',
+        ctaEn: 'Explore litters',
+        targetRoute: 'litters',
+        icon: 'paw_print',
+      });
+    }
     cards.push({
       id: 'disc-adoptions',
       kind: 'adoptions',
+      categoryBadgeIt: 'KineXa Adozioni',
+      categoryBadgeEn: 'KineXa Adoptions',
       titleIt: 'Adozioni consapevoli',
       titleEn: 'Thoughtful adoptions',
       subtitleIt:
         'Scopri cani seguiti da rifugi e associazioni con preaffidi accompagnati.',
       subtitleEn:
         'Discover dogs cared for by shelters and rescues with guided pre-adoption.',
+      whyIt: 'Basato sul tuo profilo attuale.',
+      whyEn: 'Based on your current profile.',
       ctaIt: 'Vedi adozioni',
       ctaEn: 'View adoptions',
       targetRoute: 'adoptions',
@@ -1230,12 +2070,16 @@ export const getPersonalizedDiscoverySuggestions = (params: {
     cards.push({
       id: 'disc-activities',
       kind: 'events',
+      categoryBadgeIt: 'Attività',
+      categoryBadgeEn: 'Activities',
       titleIt: 'Attività ed esperienze sul territorio',
       titleEn: 'Local field activities & workshops',
       subtitleIt:
         'Unisciti a stage confermati con il tuo cane o esprimi interesse nella tua città.',
       subtitleEn:
         'Join confirmed workshops with your dog or share local demand in your city.',
+      whyIt: 'Perché gestisci la scheda di un cane.',
+      whyEn: 'Because you manage a dog profile.',
       ctaIt: 'Esplora attività',
       ctaEn: 'Browse activities',
       targetRoute: 'events',
@@ -1246,6 +2090,8 @@ export const getPersonalizedDiscoverySuggestions = (params: {
   cards.push({
     id: 'disc-academy',
     kind: 'academy',
+    categoryBadgeIt: 'KineXa Academy',
+    categoryBadgeEn: 'KineXa Academy',
     titleIt: params.hasPersonalDog
       ? 'KineXa Academy · Percorsi pratici'
       : 'KineXa Academy · Preparazione all’arrivo',
@@ -1258,6 +2104,8 @@ export const getPersonalizedDiscoverySuggestions = (params: {
     subtitleEn: params.hasPersonalDog
       ? 'Modules on canine body language, scent tracking, and real-life recall.'
       : 'Introductory courses on calm routines, rest, and gentle socialization.',
+    whyIt: 'Formazione consigliata per la tua fase.',
+    whyEn: 'Recommended learning for your stage.',
     ctaIt: 'Vai all’Academy',
     ctaEn: 'Open Academy',
     targetRoute: 'academy',
@@ -1334,6 +2182,14 @@ export const buildPersonalizedDashboardModel = (
     adoptionListings: state.adoptionListings,
   });
 
+  const rawAccountPrefs =
+    state.personalizationPreferencesByAccount?.[account.id] ?? null;
+  const preferences = rawAccountPrefs
+    ? sanitizePersonalizationPreferences(rawAccountPrefs)
+    : null;
+  const hasActivePreferences = hasActivePersonalizationPreferences(preferences);
+  const shouldShowOnboardingPrompt = shouldShowContextualOnboarding(preferences);
+
   const orientation = state.orientationByAccount[account.id];
   const personas = deriveAccountPersonas({
     account,
@@ -1398,13 +2254,58 @@ export const buildPersonalizedDashboardModel = (
     hasPersonalRequests:
       requests.activeCollectiveCount + requests.activeIndividualCount > 0,
     hasWorkspaces,
+    preferences,
   });
+
+  const hasActiveApplicationProcess =
+    personalBreederApps.active.length > 0 || personalAdoptionApps.length > 0;
 
   const discoverySuggestions = getPersonalizedDiscoverySuggestions({
     primaryPersona: personas.primaryPersona,
     hasPersonalDog: personas.hasPersonalDog,
     hasOrientationStarted: Boolean(orientation),
+    preferences,
+    hasActiveApplicationProcess,
+    hasWorkspaces,
   });
+
+  const primaryPathDescriptor = preferences?.primaryPath
+    ? PERSONALIZATION_PATH_OPTIONS.find((p) => p.id === preferences.primaryPath)
+    : undefined;
+  const interestLabelsIt = (preferences?.interests || [])
+    .map(
+      (id) => PERSONALIZATION_INTEREST_OPTIONS.find((o) => o.id === id)?.labelIt
+    )
+    .filter(Boolean) as string[];
+  const interestLabelsEn = (preferences?.interests || [])
+    .map(
+      (id) => PERSONALIZATION_INTEREST_OPTIONS.find((o) => o.id === id)?.labelEn
+    )
+    .filter(Boolean) as string[];
+
+  const personalizationSummaryIt =
+    hasActivePreferences && (primaryPathDescriptor || interestLabelsIt.length > 0)
+      ? [
+          primaryPathDescriptor ? `Percorso: ${primaryPathDescriptor.labelIt}` : null,
+          interestLabelsIt.length > 0
+            ? `Interessi: ${interestLabelsIt.slice(0, 3).join(', ')}`
+            : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : undefined;
+
+  const personalizationSummaryEn =
+    hasActivePreferences && (primaryPathDescriptor || interestLabelsEn.length > 0)
+      ? [
+          primaryPathDescriptor ? `Path: ${primaryPathDescriptor.labelEn}` : null,
+          interestLabelsEn.length > 0
+            ? `Interests: ${interestLabelsEn.slice(0, 3).join(', ')}`
+            : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : undefined;
 
   const greetingMap: Record<DashboardPersonaKind, {it: string; en: string}> = {
     family_with_dog: {
@@ -1436,6 +2337,11 @@ export const buildPersonalizedDashboardModel = (
   return {
     account,
     personas,
+    preferences,
+    hasActivePreferences,
+    shouldShowOnboardingPrompt,
+    personalizationSummaryIt,
+    personalizationSummaryEn,
     greetingSubtitleIt: personas.isMultiRole
       ? 'Panoramica personalizzata tra la tua vita personale e i tuoi ambienti abilitati.'
       : greetingMap[personas.primaryPersona].it,

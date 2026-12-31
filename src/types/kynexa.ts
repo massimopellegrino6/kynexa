@@ -521,6 +521,44 @@ export type WorkspaceEnvironmentId =
   | 'breeder'
   | 'adoption';
 
+export type PersonalizationPathId =
+  | 'already_have_dog'
+  | 'seeking_dog'
+  | 'want_to_adopt'
+  | 'preparing_for_dog'
+  | 'want_to_learn'
+  | 'professional'
+  | 'organization_member';
+
+export type PersonalizationDogSituation =
+  | 'has_dogs'
+  | 'no_dog_yet'
+  | 'considering_dog'
+  | 'collaborates_with_org'
+  | 'works_with_dogs'
+  | 'prefer_not_to_say';
+
+export type PersonalizationInterestId =
+  | 'academy'
+  | 'adoptions'
+  | 'litters'
+  | 'activities'
+  | 'orientation'
+  | 'kinexa_life'
+  | 'dog_growth_care'
+  | 'professional_work'
+  | 'volunteering';
+
+export interface PersonalizationPreferences {
+  primaryPath: PersonalizationPathId | null;
+  secondaryPaths: PersonalizationPathId[];
+  dogSituation: PersonalizationDogSituation;
+  interests: PersonalizationInterestId[];
+  completed: boolean;
+  skipped: boolean;
+  updatedAt: string | null;
+}
+
 export interface SearchFilters {
   discipline: string;
   city: string;
@@ -553,6 +591,10 @@ export interface KynexaState {
   activeAccountId: string;
   demoAuthenticated?: boolean;
   accounts: Record<string, DemoAccount>;
+  personalizationPreferencesByAccount?: Record<
+    string,
+    PersonalizationPreferences
+  >;
   dogs: DogProfile[];
   stageDemands: StageDemand[];
   stageProposals: StageProposal[];

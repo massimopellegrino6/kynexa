@@ -1,4 +1,4 @@
-import React, {useMemo} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {
   ArrowRight,
   Compass,
@@ -8,7 +8,10 @@ import {
   Lock,
   PawPrint,
   ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
   Users,
+  X,
 } from 'lucide-react';
 import {useKynexa} from '../../context/KynexaContext';
 import {getAdoptionApplicationStatusLabel} from '../../utils/adoptionUtils';
@@ -16,6 +19,8 @@ import {
   buildPersonalizedDashboardModel,
   type DashboardSectionId,
 } from '../../utils/personalizedExperienceSelectors';
+import {AccountSettingsModal} from './AccountSettingsModal';
+import {OnboardingPreferencesWizard} from './OnboardingPreferencesWizard';
 import {PersonalActivityCard} from './PersonalActivityCard';
 import {PersonalDogCard} from './PersonalDogCard';
 import {PersonalPrioritySection} from './PersonalPrioritySection';
@@ -35,12 +40,24 @@ export const PersonalizedDashboard: React.FC<PersonalizedDashboardProps> = ({
     state,
     nav,
     activeAccount,
+    activeAccountPreferences,
+    savePersonalizationPreferences,
+    skipPersonalizationOnboarding,
     selectedWorkspaceEnvironment,
     setSelectedWorkspaceEnvironment,
     navigate,
     openCourseDetail,
   } = useKynexa();
   const isIt = state.language === 'it';
+  const [wizardOpen, setWizardOpen] = useState(false);
+  const [preferencesModalOpen, setPreferencesModalOpen] = useState(false);
+  const [dismissedSuggestionIds, setDismissedSuggestionIds] = useState<
+    string[]
+  >([]);
+
+  useEffect(() => {
+    setDismissedSuggestionIds([]);
+  }, [activeAccount.id]);
 
   const effectiveMode: 'for_you' | 'personal' =
     mode ||
@@ -798,7 +815,10 @@ export const PersonalizedDashboard: React.FC<PersonalizedDashboardProps> = ({
         );
       }
 
-      case 'discovery_learning':
+      case 'discovery_learning': {
+        const visibleSuggestions = model.discoverySuggestions.filter(
+          (card) => !dismissedSuggestionIds.includes(card.id)
+        );
         return (
           <PersonalPrioritySection
             key="discovery_learning"
@@ -807,61 +827,130 @@ export const PersonalizedDashboard: React.FC<PersonalizedDashboardProps> = ({
             title={
               isIt ? 'Consigliati per la tua fase' : 'Recommended for your stage'
             }
+            actionLabel={
+              dismissedSuggestionIds.length > 0
+                ? isIt
+                  ? 'Mostra suggerimenti nascosti'
+                  : 'Restore hidden suggestions'
+                : isIt
+                ? 'Le mie preferenze'
+                : 'My preferences'
+            }
+            onAction={() => {
+              if (dismissedSuggestionIds.length > 0) {
+                setDismissedSuggestionIds([]);
+              } else {
+                setPreferencesModalOpen(true);
+              }
+            }}
           >
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {model.discoverySuggestions.map((card) => (
-                <div
-                  key={card.id}
-                  className="kynexa-card-light p-4 sm:p-5 flex flex-col justify-between gap-4"
+            {visibleSuggestions.length === 0 ? (
+              <div className="kynexa-card-light p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="text-xs text-[#485361]">
+                  {isIt
+                    ? 'Hai nascosto i suggerimenti contestuali per questa sessione.'
+                    : 'You hid contextual suggestions for this session.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setDismissedSuggestionIds([])}
+                  className="px-3.5 py-2 rounded-[10px] border border-[#626D7B] bg-white hover:bg-[#E8EBEF] text-[#171D26] text-xs font-semibold cursor-pointer min-h-[38px] self-start sm:self-auto"
                 >
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2">
-                      <span className="w-8 h-8 rounded-[10px] bg-[#E8EBEF] flex items-center justify-center shrink-0">
-                        <NavIcon
-                          name={card.icon}
-                          className="w-4 h-4 text-[#963818]"
-                        />
-                      </span>
-                      <h3 className="text-sm font-display font-bold text-[#171D26]">
-                        {isIt ? card.titleIt : card.titleEn}
-                      </h3>
-                    </div>
-                    <p className="text-xs text-[#485361] leading-relaxed">
-                      {isIt ? card.subtitleIt : card.subtitleEn}
-                    </p>
-                    {card.kind === 'orientation' && (
-                      <p className="text-[11px] text-[#485361] flex items-center gap-1 pt-0.5">
-                        <Lock
-                          className="w-3 h-3 text-[#963818] shrink-0"
-                          aria-hidden="true"
-                        />
-                        <span>
-                          {isIt
-                            ? `Privato · ${model.orientationCompletedDays}/${model.orientationTotalDays} giorni`
-                            : `Private · ${model.orientationCompletedDays}/${model.orientationTotalDays} days`}
-                        </span>
-                      </p>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      navigate(
-                        card.targetRoute,
-                        card.detailId,
-                        card.prefilledFilters
-                      )
-                    }
-                    className="inline-flex items-center justify-between gap-2 px-3.5 py-2 rounded-[10px] border border-[#626D7B] bg-white hover:bg-[#E8EBEF] text-[#171D26] text-xs font-semibold cursor-pointer min-h-[40px] transition-colors"
+                  {isIt ? 'Ripristina suggerimenti' : 'Restore suggestions'}
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {visibleSuggestions.map((card) => (
+                  <div
+                    key={card.id}
+                    className="kynexa-card-light p-4 sm:p-5 flex flex-col justify-between gap-4 relative"
                   >
-                    <span>{isIt ? card.ctaIt : card.ctaEn}</span>
-                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              ))}
-            </div>
+                    <div className="space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="space-y-1">
+                          {(card.categoryBadgeIt || card.categoryBadgeEn) && (
+                            <p className="kynexa-eyebrow text-[#963818]">
+                              {isIt ? card.categoryBadgeIt : card.categoryBadgeEn}
+                            </p>
+                          )}
+                          <div className="flex items-center gap-2">
+                            <span className="w-8 h-8 rounded-[10px] bg-[#E8EBEF] flex items-center justify-center shrink-0">
+                              <NavIcon
+                                name={card.icon}
+                                className="w-4 h-4 text-[#963818]"
+                              />
+                            </span>
+                            <h3 className="text-sm font-display font-bold text-[#171D26]">
+                              {isIt ? card.titleIt : card.titleEn}
+                            </h3>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDismissedSuggestionIds((prev) => [
+                              ...prev,
+                              card.id,
+                            ])
+                          }
+                          aria-label={
+                            isIt
+                              ? `Nascondi suggerimento: ${card.titleIt}`
+                              : `Dismiss suggestion: ${card.titleEn}`
+                          }
+                          className="p-1.5 rounded-lg text-[#626D7B] hover:text-[#171D26] hover:bg-[#E8EBEF] min-h-[32px] min-w-[32px] flex items-center justify-center cursor-pointer shrink-0"
+                        >
+                          <X className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+
+                      <p className="text-xs text-[#485361] leading-relaxed">
+                        {isIt ? card.subtitleIt : card.subtitleEn}
+                      </p>
+
+                      {(card.whyIt || card.whyEn) && (
+                        <p className="text-[11px] font-medium text-[#343D49] leading-snug pt-0.5">
+                          {isIt ? card.whyIt : card.whyEn}
+                        </p>
+                      )}
+
+                      {card.kind === 'orientation' && (
+                        <p className="text-[11px] text-[#485361] flex items-center gap-1 pt-0.5">
+                          <Lock
+                            className="w-3 h-3 text-[#963818] shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>
+                            {isIt
+                              ? `Privato · ${model.orientationCompletedDays}/${model.orientationTotalDays} giorni`
+                              : `Private · ${model.orientationCompletedDays}/${model.orientationTotalDays} days`}
+                          </span>
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigate(
+                          card.targetRoute,
+                          card.detailId,
+                          card.prefilledFilters
+                        )
+                      }
+                      className="inline-flex items-center justify-between gap-2 px-3.5 py-2 rounded-[10px] border border-[#626D7B] bg-white hover:bg-[#E8EBEF] text-[#171D26] text-xs font-semibold cursor-pointer min-h-[40px] transition-colors"
+                    >
+                      <span>{isIt ? card.ctaIt : card.ctaEn}</span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </PersonalPrioritySection>
         );
+      }
 
       default:
         return null;
@@ -902,43 +991,144 @@ export const PersonalizedDashboard: React.FC<PersonalizedDashboardProps> = ({
           </p>
         </div>
 
-        {/* Mode toggle between Per te and Area personale */}
-        <div
-          className="inline-flex items-center rounded-[12px] p-1 border border-[#D9DEE5] bg-white shrink-0 self-start sm:self-auto"
-          role="group"
-          aria-label={isIt ? 'Modalità panoramica' : 'Dashboard mode'}
-        >
+        {/* Mode toggle + Preferences button */}
+        <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
           <button
             type="button"
-            aria-pressed={effectiveMode === 'for_you'}
-            onClick={() => setSelectedWorkspaceEnvironment('for_you')}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-[9px] text-xs font-semibold min-h-[38px] cursor-pointer transition-colors ${
-              effectiveMode === 'for_you'
-                ? 'bg-[#171D26] text-[#F8F8F4]'
-                : 'text-[#485361] hover:text-[#171D26]'
-            }`}
+            onClick={() => setPreferencesModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] border border-[#D9DEE5] bg-white hover:border-[#963818] text-xs font-semibold text-[#171D26] min-h-[40px] cursor-pointer transition-colors"
           >
-            <Compass className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{isIt ? 'Per te' : 'For you'}</span>
+            <SlidersHorizontal
+              className="w-3.5 h-3.5 text-[#963818]"
+              aria-hidden="true"
+            />
+            <span>{isIt ? 'Le mie preferenze' : 'My preferences'}</span>
           </button>
-          <button
-            type="button"
-            aria-pressed={effectiveMode === 'personal'}
-            onClick={() => setSelectedWorkspaceEnvironment('personal')}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-[9px] text-xs font-semibold min-h-[38px] cursor-pointer transition-colors ${
-              effectiveMode === 'personal'
-                ? 'bg-[#171D26] text-[#F8F8F4]'
-                : 'text-[#485361] hover:text-[#171D26]'
-            }`}
+
+          <div
+            className="inline-flex items-center rounded-[12px] p-1 border border-[#D9DEE5] bg-white"
+            role="group"
+            aria-label={isIt ? 'Modalità panoramica' : 'Dashboard mode'}
           >
-            <PawPrint className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{isIt ? 'Area personale' : 'Personal area'}</span>
-          </button>
+            <button
+              type="button"
+              aria-pressed={effectiveMode === 'for_you'}
+              onClick={() => setSelectedWorkspaceEnvironment('for_you')}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-[9px] text-xs font-semibold min-h-[38px] cursor-pointer transition-colors ${
+                effectiveMode === 'for_you'
+                  ? 'bg-[#171D26] text-[#F8F8F4]'
+                  : 'text-[#485361] hover:text-[#171D26]'
+              }`}
+            >
+              <Compass className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{isIt ? 'Per te' : 'For you'}</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={effectiveMode === 'personal'}
+              onClick={() => setSelectedWorkspaceEnvironment('personal')}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-[9px] text-xs font-semibold min-h-[38px] cursor-pointer transition-colors ${
+                effectiveMode === 'personal'
+                  ? 'bg-[#171D26] text-[#F8F8F4]'
+                  : 'text-[#485361] hover:text-[#171D26]'
+              }`}
+            >
+              <PawPrint className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{isIt ? 'Area personale' : 'Personal area'}</span>
+            </button>
+          </div>
         </div>
       </header>
 
+      {/* Non-blocking contextual onboarding invitation on Per te */}
+      {effectiveMode === 'for_you' && model.shouldShowOnboardingPrompt && (
+        <section
+          aria-labelledby="onboarding-prompt-heading"
+          className="kynexa-card-light p-4 sm:p-5 border-l-4 border-l-[#FF6B35] flex flex-col md:flex-row md:items-center justify-between gap-4"
+        >
+          <div className="space-y-1 max-w-2xl">
+            <p className="kynexa-eyebrow text-[#963818] flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{isIt ? 'Personalizzazione facoltativa' : 'Optional personalization'}</span>
+            </p>
+            <h2
+              id="onboarding-prompt-heading"
+              className="text-base sm:text-lg font-display font-bold text-[#171D26]"
+            >
+              {isIt
+                ? 'Personalizziamo il tuo spazio KineXa'
+                : 'Personalize your KineXa space'}
+            </h2>
+            <p className="text-xs sm:text-sm text-[#485361] leading-relaxed">
+              {isIt
+                ? 'Scegli cosa ti interessa per vedere per prime le esperienze più utili per te. Puoi modificare queste preferenze in qualsiasi momento.'
+                : 'Choose what matters to you so the most useful experiences appear first. You can change these preferences at any time.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={skipPersonalizationOnboarding}
+              className="px-3.5 py-2.5 rounded-[10px] text-xs font-semibold text-[#485361] hover:text-[#171D26] hover:bg-[#E8EBEF] min-h-[40px] cursor-pointer"
+            >
+              {isIt ? 'Salta per ora' : 'Skip for now'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setWizardOpen(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[10px] bg-[#FF6B35] hover:bg-[#E65320] text-[#171D26] text-xs font-bold min-h-[40px] cursor-pointer transition-colors"
+            >
+              <span>{isIt ? 'Personalizza ora' : 'Personalize now'}</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Active preferences contextual indicator */}
+      {effectiveMode === 'for_you' &&
+        model.hasActivePreferences &&
+        (model.personalizationSummaryIt || model.personalizationSummaryEn) && (
+          <div className="px-4 py-2.5 rounded-xl bg-white border border-[#D9DEE5] flex flex-wrap items-center justify-between gap-2 text-xs">
+            <p className="text-[#343D49] font-medium">
+              {isIt
+                ? model.personalizationSummaryIt
+                : model.personalizationSummaryEn}
+            </p>
+            <button
+              type="button"
+              onClick={() => setPreferencesModalOpen(true)}
+              className="font-semibold text-[#963818] hover:underline cursor-pointer"
+            >
+              {isIt ? 'Modifica preferenze' : 'Edit preferences'}
+            </button>
+          </div>
+        )}
+
       {/* Dynamically prioritized sections */}
       {effectiveSectionOrder.map((secId) => renderSection(secId))}
+
+      <OnboardingPreferencesWizard
+        open={wizardOpen}
+        initialPreferences={activeAccountPreferences}
+        onClose={() => setWizardOpen(false)}
+        onSkip={() => {
+          skipPersonalizationOnboarding();
+          setWizardOpen(false);
+        }}
+        onSave={(input) => {
+          savePersonalizationPreferences(input);
+          setWizardOpen(false);
+        }}
+      />
+
+      <AccountSettingsModal
+        open={preferencesModalOpen}
+        onClose={() => setPreferencesModalOpen(false)}
+        authorizedEnvironments={model.authorizedEnvironments}
+        initialTab="preferences"
+        onRestartOnboarding={() => setWizardOpen(true)}
+      />
     </div>
   );
 };

@@ -1,5 +1,12 @@
 import React, {useMemo, useState} from 'react';
-import {ArrowLeft, Compass, LogOut, Settings, X} from 'lucide-react';
+import {
+  ArrowLeft,
+  Compass,
+  LogOut,
+  Settings,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
 import {useKynexa} from '../../context/KynexaContext';
 import {copy} from '../../i18n/translations';
 import {getActiveWorkspaceArea} from '../../navigation/navigationSelectors';
@@ -14,6 +21,7 @@ import {
 } from '../../utils/professionalWorkspaceSelectors';
 import {AccountSettingsModal} from '../account/AccountSettingsModal';
 import {DemoAuthGate} from '../account/DemoAuthGate';
+import {OnboardingPreferencesWizard} from '../account/OnboardingPreferencesWizard';
 import {PersonalWorkspaceNav} from '../account/PersonalWorkspaceNav';
 import {WorkspaceSwitcher} from '../account/WorkspaceSwitcher';
 import {BrandMark} from '../BrandMark';
@@ -32,6 +40,9 @@ export const WorkspaceLayout: React.FC<{children: React.ReactNode}> = ({
     state,
     nav,
     activeAccount,
+    activeAccountPreferences,
+    savePersonalizationPreferences,
+    skipPersonalizationOnboarding,
     isAuthenticated,
     toast,
     clearToast,
@@ -45,6 +56,10 @@ export const WorkspaceLayout: React.FC<{children: React.ReactNode}> = ({
   const isIt = state.language === 'it';
   const activeArea = getActiveWorkspaceArea(nav.route);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<'preferences' | 'account'>(
+    'account'
+  );
+  const [wizardOpen, setWizardOpen] = useState(false);
 
   const dashboardModel = useMemo(
     () => buildPersonalizedDashboardModel(state, activeAccount),
@@ -440,11 +455,29 @@ export const WorkspaceLayout: React.FC<{children: React.ReactNode}> = ({
               </>
             )}
 
-            {/* Settings & Logout */}
+            {/* Preferences, Settings & Logout */}
             <div className="space-y-2">
               <button
                 type="button"
-                onClick={() => setSettingsOpen(true)}
+                onClick={() => {
+                  setSettingsTab('preferences');
+                  setSettingsOpen(true);
+                }}
+                className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-[#D9DEE5] bg-white hover:border-[#963818] text-xs font-semibold text-[#343D49] hover:text-[#171D26] min-h-[42px] cursor-pointer transition-colors"
+              >
+                <SlidersHorizontal
+                  className="w-3.5 h-3.5 text-[#963818]"
+                  aria-hidden="true"
+                />
+                <span>{isIt ? 'Le mie preferenze' : 'My preferences'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSettingsTab('account');
+                  setSettingsOpen(true);
+                }}
                 className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-[#D9DEE5] bg-white hover:border-[#963818] text-xs font-semibold text-[#343D49] hover:text-[#171D26] min-h-[42px] cursor-pointer transition-colors"
               >
                 <Settings className="w-3.5 h-3.5 text-[#963818]" aria-hidden="true" />
@@ -507,13 +540,36 @@ export const WorkspaceLayout: React.FC<{children: React.ReactNode}> = ({
         environments={authorizedEnvironments}
         activeEnvironment={effectiveActiveEnv}
         onSelectEnvironment={setSelectedWorkspaceEnvironment}
-        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenPreferences={() => {
+          setSettingsTab('preferences');
+          setSettingsOpen(true);
+        }}
+        onOpenSettings={() => {
+          setSettingsTab('account');
+          setSettingsOpen(true);
+        }}
       />
 
       <AccountSettingsModal
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         authorizedEnvironments={authorizedEnvironments}
+        initialTab={settingsTab}
+        onRestartOnboarding={() => setWizardOpen(true)}
+      />
+
+      <OnboardingPreferencesWizard
+        open={wizardOpen}
+        initialPreferences={activeAccountPreferences}
+        onClose={() => setWizardOpen(false)}
+        onSkip={() => {
+          skipPersonalizationOnboarding();
+          setWizardOpen(false);
+        }}
+        onSave={(input) => {
+          savePersonalizationPreferences(input);
+          setWizardOpen(false);
+        }}
       />
     </div>
   );

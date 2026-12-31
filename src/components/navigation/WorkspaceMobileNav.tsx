@@ -1,6 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
-import {ArrowLeft, Check, LogOut, Settings, X} from 'lucide-react';
+import {ArrowLeft, Check, LogOut, Settings, SlidersHorizontal, X} from 'lucide-react';
 import {useKynexa} from '../../context/KynexaContext';
 import {
   getWorkspaceMobileBottomNavItems,
@@ -14,6 +14,7 @@ interface WorkspaceMobileNavProps {
   environments: WorkspaceEnvironmentSummary[];
   activeEnvironment: WorkspaceEnvironmentId;
   onSelectEnvironment: (envId: WorkspaceEnvironmentId) => void;
+  onOpenPreferences?: () => void;
   onOpenSettings: () => void;
 }
 
@@ -21,6 +22,7 @@ export const WorkspaceMobileNav: React.FC<WorkspaceMobileNavProps> = ({
   environments,
   activeEnvironment,
   onSelectEnvironment,
+  onOpenPreferences,
   onOpenSettings,
 }) => {
   const {state, nav, navigate, logout} = useKynexa();
@@ -269,8 +271,29 @@ export const WorkspaceMobileNav: React.FC<WorkspaceMobileNavProps> = ({
                 </div>
               </div>
 
-              {/* Impostazioni & Esci */}
+              {/* Preferenze, Impostazioni & Esci */}
               <div className="pt-2 border-t border-[#D9DEE5] space-y-2">
+                {onOpenPreferences && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onOpenPreferences();
+                    }}
+                    className="w-full flex items-center justify-between gap-2 px-3.5 py-3 rounded-xl bg-white border border-[#D9DEE5] hover:border-[#963818] text-sm font-semibold text-[#171D26] min-h-[46px] cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-2.5">
+                      <SlidersHorizontal
+                        className="w-4 h-4 text-[#963818]"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {isIt ? 'Le mie preferenze' : 'My preferences'}
+                      </span>
+                    </span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={() => {

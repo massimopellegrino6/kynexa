@@ -2,7 +2,7 @@ import {
   ADOPTION_DEMO_ACCOUNTS,
   buildAdoptionSeedDataset,
 } from '../data/adoptionSeed';
-import type {KynexaState} from '../types/kynexa';
+import type {KynexaState, PersonalizationPreferences} from '../types/kynexa';
 import {getCurrentIsoDate} from './dateUtils';
 import {buildLitterSlug, ensureLitterCommunityForLitter} from './litterUtils';
 import {DEFAULT_VISIBILITY_SETTINGS} from './litterPermissions';
@@ -78,6 +78,25 @@ export const migrateKynexaState = (raw: unknown): KynexaState | null => {
     ...candidate.accounts,
   };
 
+  const rawPrefs = candidate.personalizationPreferencesByAccount;
+  const sanitizedPrefs: Record<string, PersonalizationPreferences> = {};
+  if (rawPrefs && typeof rawPrefs === 'object') {
+    for (const [accId, pref] of Object.entries(rawPrefs)) {
+      if (!pref || typeof pref !== 'object') continue;
+      sanitizedPrefs[accId] = {
+        primaryPath: pref.primaryPath ?? null,
+        secondaryPaths: Array.isArray(pref.secondaryPaths)
+          ? pref.secondaryPaths
+          : [],
+        dogSituation: pref.dogSituation || 'prefer_not_to_say',
+        interests: Array.isArray(pref.interests) ? pref.interests : [],
+        completed: Boolean(pref.completed),
+        skipped: Boolean(pref.skipped),
+        updatedAt: typeof pref.updatedAt === 'string' ? pref.updatedAt : null,
+      };
+    }
+  }
+
   return {
     ...(candidate as KynexaState),
     schemaVersion: CURRENT_SCHEMA_VERSION,
@@ -86,6 +105,7 @@ export const migrateKynexaState = (raw: unknown): KynexaState | null => {
         ? candidate.demoAuthenticated
         : true,
     accounts: mergedAccounts,
+    personalizationPreferencesByAccount: sanitizedPrefs,
     dogs: migratedDogs,
     litters: migratedLitters,
     litterCommunities: communities,

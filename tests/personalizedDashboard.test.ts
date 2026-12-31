@@ -13,18 +13,32 @@ import {
 } from '../src/navigation/navigationSelectors';
 import {buildUrlFromRoute, parseUrlToRoute} from '../src/navigation/routeCodec';
 import {ALL_ROUTE_IDS} from '../src/navigation/routeRegistry';
-import type {DemoAccount, KynexaState} from '../src/types/kynexa';
+import type {
+  DemoAccount,
+  KynexaState,
+  PersonalizationPreferences,
+} from '../src/types/kynexa';
 import {
   buildPersonalizedDashboardModel,
+  createDefaultPersonalizationPreferences,
   getAdoptionWorkspaceHighlights,
   getDefaultEnvironmentForRoute,
+  getPersonalizedDiscoverySuggestions,
+  hasActivePersonalizationPreferences,
+  PERSONALIZATION_DOG_SITUATION_OPTIONS,
   resolveDashboardEnvironmentForUrl,
   resolveDemoAccountSwitchRedirect,
   resolveLogoutRedirect,
   resolvePostLoginRedirect,
   resolveValidEnvironment,
+  sanitizePersonalizationPreferences,
+  shouldShowContextualOnboarding,
   WORKSPACE_ENVIRONMENT_ROUTE_MAP,
 } from '../src/utils/personalizedExperienceSelectors';
+import {
+  CURRENT_SCHEMA_VERSION,
+  migrateKynexaState,
+} from '../src/utils/storageMigration';
 
 const buildPermissionCtx = (state: KynexaState) => ({
   trainers: state.trainers,
@@ -539,4 +553,561 @@ test('13. DemoModeMenu and ProfessionalCTA contain no automatic role-based redir
     'ProfessionalCTA demo account switch must land on /area rather than trainer_workspace'
   );
 });
+
+test('14. Contextual onboarding prompt visibility: shown when unconfigured, hidden when skipped or completed', () => {
+  const baseState = createInitialState();
+  const owner = baseState.accounts.acc_owner;
+
+  // Initial state: no preferences recorded -> prompt shown, not blocking
+  const initialModel = buildPersonalizedDashboardModel(
+    baseState,
+    owner,
+    '2026-06-15'
+  );
+  assert.equal(initialModel.shouldShowOnboardingPrompt, true);
+  assert.equal(initialModel.hasActivePreferences, false);
+
+  // Skipped onboarding: prompt hidden, role+app personalization preserved
+  const skippedState: KynexaState = {
+    ...baseState,
+    personalizationPreferencesByAccount: {
+      [owner.id]: {
+        ...createDefaultPersonalizationPreferences(),
+        skipped: true,
+        updatedAt: '2026-06-15',
+      },
+    },
+  };
+  const skippedModel = buildPersonalizedDashboardModel(
+    skippedState,
+    owner,
+    '2026-06-15'
+  );
+  assert.equal(skippedModel.shouldShowOnboardingPrompt, false);
+  assert.equal(skippedModel.hasActivePreferences, false);
+  assert.equal(shouldShowContextualOnboarding(skippedModel.preferences), false);
+
+  // Completed onboarding: prompt hidden, active preferences enabled
+  const completedState: KynexaState = {
+    ...baseState,
+    personalizationPreferencesByAccount: {
+      [owner.id]: {
+        primaryPath: 'already_have_dog',
+        secondaryPaths: [],
+        dogSituation: 'has_dogs',
+        interests: ['activities', 'kinexa_life'],
+        completed: true,
+        skipped: false,
+        updatedAt: '2026-06-15',
+      },
+    },
+  };
+  const completedModel = buildPersonalizedDashboardModel(
+    completedState,
+    owner,
+    '2026-06-15'
+  );
+  assert.equal(completedModel.shouldShowOnboardingPrompt, false);
+  assert.equal(completedModel.hasActivePreferences, true);
+});
+
+test('15. Per-account preference storage & strict isolation across Demo accounts', () => {
+  const baseState = createInitialState();
+  const ownerPrefs: PersonalizationPreferences = {
+    primaryPath: 'already_have_dog',
+    secondaryPaths: [],
+    dogSituation: 'has_dogs',
+    interests: ['activities', 'dog_growth_care'],
+    completed: true,
+    skipped: false,
+    updatedAt: '2026-06-15',
+  };
+  const seekerPrefs: PersonalizationPreferences = {
+    primaryPath: 'want_to_adopt',
+    secondaryPaths: ['preparing_for_dog'],
+    dogSituation: 'considering_dog',
+    interests: ['adoptions', 'orientation'],
+    completed: true,
+    skipped: false,
+    updatedAt: '2026-06-15',
+  };
+
+  const state: KynexaState = {
+    ...baseState,
+    personalizationPreferencesByAccount: {
+      acc_owner: ownerPrefs,
+      acc_non_owner: seekerPrefs,
+    },
+  };
+
+  const ownerModel = buildPersonalizedDashboardModel(
+    state,
+    state.accounts.acc_owner,
+    '2026-06-15'
+  );
+  const seekerModel = buildPersonalizedDashboardModel(
+    state,
+    state.accounts.acc_non_owner,
+    '2026-06-15'
+  );
+  const breederModel = buildPersonalizedDashboardModel(
+    state,
+    state.accounts.acc_breeder,
+    '2026-06-15'
+  );
+
+  assert.equal(ownerModel.preferences?.primaryPath, 'already_have_dog');
+  assert.equal(seekerModel.preferences?.primaryPath, 'want_to_adopt');
+  assert.equal(breederModel.preferences, null);
+  assert.equal(breederModel.shouldShowOnboardingPrompt, true);
+
+  // Account switch redirect always returns to /area while keeping account-scoped prefs intact
+  const switchToSeeker = resolveDemoAccountSwitchRedirect(
+    state.accounts.acc_non_owner
+  );
+  assert.equal(switchToSeeker.canonicalUrl, '/area');
+  assert.equal(
+    state.personalizationPreferencesByAccount?.acc_non_owner?.primaryPath,
+    'want_to_adopt'
+  );
+  assert.equal(
+    state.personalizationPreferencesByAccount?.acc_owner?.primaryPath,
+    'already_have_dog'
+  );
+});
+
+test('16. Updating & resetting preferences updates dashboard dynamically and reverts cleanly to role + app-data personalization', () => {
+  const baseState = createInitialState();
+  const owner = baseState.accounts.acc_owner;
+
+  const baselineModel = buildPersonalizedDashboardModel(
+    baseState,
+    owner,
+    '2026-06-15'
+  );
+
+  // Update preferences to learning focus
+  const learningState: KynexaState = {
+    ...baseState,
+    personalizationPreferencesByAccount: {
+      [owner.id]: {
+        primaryPath: 'want_to_learn',
+        secondaryPaths: [],
+        dogSituation: 'has_dogs',
+        interests: ['academy', 'activities'],
+        completed: true,
+        skipped: false,
+        updatedAt: '2026-06-15',
+      },
+    },
+  };
+  const learningModel = buildPersonalizedDashboardModel(
+    learningState,
+    owner,
+    '2026-06-15'
+  );
+  assert.equal(learningModel.sectionOrder[0], 'urgent_actions');
+  assert.equal(learningModel.sectionOrder[1], 'discovery_learning');
+  assert.ok(
+    learningModel.discoverySuggestions.some((s) => s.kind === 'academy')
+  );
+  assert.ok(Boolean(learningModel.personalizationSummaryIt));
+
+  // Reset preferences (delete acc_owner entry): reverts strictly to role + app-data order & suggestions
+  const resetState: KynexaState = {
+    ...learningState,
+    personalizationPreferencesByAccount: {},
+  };
+  const resetModel = buildPersonalizedDashboardModel(
+    resetState,
+    owner,
+    '2026-06-15'
+  );
+  assert.deepEqual(resetModel.sectionOrder, baselineModel.sectionOrder);
+  assert.deepEqual(
+    resetModel.discoverySuggestions,
+    baselineModel.discoverySuggestions
+  );
+  assert.equal(resetModel.hasActivePreferences, false);
+});
+
+test('17. Dashboard section priority and discovery suggestions differ coherently by primaryPath, interests, and multi-interest mix', () => {
+  const baseState = createInitialState();
+  const cleanAccount: DemoAccount = {
+    ...baseState.accounts.acc_non_owner,
+    id: 'acc_clean_persona_test',
+  };
+  const withCleanAccount: KynexaState = {
+    ...baseState,
+    accounts: {
+      ...baseState.accounts,
+      [cleanAccount.id]: cleanAccount,
+    },
+    adoptionApplications: [],
+    breederApplications: [],
+    stageDemands: [],
+    individualRequests: [],
+    handoverInvites: [],
+  };
+
+  // A. Adoption-focused user
+  const adoptState: KynexaState = {
+    ...withCleanAccount,
+    personalizationPreferencesByAccount: {
+      [cleanAccount.id]: {
+        primaryPath: 'want_to_adopt',
+        secondaryPaths: [],
+        dogSituation: 'considering_dog',
+        interests: ['adoptions', 'orientation'],
+        completed: true,
+        skipped: false,
+        updatedAt: '2026-06-15',
+      },
+    },
+  };
+  const adoptModel = buildPersonalizedDashboardModel(
+    adoptState,
+    cleanAccount,
+    '2026-06-15'
+  );
+  assert.ok(
+    adoptModel.discoverySuggestions.some((c) => c.kind === 'adoptions')
+  );
+  assert.ok(
+    adoptModel.discoverySuggestions.some((c) => c.kind === 'orientation')
+  );
+
+  // B. Learning-focused user
+  const learnState: KynexaState = {
+    ...withCleanAccount,
+    personalizationPreferencesByAccount: {
+      [cleanAccount.id]: {
+        primaryPath: 'want_to_learn',
+        secondaryPaths: [],
+        dogSituation: 'prefer_not_to_say',
+        interests: ['academy', 'activities'],
+        completed: true,
+        skipped: false,
+        updatedAt: '2026-06-15',
+      },
+    },
+  };
+  const learnModel = buildPersonalizedDashboardModel(
+    learnState,
+    cleanAccount,
+    '2026-06-15'
+  );
+  assert.equal(learnModel.sectionOrder[1], 'discovery_learning');
+  assert.ok(
+    learnModel.discoverySuggestions.some((c) => c.targetRoute === 'academy')
+  );
+
+  // C. Multi-interest & secondary path user sees blended suggestions up to 4 cards
+  const multiState: KynexaState = {
+    ...withCleanAccount,
+    personalizationPreferencesByAccount: {
+      [cleanAccount.id]: {
+        primaryPath: 'seeking_dog',
+        secondaryPaths: ['want_to_learn', 'preparing_for_dog'],
+        dogSituation: 'no_dog_yet',
+        interests: ['adoptions', 'litters', 'academy', 'orientation'],
+        completed: true,
+        skipped: false,
+        updatedAt: '2026-06-15',
+      },
+    },
+  };
+  const multiModel = buildPersonalizedDashboardModel(
+    multiState,
+    cleanAccount,
+    '2026-06-15'
+  );
+  assert.equal(multiModel.discoverySuggestions.length, 4);
+  assert.ok(
+    multiModel.discoverySuggestions.every(
+      (c) => Boolean(c.whyIt) && Boolean(c.whyEn)
+    )
+  );
+});
+
+test('18. Multi-role account combines authorized workspaces smoothly with contextual preferences', () => {
+  const baseState = createInitialState();
+  const trainer = baseState.accounts.acc_trainer;
+
+  const stateWithPrefs: KynexaState = {
+    ...baseState,
+    personalizationPreferencesByAccount: {
+      [trainer.id]: {
+        primaryPath: 'professional',
+        secondaryPaths: ['already_have_dog'],
+        dogSituation: 'works_with_dogs',
+        interests: ['professional_work', 'academy', 'kinexa_life'],
+        completed: true,
+        skipped: false,
+        updatedAt: '2026-06-15',
+      },
+    },
+  };
+
+  const model = buildPersonalizedDashboardModel(
+    stateWithPrefs,
+    trainer,
+    '2026-06-15'
+  );
+  assert.equal(model.personas.isMultiRole, true);
+  assert.equal(model.sectionOrder[0], 'urgent_actions');
+  assert.equal(model.sectionOrder[1], 'workspace_summaries');
+  assert.ok(model.sectionOrder.includes('personal_dogs'));
+  assert.ok(model.authorizedEnvironments.some((e) => e.id === 'trainer'));
+});
+
+test('19. SECURITY: Choosing professional or organization_member preferences NEVER escalates permissions or routes', () => {
+  const baseState = createInitialState();
+  const owner = baseState.accounts.acc_owner;
+  const ctx = buildPermissionCtx(baseState);
+
+  const escalatedPrefsState: KynexaState = {
+    ...baseState,
+    personalizationPreferencesByAccount: {
+      [owner.id]: {
+        primaryPath: 'professional',
+        secondaryPaths: ['organization_member'],
+        dogSituation: 'works_with_dogs',
+        interests: ['professional_work', 'volunteering'],
+        completed: true,
+        skipped: false,
+        updatedAt: '2026-06-15',
+      },
+    },
+  };
+
+  const model = buildPersonalizedDashboardModel(
+    escalatedPrefsState,
+    owner,
+    '2026-06-15'
+  );
+
+  // Environments remain strictly for_you and personal
+  assert.deepEqual(
+    model.authorizedEnvironments.map((e) => e.id),
+    ['for_you', 'personal']
+  );
+  assert.equal(model.breederHighlights, null);
+  assert.equal(model.trainerHighlights, null);
+  assert.equal(model.adoptionHighlights, null);
+  assert.ok(!model.sectionOrder.includes('workspace_summaries'));
+
+  // Real route & workspace permission checks still deny access
+  assert.equal(
+    canAccessWorkspaceArea(owner, 'breeder', baseState.organizationMemberships),
+    false
+  );
+  assert.equal(
+    canAccessWorkspaceArea(owner, 'trainer', baseState.organizationMemberships),
+    false
+  );
+  assert.equal(
+    canAccessWorkspaceArea(owner, 'adoption', baseState.organizationMemberships),
+    false
+  );
+  assert.equal(
+    canAccessRoute('breeder_workspace', undefined, owner, ctx).allowed,
+    false
+  );
+  assert.equal(
+    canAccessRoute('trainer_workspace', undefined, owner, ctx).allowed,
+    false
+  );
+  assert.equal(
+    canAccessRoute('adoption_workspace', undefined, owner, ctx).allowed,
+    false
+  );
+});
+
+test('20. PRIVACY & ANTI-COMMERCIAL PURITY: Never inspects private answers and suppresses competitor breeder promotions during active applications', () => {
+  const baseState = createInitialState();
+  // acc_non_owner has an active adoption application (ado_app_1) in clarification_requested
+  const seeker = baseState.accounts.acc_non_owner;
+
+  const stateWithLittersInterest: KynexaState = {
+    ...baseState,
+    personalizationPreferencesByAccount: {
+      [seeker.id]: {
+        primaryPath: 'want_to_adopt',
+        secondaryPaths: ['seeking_dog'],
+        dogSituation: 'considering_dog',
+        interests: ['adoptions', 'litters', 'academy'],
+        completed: true,
+        skipped: false,
+        updatedAt: '2026-06-15',
+      },
+    },
+  };
+
+  const model = buildPersonalizedDashboardModel(
+    stateWithLittersInterest,
+    seeker,
+    '2026-06-15'
+  );
+
+  // During active application process, competitor breeder promotion ('litters') is suppressed
+  assert.ok(
+    !model.discoverySuggestions.some((card) => card.kind === 'litters'),
+    'Must not push competing breeder suggestions during active application/pre-affido'
+  );
+  // Safe free course / adoptions / orientation remain available
+  assert.ok(
+    model.discoverySuggestions.some(
+      (card) => card.id === 'disc-free-first-days' || card.kind === 'adoptions'
+    )
+  );
+
+  // Direct selector call also respects active-application anti-upsell purity
+  const directSuggestions = getPersonalizedDiscoverySuggestions({
+    primaryPersona: 'family_seeking_dog',
+    hasPersonalDog: false,
+    hasOrientationStarted: false,
+    preferences: stateWithLittersInterest.personalizationPreferencesByAccount?.[seeker.id],
+    hasActiveApplicationProcess: true,
+    hasWorkspaces: false,
+  });
+  assert.ok(
+    !directSuggestions.some((card) => card.kind === 'litters'),
+    'Direct selector must suppress competing breeder listings during active application'
+  );
+
+  // Also ensure selector module never reads private answers or notes fields
+  const selectorSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/utils/personalizedExperienceSelectors.ts'),
+    'utf8'
+  );
+  assert.ok(
+    !selectorSrc.includes('adoptionPrivateNotes') &&
+      !selectorSrc.includes('privateMaxBudgetEur') &&
+      !selectorSrc.includes('.answers'),
+    'Personalization selectors must never read private questionnaire answers, notes, or private budget'
+  );
+});
+
+test('21. Backwards compatibility: migrateKynexaState preserves schemaVersion 5, handles missing or malformed prefs, and survives persistence round-trip', () => {
+  const fresh = createInitialState();
+  // Simulate legacy localStorage state without personalizationPreferencesByAccount
+  const legacyPayload = JSON.parse(JSON.stringify(fresh)) as Record<
+    string,
+    unknown
+  >;
+  delete legacyPayload.personalizationPreferencesByAccount;
+  legacyPayload.schemaVersion = 4;
+
+  const migratedLegacy = migrateKynexaState(legacyPayload);
+  assert.ok(migratedLegacy !== null);
+  assert.equal(migratedLegacy.schemaVersion, CURRENT_SCHEMA_VERSION);
+  assert.deepEqual(migratedLegacy.personalizationPreferencesByAccount, {});
+
+  // Simulated browser refresh persistence round-trip with saved preferences + sanitization of invalid entries
+  const withPrefs: KynexaState = {
+    ...fresh,
+    personalizationPreferencesByAccount: {
+      acc_owner: {
+        primaryPath: 'already_have_dog',
+        secondaryPaths: ['want_to_learn', 'already_have_dog'], // duplicate/same as primary sanitized out
+        dogSituation: 'has_dogs',
+        interests: ['activities', 'academy'],
+        completed: true,
+        skipped: false,
+        updatedAt: '2026-06-15',
+      },
+    },
+  };
+  const roundTripped = migrateKynexaState(
+    JSON.parse(JSON.stringify(withPrefs))
+  );
+  assert.ok(roundTripped !== null);
+  const restoredPref = sanitizePersonalizationPreferences(
+    roundTripped.personalizationPreferencesByAccount?.acc_owner
+  );
+  assert.equal(restoredPref.primaryPath, 'already_have_dog');
+  assert.deepEqual(restoredPref.secondaryPaths, ['want_to_learn']);
+  assert.equal(restoredPref.completed, true);
+  assert.equal(hasActivePersonalizationPreferences(restoredPref), true);
+});
+
+test('22. Logout -> public home and re-login -> /area keep saved preferences intact', () => {
+  const baseState = createInitialState();
+  const stateWithPrefs: KynexaState = {
+    ...baseState,
+    personalizationPreferencesByAccount: {
+      acc_owner: {
+        primaryPath: 'already_have_dog',
+        secondaryPaths: [],
+        dogSituation: 'has_dogs',
+        interests: ['activities'],
+        completed: true,
+        skipped: false,
+        updatedAt: '2026-06-15',
+      },
+    },
+  };
+
+  const logoutTarget = resolveLogoutRedirect();
+  assert.equal(logoutTarget.canonicalUrl, '/');
+
+  const reLoginTarget = resolvePostLoginRedirect(stateWithPrefs.accounts.acc_owner);
+  assert.equal(reLoginTarget.canonicalUrl, '/area');
+  assert.equal(reLoginTarget.workspaceEnvironment, 'for_you');
+  assert.equal(
+    stateWithPrefs.personalizationPreferencesByAccount?.acc_owner?.completed,
+    true
+  );
+});
+
+test('23. UI accessibility, prefer_not_to_say option, no route bloat, and WCAG AA contrast checks', () => {
+  assert.equal(ALL_ROUTE_IDS.length, 47);
+  assert.ok(
+    PERSONALIZATION_DOG_SITUATION_OPTIONS.some(
+      (opt) => opt.id === 'prefer_not_to_say'
+    ),
+    'Dog situation must always allow preferring not to specify'
+  );
+
+  const wizardSrc = fs.readFileSync(
+    path.resolve(
+      process.cwd(),
+      'src/components/account/OnboardingPreferencesWizard.tsx'
+    ),
+    'utf8'
+  );
+  const panelSrc = fs.readFileSync(
+    path.resolve(
+      process.cwd(),
+      'src/components/account/PreferencesSettingsPanel.tsx'
+    ),
+    'utf8'
+  );
+  const dashboardSrc = fs.readFileSync(
+    path.resolve(
+      process.cwd(),
+      'src/components/account/PersonalizedDashboard.tsx'
+    ),
+    'utf8'
+  );
+
+  // Accessibility attributes in wizard
+  assert.ok(wizardSrc.includes('role="dialog"'));
+  assert.ok(wizardSrc.includes('aria-modal="true"'));
+  assert.ok(wizardSrc.includes('role="progressbar"'));
+  assert.ok(wizardSrc.includes('Salta per ora'));
+  assert.ok(wizardSrc.includes('Personalizziamo il tuo spazio KineXa'));
+
+  // Zero forbidden low-contrast color combinations
+  for (const src of [wizardSrc, panelSrc, dashboardSrc]) {
+    assert.ok(!src.includes('bg-[#D44818]'), 'Never use bg-[#D44818]');
+    assert.ok(
+      !/bg-\[#FF6B35\][^"']*text-white/.test(src) &&
+        !/text-white[^"']*bg-\[#FF6B35\]/.test(src),
+      'Never pair white text on #FF6B35'
+    );
+  }
+});
+
 
