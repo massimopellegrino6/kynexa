@@ -133,35 +133,176 @@ import {
   validateApplicationQuestionnaireBinding,
   validateQuestionnaireAnswers,
 } from '../utils/questionnaireUtils';
+import {
+  resolveRuntimeConfig,
+  type KynexaDataSource,
+  type KynexaRuntimeConfig,
+} from '../config/runtimeConfig';
+import {
+  createDataAccessLayer,
+  type AdoptionVerticalSliceHydration,
+  type KynexaDataAccessLayer,
+  type RepositoryResult,
+} from '../services/repositories';
 import type {
   AdoptionApplication,
   AdoptionCareStatus,
   AdoptionDog,
   AdoptionListingStatus,
-  AdoptionOrganization,
   OrganizationMemberRole,
+  PublicAdoptionStatusView,
 } from '../types/adoptions';
 import {
-  activateLifeDogProfileFromAdoptionPure,
   canManageAdoptionOrg,
-  canOperateOnAdoptionApplication,
-  canTransitionApplicationStatus,
-  canTransitionCareStatus,
-  canTransitionListingStatus,
-  completeAdoptionPlacementPure,
-  forkOrGetAdoptionQuestionnaireDraft,
-  getMembershipForOrganization,
   makeAdoptionId,
-  markAdoptionDogReturnedPure,
-  submitAdoptionApplicationPure,
-  unsubscribeAdoptionFollowerPure,
-  upsertAdoptionFollowerPure,
   type SubmitAdoptionApplicationInput,
 } from '../utils/adoptionUtils';
 
 const STORAGE_KEY = 'kynexa_prototype_state_v1';
 const WORKSPACE_ENV_SESSION_KEY = 'kynexa_workspace_env_v1';
 const ACADEMY_PAGE_SIZE = 9;
+
+const resolveSafeRuntimeConfig = (): {
+  config: KynexaRuntimeConfig;
+  configError: string | null;
+} => {
+  try {
+    return {
+      config: resolveRuntimeConfig(),
+      configError: null,
+    };
+  } catch (err) {
+    return {
+      config: {
+        mode: 'demo',
+        dataSource: 'supabase_local',
+        supabaseUrl: '',
+        supabaseAnonKey: '',
+        localDemoAuthPassword: '',
+        features: {
+          supabasePersistence: true,
+          publicApplicationIntake: true,
+          turnstileCaptcha: false,
+          emailNotifications: false,
+        },
+      },
+      configError: err instanceof Error ? err.message : String(err),
+    };
+  }
+};
+
+const createEmptyAdoptionSliceState = (base: KynexaState): KynexaState => ({
+  ...base,
+  demoAuthenticated: false,
+  dogs: [],
+  personalizationPreferencesByAccount: {},
+  adoptionOrganizations: [],
+  organizationMemberships: [],
+  adoptionDogs: [],
+  adoptionListings: [],
+  adoptionApplications: [],
+  adoptionApplicationEvents: [],
+  adoptionPrivateNotes: [],
+  adoptionPlacements: [],
+  adoptionFollowers: [],
+  adoptionStoryUpdates: [],
+  adoptionQuestionnaires: [],
+  adoptionQuestionnaireAssignments: [],
+});
+
+const mergeHydratedSliceIntoState = (
+  prev: KynexaState,
+  hydrated: AdoptionVerticalSliceHydration
+): KynexaState => {
+  const seedAccounts = createInitialState().accounts;
+  const nextAccounts: Record<string, DemoAccount> = {...seedAccounts};
+
+  for (const membership of hydrated.organizationMemberships) {
+    if (nextAccounts[membership.accountId]) {
+      nextAccounts[membership.accountId] = {
+        ...nextAccounts[membership.accountId],
+        name: membership.displayName,
+      };
+      continue;
+    }
+    const matchingKey = Object.keys(nextAccounts).find(
+      (k) =>
+        nextAccounts[k].name.trim().toLowerCase() ===
+        membership.displayName.trim().toLowerCase()
+    );
+    if (matchingKey) {
+      const matched = nextAccounts[matchingKey];
+      delete nextAccounts[matchingKey];
+      nextAccounts[membership.accountId] = {
+        ...matched,
+        id: membership.accountId,
+        name: membership.displayName,
+      };
+    } else {
+      nextAccounts[membership.accountId] = {
+        id: membership.accountId,
+        name: membership.displayName,
+        email: `${membership.accountId}@local.invalid`,
+        contactHandle: membership.displayName,
+        city: '',
+        country: 'Italia',
+        languages: ['IT'],
+        roles: ['non_owner'],
+        activeRole: 'non_owner',
+        bioIt: '',
+        bioEn: '',
+      };
+    }
+  }
+
+  if (hydrated.authenticatedAccount) {
+    const authEmail = hydrated.authenticatedAccount.email.trim().toLowerCase();
+    for (const k of Object.keys(nextAccounts)) {
+      if (
+        k !== hydrated.authenticatedAccount.id &&
+        nextAccounts[k].email.trim().toLowerCase() === authEmail
+      ) {
+        delete nextAccounts[k];
+      }
+    }
+    nextAccounts[hydrated.authenticatedAccount.id] = hydrated.authenticatedAccount;
+  }
+
+  const nextPrefs = {...(prev.personalizationPreferencesByAccount || {})};
+  if (hydrated.authenticatedAccount) {
+    if (hydrated.personalizationPreferences) {
+      nextPrefs[hydrated.authenticatedAccount.id] =
+        hydrated.personalizationPreferences;
+    } else {
+      delete nextPrefs[hydrated.authenticatedAccount.id];
+    }
+  }
+
+  return {
+    ...prev,
+    accounts: nextAccounts,
+    activeAccountId: hydrated.authenticatedAccount
+      ? hydrated.authenticatedAccount.id
+      : nextAccounts[prev.activeAccountId]
+      ? prev.activeAccountId
+      : Object.keys(nextAccounts)[0] || prev.activeAccountId,
+    demoAuthenticated: Boolean(hydrated.authenticatedAccount),
+    dogs: hydrated.authenticatedAccount ? hydrated.lifeDogs : [],
+    personalizationPreferencesByAccount: nextPrefs,
+    adoptionOrganizations: hydrated.adoptionOrganizations,
+    organizationMemberships: hydrated.organizationMemberships,
+    adoptionDogs: hydrated.adoptionDogs,
+    adoptionListings: hydrated.adoptionListings,
+    adoptionApplications: hydrated.adoptionApplications,
+    adoptionApplicationEvents: hydrated.adoptionApplicationEvents,
+    adoptionPrivateNotes: hydrated.adoptionPrivateNotes,
+    adoptionPlacements: hydrated.adoptionPlacements,
+    adoptionFollowers: hydrated.adoptionFollowers,
+    adoptionStoryUpdates: hydrated.adoptionStoryUpdates,
+    adoptionQuestionnaires: hydrated.adoptionQuestionnaires,
+    adoptionQuestionnaireAssignments: hydrated.adoptionQuestionnaireAssignments,
+  };
+};
 
 export interface NavigationState {
   route: PageRoute;
@@ -201,12 +342,17 @@ interface KynexaContextValue {
   returnFromCourseDetail: () => void;
   setLanguage: (lang: Language) => void;
   isAuthenticated: boolean;
-  loginDemoAccount: (accountId: string) => void;
+  dataSource: KynexaDataSource;
+  dataSourceError: string | null;
+  isHydratingDataSource: boolean;
+  retrySupabaseSync: () => Promise<void>;
+  switchToLocalDemoFallback: () => void;
+  loginDemoAccount: (accountId: string) => Promise<void>;
   switchDemoAccount: (
     accountId: string,
     options?: {redirectToArea?: boolean}
-  ) => void;
-  logout: () => void;
+  ) => Promise<void>;
+  logout: () => Promise<void>;
   switchActiveRole: (role: Role) => void;
   toggleCumulativeRole: (role: Role) => void;
   resetDemo: () => void;
@@ -467,35 +613,46 @@ interface KynexaContextValue {
     accountId: string,
     patch: Partial<OrientationState>
   ) => void;
+  lookupAdoptionApplicationStatus: (params: {
+    referenceCode: string;
+    contactMatch: string;
+    dogId?: string;
+  }) => Promise<RepositoryResult<PublicAdoptionStatusView>>;
   submitAdoptionApplication: (
     input: SubmitAdoptionApplicationInput
-  ) => ActionResult & {application?: AdoptionApplication};
+  ) => Promise<ActionResult & {application?: AdoptionApplication}>;
   respondAdoptionClarification: (
     applicationId: string,
-    replyText: string
-  ) => ActionResult;
+    replyText: string,
+    lookupContext?: {referenceCode?: string; contactMatch?: string}
+  ) => Promise<ActionResult>;
   respondAdoptionProposal: (
     applicationId: string,
-    decision: 'accept' | 'decline'
-  ) => ActionResult;
-  withdrawAdoptionApplication: (applicationId: string) => ActionResult;
+    decision: 'accept' | 'decline',
+    lookupContext?: {referenceCode?: string; contactMatch?: string}
+  ) => Promise<ActionResult>;
+  withdrawAdoptionApplication: (
+    applicationId: string,
+    lookupContext?: {referenceCode?: string; contactMatch?: string}
+  ) => Promise<ActionResult>;
   activateAdoptionLifeProfile: (
-    applicationId: string
-  ) => ActionResult & {dogId?: string};
+    applicationId: string,
+    lookupContext?: {referenceCode?: string; contactMatch?: string}
+  ) => Promise<ActionResult & {dogId?: string}>;
   followAdoptionDogStory: (input: {
     dogId: string;
     organizationId: string;
     followerName: string;
     followerEmail: string;
-  }) => ActionResult;
+  }) => Promise<ActionResult>;
   unfollowAdoptionDogStory: (
     dogId: string,
     followerEmail: string
-  ) => ActionResult;
+  ) => Promise<ActionResult>;
   assignAdoptionVolunteer: (
     applicationId: string,
     volunteerAccountId: string
-  ) => ActionResult;
+  ) => Promise<ActionResult>;
   transitionAdoptionApplication: (
     applicationId: string,
     nextStatus:
@@ -516,16 +673,16 @@ interface KynexaContextValue {
       neutralMessageIt?: string;
       neutralMessageEn?: string;
     }
-  ) => ActionResult;
+  ) => Promise<ActionResult>;
   addAdoptionPrivateNote: (
     applicationId: string,
     content: string
-  ) => ActionResult;
+  ) => Promise<ActionResult>;
   completeAdoptionPlacement: (
     applicationId: string,
     handoverSummaryIt?: string,
     handoverSummaryEn?: string
-  ) => ActionResult;
+  ) => Promise<ActionResult>;
   createAdoptionDogListing: (input: {
     organizationId: string;
     name: string;
@@ -535,7 +692,7 @@ interface KynexaContextValue {
     sex: 'M' | 'F';
     breedLabelIt: string;
     breedLabelEn: string;
-    careStatus: AdoptionCareStatus;
+    careStatus: Exclude<AdoptionCareStatus, 'adopted' | 'returned'>;
     suitableExperience: AdoptionDog['suitableExperience'];
     headlineIt: string;
     headlineEn: string;
@@ -548,36 +705,36 @@ interface KynexaContextValue {
     healthSummaryIt: string;
     healthSummaryEn: string;
     publishImmediately: boolean;
-  }) => ActionResult & {dogId?: string};
+  }) => Promise<ActionResult & {dogId?: string}>;
   updateAdoptionListingStatus: (
     listingId: string,
     nextStatus: AdoptionListingStatus,
     reasonIt?: string,
     reasonEn?: string
-  ) => ActionResult;
+  ) => Promise<ActionResult>;
   updateAdoptionDogCareStatus: (
     dogId: string,
     nextCareStatus: Exclude<AdoptionCareStatus, 'adopted' | 'returned'>
-  ) => ActionResult;
+  ) => Promise<ActionResult>;
   markAdoptionDogReturned: (
     dogId: string,
     reasonIt?: string,
     reasonEn?: string
-  ) => ActionResult;
+  ) => Promise<ActionResult>;
   publishAdoptionStoryUpdate: (input: {
     dogId: string;
     titleIt: string;
     titleEn?: string;
     bodyIt: string;
     bodyEn?: string;
-  }) => ActionResult;
+  }) => Promise<ActionResult>;
   addAdoptionOrgMemberDemo: (input: {
     organizationId: string;
     name: string;
     email: string;
     role: OrganizationMemberRole;
   }) => ActionResult;
-  toggleAdoptionOrgMemberStatus: (membershipId: string) => ActionResult;
+  toggleAdoptionOrgMemberStatus: (membershipId: string) => Promise<ActionResult>;
   saveAndPublishAdoptionQuestionnaire: (input: {
     organizationId: string;
     questionnaireId?: string;
@@ -585,11 +742,11 @@ interface KynexaContextValue {
     description: string;
     extraQuestionTitle?: string;
     assignToDogId?: string;
-  }) => ActionResult;
+  }) => Promise<ActionResult>;
   assignAdoptionQuestionnaireToDog: (
     dogId: string,
     questionnaireId: string
-  ) => ActionResult;
+  ) => Promise<ActionResult>;
 }
 
 const KynexaContext = createContext<KynexaContextValue | null>(null);
@@ -597,7 +754,25 @@ const KynexaContext = createContext<KynexaContextValue | null>(null);
 export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
   children,
 }) => {
+  const [runtimeResolution] = useState(resolveSafeRuntimeConfig);
+  const [forceLocalDemoFallback, setForceLocalDemoFallback] = useState(false);
+  const dataSource: KynexaDataSource = forceLocalDemoFallback
+    ? 'local_demo'
+    : runtimeResolution.config.dataSource;
+  const [dataSourceError, setDataSourceError] = useState<string | null>(
+    runtimeResolution.configError
+  );
+  const [isHydratingDataSource, setIsHydratingDataSource] = useState<boolean>(
+    dataSource === 'supabase_local' && !runtimeResolution.configError
+  );
+
   const [state, setState] = useState<KynexaState>(() => {
+    if (
+      !forceLocalDemoFallback &&
+      runtimeResolution.config.dataSource === 'supabase_local'
+    ) {
+      return createEmptyAdoptionSliceState(createInitialState());
+    }
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
@@ -687,13 +862,114 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
       return 'for_you';
     });
 
+  const stateRef = React.useRef<KynexaState>(state);
+  stateRef.current = state;
+
+  const localDemoDal = React.useMemo<KynexaDataAccessLayer>(
+    () =>
+      createDataAccessLayer({
+        config: {
+          ...runtimeResolution.config,
+          mode: 'demo',
+          dataSource: 'local_demo',
+        },
+        demoStore: {
+          getState: () => stateRef.current,
+          setState: (updater) => setState(updater),
+        },
+      }),
+    [runtimeResolution.config]
+  );
+
+  const supabaseDalResult = React.useMemo<{
+    dal: KynexaDataAccessLayer | null;
+    error: string | null;
+  }>(() => {
+    if (dataSource !== 'supabase_local' || runtimeResolution.configError) {
+      return {dal: null, error: runtimeResolution.configError};
+    }
+    try {
+      return {
+        dal: createDataAccessLayer({config: runtimeResolution.config}),
+        error: null,
+      };
+    } catch (err) {
+      return {
+        dal: null,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }, [dataSource, runtimeResolution]);
+
+  const dal: KynexaDataAccessLayer =
+    dataSource === 'supabase_local' && supabaseDalResult.dal
+      ? supabaseDalResult.dal
+      : localDemoDal;
+
+  const syncSupabaseSlice = React.useCallback(async () => {
+    if (dataSource !== 'supabase_local') return;
+    if (!supabaseDalResult.dal) {
+      setDataSourceError(
+        supabaseDalResult.error ||
+          'Configurazione Supabase locale mancante o non valida.'
+      );
+      setIsHydratingDataSource(false);
+      return;
+    }
+    setIsHydratingDataSource(true);
+    const res = await supabaseDalResult.dal.adoptions.hydrateSlice();
+    if (!res.ok || !res.data) {
+      setDataSourceError(
+        res.messageIt ||
+          'Impossibile raggiungere Supabase locale. Verifica che lo stack locale sia avviato (supabase start).'
+      );
+      setIsHydratingDataSource(false);
+      return;
+    }
+    setDataSourceError(null);
+    setState((prev) => mergeHydratedSliceIntoState(prev, res.data!));
+    setIsHydratingDataSource(false);
+  }, [dataSource, supabaseDalResult]);
+
   useEffect(() => {
+    if (dataSource === 'supabase_local') {
+      void syncSupabaseSlice();
+    }
+  }, [dataSource, syncSupabaseSlice]);
+
+  const retrySupabaseSync = async () => {
+    await syncSupabaseSlice();
+  };
+
+  const switchToLocalDemoFallback = () => {
+    setForceLocalDemoFallback(true);
+    setDataSourceError(null);
+    setIsHydratingDataSource(false);
+    let restored: KynexaState | null = null;
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        restored = migrateKynexaState(JSON.parse(saved));
+      }
+    } catch {
+      // ignore
+    }
+    setState(restored || createInitialState());
+    showToast(
+      'Attivato Demo Mode locale con localStorage come fallback esplicito.',
+      'Switched explicitly to local Demo Mode with localStorage.',
+      'info'
+    );
+  };
+
+  useEffect(() => {
+    if (dataSource !== 'local_demo') return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
       // ignore storage quota errors
     }
-  }, [state]);
+  }, [state, dataSource]);
 
   useEffect(() => {
     document.documentElement.lang = state.language;
@@ -1082,6 +1358,29 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
 
   const savePersonalizationPreferences: KynexaContextValue['savePersonalizationPreferences'] =
     (input) => {
+      if (dataSource === 'supabase_local') {
+        void (async () => {
+          const res = await dal.preferences.saveForCurrentAccount(input);
+          if (!res.ok || !res.data) {
+            showToast(res.messageIt, res.messageEn, 'warning');
+            return;
+          }
+          setState((prev) => ({
+            ...prev,
+            personalizationPreferencesByAccount: {
+              ...(prev.personalizationPreferencesByAccount || {}),
+              [activeAccount.id]: res.data!,
+            },
+          }));
+          showToast(
+            'Preferenze personalizzate salvate su PostgreSQL locale.',
+            'Personalized preferences saved to local PostgreSQL.',
+            'success'
+          );
+        })();
+        return;
+      }
+
       const now = getCurrentIsoDate();
       const sanitized = sanitizePersonalizationPreferences({
         ...input,
@@ -1104,6 +1403,24 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     };
 
   const skipPersonalizationOnboarding = () => {
+    if (dataSource === 'supabase_local') {
+      void (async () => {
+        const res = await dal.preferences.skipForCurrentAccount();
+        if (!res.ok || !res.data) {
+          showToast(res.messageIt, res.messageEn, 'warning');
+          return;
+        }
+        setState((prev) => ({
+          ...prev,
+          personalizationPreferencesByAccount: {
+            ...(prev.personalizationPreferencesByAccount || {}),
+            [activeAccount.id]: res.data!,
+          },
+        }));
+      })();
+      return;
+    }
+
     const now = getCurrentIsoDate();
     setState((prev) => {
       const existing = sanitizePersonalizationPreferences(
@@ -1124,6 +1441,30 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
   };
 
   const resetPersonalizationPreferences = () => {
+    if (dataSource === 'supabase_local') {
+      void (async () => {
+        const res = await dal.preferences.resetForCurrentAccount();
+        if (!res.ok) {
+          showToast(res.messageIt, res.messageEn, 'warning');
+          return;
+        }
+        setState((prev) => {
+          const nextMap = {...(prev.personalizationPreferencesByAccount || {})};
+          delete nextMap[activeAccount.id];
+          return {
+            ...prev,
+            personalizationPreferencesByAccount: nextMap,
+          };
+        });
+        showToast(
+          'Preferenze azzerate su PostgreSQL locale.',
+          'Preferences reset on local PostgreSQL.',
+          'info'
+        );
+      })();
+      return;
+    }
+
     setState((prev) => {
       const nextMap = {...(prev.personalizationPreferencesByAccount || {})};
       delete nextMap[activeAccount.id];
@@ -1158,9 +1499,56 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
   };
 
   // 1. Login & Demo Account switch (ALWAYS redirect to /area in default "Per te" view)
-  const loginDemoAccount = (accountId: string) => {
+  const loginDemoAccount = async (accountId: string) => {
     const acc = state.accounts[accountId];
     if (!acc) return;
+
+    if (dataSource === 'supabase_local') {
+      if (!supabaseDalResult.dal || !dal.accounts.signInWithPassword) {
+        showToast(
+          dataSourceError || 'Supabase locale non disponibile.',
+          dataSourceError || 'Local Supabase unavailable.',
+          'warning'
+        );
+        return;
+      }
+      const password = runtimeResolution.config.localDemoAuthPassword;
+      if (!password) {
+        showToast(
+          'Configura VITE_LOCAL_DEMO_AUTH_PASSWORD in .env.local per accedere agli account locali.',
+          'Configure VITE_LOCAL_DEMO_AUTH_PASSWORD in .env.local to sign in to local accounts.',
+          'warning'
+        );
+        return;
+      }
+      const signInRes = await dal.accounts.signInWithPassword(
+        acc.email,
+        password
+      );
+      if (!signInRes.ok || !signInRes.data) {
+        showToast(signInRes.messageIt, signInRes.messageEn, 'warning');
+        return;
+      }
+      await syncSupabaseSlice();
+      const target = resolvePostLoginRedirect(signInRes.data);
+      setSelectedWorkspaceEnvironmentState(target.workspaceEnvironment);
+      try {
+        window.sessionStorage?.setItem(
+          WORKSPACE_ENV_SESSION_KEY,
+          target.workspaceEnvironment
+        );
+      } catch {
+        // ignore session storage errors
+      }
+      navigate(target.route, target.detailId, target.prefilledFilters);
+      showToast(
+        `Accesso Supabase locale come ${signInRes.data.name}`,
+        `Signed into local Supabase as ${signInRes.data.name}`,
+        'info'
+      );
+      return;
+    }
+
     const target = resolvePostLoginRedirect(acc);
     setState((prev) => ({
       ...prev,
@@ -1184,12 +1572,61 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     );
   };
 
-  const switchDemoAccount: KynexaContextValue['switchDemoAccount'] = (
+  const switchDemoAccount: KynexaContextValue['switchDemoAccount'] = async (
     accountId,
     options
   ) => {
     const acc = state.accounts[accountId];
     if (!acc) return;
+
+    if (dataSource === 'supabase_local') {
+      if (!supabaseDalResult.dal || !dal.accounts.signInWithPassword) {
+        showToast(
+          dataSourceError || 'Supabase locale non disponibile.',
+          dataSourceError || 'Local Supabase unavailable.',
+          'warning'
+        );
+        return;
+      }
+      const password = runtimeResolution.config.localDemoAuthPassword;
+      if (!password) {
+        showToast(
+          'Configura VITE_LOCAL_DEMO_AUTH_PASSWORD in .env.local per cambiare account.',
+          'Configure VITE_LOCAL_DEMO_AUTH_PASSWORD in .env.local to switch accounts.',
+          'warning'
+        );
+        return;
+      }
+      const signInRes = await dal.accounts.signInWithPassword(
+        acc.email,
+        password
+      );
+      if (!signInRes.ok || !signInRes.data) {
+        showToast(signInRes.messageIt, signInRes.messageEn, 'warning');
+        return;
+      }
+      await syncSupabaseSlice();
+      const target = resolveDemoAccountSwitchRedirect(signInRes.data);
+      setSelectedWorkspaceEnvironmentState(target.workspaceEnvironment);
+      try {
+        window.sessionStorage?.setItem(
+          WORKSPACE_ENV_SESSION_KEY,
+          target.workspaceEnvironment
+        );
+      } catch {
+        // ignore session storage errors
+      }
+      if (options?.redirectToArea !== false) {
+        navigate(target.route, target.detailId, target.prefilledFilters);
+      }
+      showToast(
+        `Sessione Supabase attiva: ${signInRes.data.name}`,
+        `Active Supabase session: ${signInRes.data.name}`,
+        'info'
+      );
+      return;
+    }
+
     const target = resolveDemoAccountSwitchRedirect(acc);
     setState((prev) => ({
       ...prev,
@@ -1215,7 +1652,11 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     );
   };
 
-  const logout = () => {
+  const logout = async () => {
+    if (dataSource === 'supabase_local' && dal.accounts.signOut) {
+      await dal.accounts.signOut();
+      await syncSupabaseSlice();
+    }
     const target = resolveLogoutRedirect();
     setState((prev) => ({
       ...prev,
@@ -1229,8 +1670,12 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     }
     navigate(target.route, target.detailId, target.prefilledFilters);
     showToast(
-      'Sei uscito dalla sessione demo.',
-      'You have signed out of the demo session.',
+      dataSource === 'supabase_local'
+        ? 'Sessione Supabase locale terminata.'
+        : 'Sei uscito dalla sessione demo.',
+      dataSource === 'supabase_local'
+        ? 'Local Supabase session signed out.'
+        : 'You have signed out of the demo session.',
       'info'
     );
   };
@@ -1257,6 +1702,14 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
   };
 
   const toggleCumulativeRole = (role: Role) => {
+    if (dataSource === 'supabase_local') {
+      showToast(
+        'In Persistence Demo Mode i ruoli account sono gestiti dal database PostgreSQL locale (bootstrap-local-supabase).',
+        'In Persistence Demo Mode account roles are enforced by local PostgreSQL (bootstrap-local-supabase).',
+        'info'
+      );
+      return;
+    }
     setState((prev) => {
       const current = prev.accounts[prev.activeAccountId];
       if (!current) return prev;
@@ -1370,6 +1823,15 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
   };
 
   const resetDemo = () => {
+    if (dataSource === 'supabase_local') {
+      void syncSupabaseSlice();
+      showToast(
+        'Stato sincronizzato nuovamente da Supabase locale.',
+        'State refreshed from local Supabase.',
+        'info'
+      );
+      return;
+    }
     const fresh = createInitialState();
     fresh.language = state.language;
     setState(fresh);
@@ -4768,1048 +5230,310 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     });
   };
 
+  const lookupAdoptionApplicationStatus: KynexaContextValue['lookupAdoptionApplicationStatus'] =
+    async (params) => {
+      return dal.adoptions.lookupApplicationStatus(params);
+    };
+
   const submitAdoptionApplication: KynexaContextValue['submitAdoptionApplication'] =
-    (input) => {
-      const result = submitAdoptionApplicationPure(state, input);
-      if (!result.ok || !result.application || !result.event) {
-        const msgIt = result.errorIt || 'Impossibile inviare la candidatura.';
-        const msgEn = result.errorEn || 'Unable to submit application.';
-        showToast(msgIt, msgEn, 'warning');
-        return {ok: false, messageIt: msgIt, messageEn: msgEn};
+    async (input) => {
+      const res = await dal.adoptions.submitApplication({
+        ...input,
+        linkCurrentAccount: Boolean(input.applicantAccountId),
+      });
+      if (!res.ok || !res.data?.application) {
+        showToast(res.messageIt, res.messageEn, 'warning');
+        return {ok: false, messageIt: res.messageIt, messageEn: res.messageEn};
       }
-      const createdApp = result.application;
-      const createdEvent = result.event;
-      setState((prev) => ({
-        ...prev,
-        adoptionApplications: [createdApp, ...prev.adoptionApplications],
-        adoptionApplicationEvents: [
-          createdEvent,
-          ...prev.adoptionApplicationEvents,
-        ],
-      }));
-      const okMsg = {
+      if (dataSource === 'supabase_local') {
+        await syncSupabaseSlice();
+      }
+      showToast(res.messageIt, res.messageEn, 'success');
+      return {
         ok: true,
-        messageIt: `Candidatura ricevuta (${createdApp.referenceCode}). Conserva ricevuta e codice verifica.`,
-        messageEn: `Application received (${createdApp.referenceCode}). Keep your receipt and verification code.`,
-        application: createdApp,
+        messageIt: res.messageIt,
+        messageEn: res.messageEn,
+        application: res.data.application,
       };
-      showToast(okMsg.messageIt, okMsg.messageEn, 'success');
-      return okMsg;
     };
 
   const respondAdoptionClarification: KynexaContextValue['respondAdoptionClarification'] =
-    (applicationId, replyText) => {
-      const clean = replyText.trim();
-      if (!clean) {
-        return {
-          ok: false,
-          messageIt: 'Inserisci la risposta ai chiarimenti richiesti.',
-          messageEn: 'Enter your reply to the clarification request.',
-        };
+    async (applicationId, replyText, lookupContext) => {
+      const res = await dal.adoptions.respondClarification({
+        applicationId,
+        replyText,
+        referenceCode: lookupContext?.referenceCode,
+        contactMatch: lookupContext?.contactMatch,
+      });
+      if (!res.ok) {
+        showToast(res.messageIt, res.messageEn, 'warning');
+        return {ok: false, messageIt: res.messageIt, messageEn: res.messageEn};
       }
-      const app = state.adoptionApplications.find((a) => a.id === applicationId);
-      if (!app || app.status !== 'clarification_requested') {
-        return {
-          ok: false,
-          messageIt: 'Questa candidatura non attende chiarimenti al momento.',
-          messageEn: 'This application is not currently awaiting clarification.',
-        };
+      if (dataSource === 'supabase_local') {
+        await syncSupabaseSlice();
       }
-      const now = getCurrentIsoDate();
-      setState((prev) => ({
-        ...prev,
-        adoptionApplications: prev.adoptionApplications.map((a) =>
-          a.id === applicationId
-            ? {
-                ...a,
-                status: 'in_review',
-                clarificationReply: clean,
-                clarificationRepliedAt: now,
-                updatedAt: now,
-              }
-            : a
-        ),
-        adoptionApplicationEvents: [
-          {
-            id: makeAdoptionId('ado_evt'),
-            applicationId: app.id,
-            organizationId: app.organizationId,
-            type: 'clarification_replied',
-            actorType: 'family',
-            actorName: app.applicantName,
-            titleIt: 'Chiarimenti inviati dalla famiglia',
-            titleEn: 'Clarifications provided by family',
-            detailIt: clean,
-            detailEn: clean,
-            visibleToFamily: true,
-            createdAt: now,
-          },
-          ...prev.adoptionApplicationEvents,
-        ],
-      }));
-      showToast(
-        'Risposta inviata all’associazione.',
-        'Reply sent to the organization.',
-        'success'
-      );
-      return {
-        ok: true,
-        messageIt: 'Risposta inviata all’associazione.',
-        messageEn: 'Reply sent to the organization.',
-      };
+      showToast(res.messageIt, res.messageEn, 'success');
+      return {ok: true, messageIt: res.messageIt, messageEn: res.messageEn};
     };
 
-  const respondAdoptionProposal: KynexaContextValue['respondAdoptionProposal'] = (
-    applicationId,
-    decision
-  ) => {
-    const app = state.adoptionApplications.find((a) => a.id === applicationId);
-    if (!app || app.status !== 'proposal') {
-      return {
-        ok: false,
-        messageIt: 'Nessuna proposta di affido attiva da confermare.',
-        messageEn: 'No active placement proposal to confirm.',
-      };
-    }
-    const now = getCurrentIsoDate();
-    const nextStatus = decision === 'accept' ? 'accepted' : 'in_review';
-    setState((prev) => ({
-      ...prev,
-      adoptionApplications: prev.adoptionApplications.map((a) =>
-        a.id === applicationId
-          ? {
-              ...a,
-              status: nextStatus,
-              proposalSummary: a.proposalSummary
-                ? {
-                    ...a.proposalSummary,
-                    familyAcceptedAt:
-                      decision === 'accept'
-                        ? now
-                        : a.proposalSummary.familyAcceptedAt,
-                    familyDeclinedAt:
-                      decision === 'decline'
-                        ? now
-                        : a.proposalSummary.familyDeclinedAt,
-                  }
-                : undefined,
-              updatedAt: now,
-            }
-          : a
-      ),
-      adoptionApplicationEvents: [
-        {
-          id: makeAdoptionId('ado_evt'),
-          applicationId: app.id,
-          organizationId: app.organizationId,
-          type:
-            decision === 'accept' ? 'proposal_accepted' : 'proposal_declined',
-          actorType: 'family',
-          actorName: app.applicantName,
-          titleIt:
-            decision === 'accept'
-              ? 'Proposta di affido accettata dalla famiglia'
-              : 'La famiglia ha chiesto ulteriore confronto prima dell’affido',
-          titleEn:
-            decision === 'accept'
-              ? 'Placement proposal accepted by family'
-              : 'Family requested further discussion before placement',
-          detailIt:
-            decision === 'accept'
-              ? 'In attesa che il referente registri il completamento effettivo dell’affido.'
-              : 'La candidatura resta in valutazione per ulteriori chiarimenti.',
-          detailEn:
-            decision === 'accept'
-              ? 'Awaiting organization confirmation of actual placement completion.'
-              : 'Application returns to review for further conversation.',
-          visibleToFamily: true,
-          createdAt: now,
-        },
-        ...prev.adoptionApplicationEvents,
-      ],
-    }));
-    const msg =
-      decision === 'accept'
-        ? {
-            it: 'Proposta accettata: il referente può ora completare formalmente l’affido.',
-            en: 'Proposal accepted: the manager can now complete the formal placement.',
-          }
-        : {
-            it: 'Hai indicato la necessità di un ulteriore confronto con l’associazione.',
-            en: 'You requested further conversation with the organization.',
-          };
-    showToast(msg.it, msg.en, 'success');
-    return {ok: true, messageIt: msg.it, messageEn: msg.en};
-  };
+  const respondAdoptionProposal: KynexaContextValue['respondAdoptionProposal'] =
+    async (applicationId, decision, lookupContext) => {
+      const res = await dal.adoptions.respondProposal({
+        applicationId,
+        decision,
+        referenceCode: lookupContext?.referenceCode,
+        contactMatch: lookupContext?.contactMatch,
+      });
+      if (!res.ok) {
+        showToast(res.messageIt, res.messageEn, 'warning');
+        return {ok: false, messageIt: res.messageIt, messageEn: res.messageEn};
+      }
+      if (dataSource === 'supabase_local') {
+        await syncSupabaseSlice();
+      }
+      showToast(res.messageIt, res.messageEn, 'success');
+      return {ok: true, messageIt: res.messageIt, messageEn: res.messageEn};
+    };
 
   const withdrawAdoptionApplication: KynexaContextValue['withdrawAdoptionApplication'] =
-    (applicationId) => {
-      const app = state.adoptionApplications.find((a) => a.id === applicationId);
-      if (!app || !canTransitionApplicationStatus(app.status, 'withdrawn')) {
-        return {
-          ok: false,
-          messageIt: 'Questa candidatura non può più essere ritirata.',
-          messageEn: 'This application can no longer be withdrawn.',
-        };
+    async (applicationId, lookupContext) => {
+      const res = await dal.adoptions.withdrawApplication({
+        applicationId,
+        referenceCode: lookupContext?.referenceCode,
+        contactMatch: lookupContext?.contactMatch,
+      });
+      if (!res.ok) {
+        showToast(res.messageIt, res.messageEn, 'warning');
+        return {ok: false, messageIt: res.messageIt, messageEn: res.messageEn};
       }
-      const now = getCurrentIsoDate();
-      setState((prev) => ({
-        ...prev,
-        adoptionApplications: prev.adoptionApplications.map((a) =>
-          a.id === applicationId
-            ? {
-                ...a,
-                status: 'withdrawn',
-                neutralOutcomeMessageIt:
-                  'Hai ritirato volontariamente questa candidatura.',
-                neutralOutcomeMessageEn:
-                  'You voluntarily withdrew this application.',
-                updatedAt: now,
-              }
-            : a
-        ),
-        adoptionApplicationEvents: [
-          {
-            id: makeAdoptionId('ado_evt'),
-            applicationId: app.id,
-            organizationId: app.organizationId,
-            type: 'withdrawn',
-            actorType: 'family',
-            actorName: app.applicantName,
-            titleIt: 'Candidatura ritirata volontariamente',
-            titleEn: 'Application voluntarily withdrawn',
-            visibleToFamily: true,
-            createdAt: now,
-          },
-          ...prev.adoptionApplicationEvents,
-        ],
-      }));
-      showToast('Candidatura ritirata.', 'Application withdrawn.', 'info');
-      return {
-        ok: true,
-        messageIt: 'Candidatura ritirata.',
-        messageEn: 'Application withdrawn.',
-      };
+      if (dataSource === 'supabase_local') {
+        await syncSupabaseSlice();
+      }
+      showToast(res.messageIt, res.messageEn, 'info');
+      return {ok: true, messageIt: res.messageIt, messageEn: res.messageEn};
     };
 
   const activateAdoptionLifeProfile: KynexaContextValue['activateAdoptionLifeProfile'] =
-    (applicationId) => {
-      const app = state.adoptionApplications.find((a) => a.id === applicationId);
-      const dog = app
-        ? state.adoptionDogs.find((d) => d.id === app.dogId)
-        : undefined;
-      const org = app
-        ? state.adoptionOrganizations.find((o) => o.id === app.organizationId)
-        : undefined;
-      if (!app || !dog || !org) {
-        return {
-          ok: false,
-          messageIt: 'Dati di affido non trovati.',
-          messageEn: 'Placement record not found.',
-        };
-      }
-      const targetOwnerId = app.applicantAccountId || activeAccount.id;
-      const res = activateLifeDogProfileFromAdoptionPure({
-        application: app,
-        dog,
-        organization: org,
-        placements: state.adoptionPlacements,
-        existingDogs: state.dogs,
-        targetOwnerAccountId: targetOwnerId,
+    async (applicationId, lookupContext) => {
+      const res = await dal.adoptions.activateLifeProfile({
+        applicationId,
+        referenceCode: lookupContext?.referenceCode,
+        contactMatch: lookupContext?.contactMatch,
       });
-      if (
-        !res.ok ||
-        !res.newDogProfile ||
-        !res.updatedApplication ||
-        !res.updatedAdoptionDog ||
-        !res.updatedPlacements ||
-        !res.event
-      ) {
-        const msgIt = res.errorIt || 'Impossibile attivare il profilo Life.';
-        const msgEn = res.errorEn || 'Unable to activate Life profile.';
-        showToast(msgIt, msgEn, 'warning');
-        return {ok: false, messageIt: msgIt, messageEn: msgEn};
+      if (!res.ok) {
+        showToast(res.messageIt, res.messageEn, 'warning');
+        return {ok: false, messageIt: res.messageIt, messageEn: res.messageEn};
       }
-
-      const newDog = res.newDogProfile;
-      const nextApp = res.updatedApplication;
-      const nextAdoptionDog = res.updatedAdoptionDog;
-      const nextPlacements = res.updatedPlacements;
-      const lifeEvt = res.event;
-
-      setState((prev) => {
-        const targetAcc = prev.accounts[targetOwnerId];
-        const nextAccounts = targetAcc
-          ? {
-              ...prev.accounts,
-              [targetOwnerId]: {
-                ...targetAcc,
-                roles: targetAcc.roles.includes('owner')
-                  ? targetAcc.roles
-                  : [...targetAcc.roles, 'owner' as Role],
-              },
-            }
-          : prev.accounts;
-        return {
-          ...prev,
-          accounts: nextAccounts,
-          dogs: [newDog, ...prev.dogs],
-          adoptionApplications: prev.adoptionApplications.map((a) =>
-            a.id === nextApp.id ? nextApp : a
-          ),
-          adoptionDogs: prev.adoptionDogs.map((d) =>
-            d.id === nextAdoptionDog.id ? nextAdoptionDog : d
-          ),
-          adoptionPlacements: nextPlacements,
-          adoptionApplicationEvents: [lifeEvt, ...prev.adoptionApplicationEvents],
-        };
-      });
-
-      const okIt = `Profilo Life di ${dog.name} attivato in Area Personale (note interne escluse).`;
-      const okEn = `Life profile for ${dog.name} activated in Personal Area (internal notes excluded).`;
-      showToast(okIt, okEn, 'success');
-      return {ok: true, messageIt: okIt, messageEn: okEn, dogId: newDog.id};
-    };
-
-  const followAdoptionDogStory: KynexaContextValue['followAdoptionDogStory'] = (
-    input
-  ) => {
-    if (!input.followerName.trim() || !input.followerEmail.trim()) {
-      return {
-        ok: false,
-        messageIt: 'Inserisci nome ed e-mail per seguire la storia.',
-        messageEn: 'Enter your name and email to follow the story.',
-      };
-    }
-    setState((prev) => ({
-      ...prev,
-      adoptionFollowers: upsertAdoptionFollowerPure(prev.adoptionFollowers, {
-        ...input,
-        accountId: activeAccount.id,
-      }),
-    }));
-    showToast(
-      'Iscrizione agli aggiornamenti pubblici registrata (simulata).',
-      'Subscribed to public story updates (simulated).',
-      'success'
-    );
-    return {
-      ok: true,
-      messageIt: 'Iscrizione agli aggiornamenti registrata.',
-      messageEn: 'Subscribed to story updates.',
-    };
-  };
-
-  const unfollowAdoptionDogStory: KynexaContextValue['unfollowAdoptionDogStory'] =
-    (dogId, followerEmail) => {
-      setState((prev) => ({
-        ...prev,
-        adoptionFollowers: unsubscribeAdoptionFollowerPure(
-          prev.adoptionFollowers,
-          dogId,
-          followerEmail
-        ),
-      }));
-      showToast(
-        'Aggiornamenti disattivati per questo cane.',
-        'Story updates unsubscribed for this dog.',
-        'info'
-      );
+      if (dataSource === 'supabase_local') {
+        await syncSupabaseSlice();
+      }
+      showToast(res.messageIt, res.messageEn, 'success');
       return {
         ok: true,
-        messageIt: 'Disiscrizione completata.',
-        messageEn: 'Unsubscribed successfully.',
+        messageIt: res.messageIt,
+        messageEn: res.messageEn,
+        dogId: res.data?.dogId,
       };
     };
 
-  const assignAdoptionVolunteer: KynexaContextValue['assignAdoptionVolunteer'] = (
-    applicationId,
-    volunteerAccountId
-  ) => {
-    const app = state.adoptionApplications.find((a) => a.id === applicationId);
-    if (!app) {
-      return {
-        ok: false,
-        messageIt: 'Candidatura non trovata.',
-        messageEn: 'Application not found.',
-      };
-    }
-    if (
-      !canManageAdoptionOrg(
-        activeAccount,
-        app.organizationId,
-        state.organizationMemberships
-      )
-    ) {
-      return {
-        ok: false,
-        messageIt: 'Solo un referente dell’associazione può assegnare volontari.',
-        messageEn: 'Only an organization manager can assign volunteers.',
-      };
-    }
-    const targetMember = state.organizationMemberships.find(
-      (m) =>
-        m.organizationId === app.organizationId &&
-        m.accountId === volunteerAccountId &&
-        m.status === 'active'
-    );
-    if (!targetMember) {
-      return {
-        ok: false,
-        messageIt: 'Il volontario selezionato non appartiene a questa associazione.',
-        messageEn: 'Selected volunteer does not belong to this organization.',
-      };
-    }
-    const now = getCurrentIsoDate();
-    const nextStatus = app.status === 'new' ? 'in_review' : app.status;
-    setState((prev) => ({
-      ...prev,
-      adoptionApplications: prev.adoptionApplications.map((a) =>
-        a.id === applicationId
-          ? {
-              ...a,
-              assignedVolunteerAccountId: volunteerAccountId,
-              status: nextStatus,
-              updatedAt: now,
-            }
-          : a
-      ),
-      adoptionApplicationEvents: [
-        {
-          id: makeAdoptionId('ado_evt'),
-          applicationId: app.id,
-          organizationId: app.organizationId,
-          type: 'volunteer_assigned',
-          actorType: 'manager',
-          actorName: activeAccount.name,
-          titleIt: 'Volontario assegnato',
-          titleEn: 'Volunteer assigned',
-          detailIt: `${targetMember.displayName} seguirà la valutazione della candidatura.`,
-          detailEn: `${targetMember.displayName} will review this application.`,
-          visibleToFamily: true,
-          createdAt: now,
-        },
-        ...prev.adoptionApplicationEvents,
-      ],
-    }));
-    showToast(
-      `Candidatura assegnata a ${targetMember.displayName}.`,
-      `Application assigned to ${targetMember.displayName}.`,
-      'success'
-    );
-    return {
-      ok: true,
-      messageIt: `Assegnata a ${targetMember.displayName}.`,
-      messageEn: `Assigned to ${targetMember.displayName}.`,
+  const followAdoptionDogStory: KynexaContextValue['followAdoptionDogStory'] =
+    async (input) => {
+      const res = await dal.adoptions.followDogStory(input);
+      if (!res.ok) {
+        showToast(res.messageIt, res.messageEn, 'warning');
+        return {ok: false, messageIt: res.messageIt, messageEn: res.messageEn};
+      }
+      if (dataSource === 'supabase_local') {
+        await syncSupabaseSlice();
+      }
+      showToast(res.messageIt, res.messageEn, 'success');
+      return {ok: true, messageIt: res.messageIt, messageEn: res.messageEn};
     };
-  };
+
+  const unfollowAdoptionDogStory: KynexaContextValue['unfollowAdoptionDogStory'] =
+    async (dogId, followerEmail) => {
+      const res = await dal.adoptions.unfollowDogStory({dogId, followerEmail});
+      if (!res.ok) {
+        showToast(res.messageIt, res.messageEn, 'warning');
+        return {ok: false, messageIt: res.messageIt, messageEn: res.messageEn};
+      }
+      if (dataSource === 'supabase_local') {
+        await syncSupabaseSlice();
+      }
+      showToast(res.messageIt, res.messageEn, 'info');
+      return {ok: true, messageIt: res.messageIt, messageEn: res.messageEn};
+    };
+
+  const assignAdoptionVolunteer: KynexaContextValue['assignAdoptionVolunteer'] =
+    async (applicationId, volunteerAccountId) => {
+      const res = await dal.adoptions.assignVolunteer({
+        applicationId,
+        volunteerAccountId,
+      });
+      if (!res.ok) {
+        showToast(res.messageIt, res.messageEn, 'warning');
+        return {ok: false, messageIt: res.messageIt, messageEn: res.messageEn};
+      }
+      if (dataSource === 'supabase_local') {
+        await syncSupabaseSlice();
+      }
+      showToast(res.messageIt, res.messageEn, 'success');
+      return {ok: true, messageIt: res.messageIt, messageEn: res.messageEn};
+    };
 
   const transitionAdoptionApplication: KynexaContextValue['transitionAdoptionApplication'] =
-    (applicationId, nextStatus, payload) => {
-      const app = state.adoptionApplications.find((a) => a.id === applicationId);
-      if (
-        !app ||
-        !canOperateOnAdoptionApplication(
-          activeAccount,
-          app,
-          state.organizationMemberships
-        )
-      ) {
-        return {
-          ok: false,
-          messageIt: 'Accesso non autorizzato a questa candidatura.',
-          messageEn: 'Unauthorized access to this application.',
-        };
+    async (applicationId, nextStatus, payload) => {
+      const res = await dal.adoptions.transitionApplication({
+        applicationId,
+        nextStatus,
+        payload,
+      });
+      if (!res.ok) {
+        showToast(res.messageIt, res.messageEn, 'warning');
+        return {ok: false, messageIt: res.messageIt, messageEn: res.messageEn};
       }
-      if (!canTransitionApplicationStatus(app.status, nextStatus)) {
-        return {
-          ok: false,
-          messageIt: 'Transizione di stato non consentita in questa fase.',
-          messageEn: 'Status transition not allowed at this stage.',
-        };
+      if (dataSource === 'supabase_local') {
+        await syncSupabaseSlice();
       }
-      const membership = getMembershipForOrganization(
-        activeAccount,
-        app.organizationId,
-        state.organizationMemberships
-      );
-      const actorType = membership?.role === 'manager' ? 'manager' : 'volunteer';
-      const now = getCurrentIsoDate();
-
-      let eventType:
-        | 'in_review'
-        | 'clarification_requested'
-        | 'interview_scheduled'
-        | 'pre_affido_started'
-        | 'proposal_sent'
-        | 'not_selected' = 'in_review';
-      let titleIt = 'Aggiornamento valutazione';
-      let titleEn = 'Review update';
-      let detailIt: string | undefined;
-      let detailEn: string | undefined;
-
-      if (nextStatus === 'in_review') {
-        eventType = 'in_review';
-        titleIt = 'Presa in carico dall’associazione';
-        titleEn = 'Taken in review by organization';
-      } else if (nextStatus === 'clarification_requested') {
-        eventType = 'clarification_requested';
-        titleIt = 'Richiesta chiarimenti inviata';
-        titleEn = 'Clarification requested';
-        detailIt = payload?.prompt?.trim();
-        detailEn = payload?.prompt?.trim();
-      } else if (nextStatus === 'interview') {
-        eventType = 'interview_scheduled';
-        titleIt = 'Colloquio conoscitivo programmato';
-        titleEn = 'Introductory interview scheduled';
-        detailIt = payload?.interviewLabel?.trim();
-        detailEn = payload?.interviewLabel?.trim();
-      } else if (nextStatus === 'pre_affido') {
-        eventType = 'pre_affido_started';
-        titleIt = 'Avvio percorso preaffido';
-        titleEn = 'Pre-adoption phase started';
-        detailIt = payload?.preAffidoPeriod?.trim();
-        detailEn = payload?.preAffidoPeriod?.trim();
-      } else if (nextStatus === 'proposal') {
-        eventType = 'proposal_sent';
-        titleIt = 'Proposta di affido inviata alla famiglia';
-        titleEn = 'Adoption proposal sent to family';
-        detailIt = payload?.proposalMessage?.trim();
-        detailEn = payload?.proposalMessage?.trim();
-      } else if (nextStatus === 'not_selected') {
-        eventType = 'not_selected';
-        titleIt = 'Percorso concluso';
-        titleEn = 'Process concluded';
-        detailIt =
-          payload?.neutralMessageIt?.trim() ||
-          'L’associazione ha individuato un contesto più affine per le esigenze specifiche del cane. Ti ringraziamo per la disponibilità.';
-        detailEn =
-          payload?.neutralMessageEn?.trim() ||
-          'The organization selected a household better suited to this dog’s specific needs. Thank you sincerely for applying.';
-      }
-
-      setState((prev) => ({
-        ...prev,
-        adoptionApplications: prev.adoptionApplications.map((item) => {
-          if (item.id !== applicationId) return item;
-          return {
-            ...item,
-            status: nextStatus,
-            clarificationPrompt:
-              nextStatus === 'clarification_requested'
-                ? payload?.prompt?.trim() || item.clarificationPrompt
-                : item.clarificationPrompt,
-            clarificationRequestedAt:
-              nextStatus === 'clarification_requested'
-                ? now
-                : item.clarificationRequestedAt,
-            interviewSummary:
-              nextStatus === 'interview'
-                ? {
-                    scheduledLabel:
-                      payload?.interviewLabel?.trim() ||
-                      'Incontro conoscitivo da concordare',
-                    mode: payload?.interviewMode || 'in_person',
-                    notesForFamily: payload?.interviewNotes?.trim() || undefined,
-                  }
-                : item.interviewSummary,
-            preAffidoSummary:
-              nextStatus === 'pre_affido'
-                ? {
-                    periodLabel:
-                      payload?.preAffidoPeriod?.trim() ||
-                      'Periodo di preaffido accompagnato (14 giorni)',
-                    volunteerSupportName: activeAccount.name,
-                    guidanceForFamily:
-                      payload?.preAffidoGuidance?.trim() || undefined,
-                  }
-                : item.preAffidoSummary,
-            proposalSummary:
-              nextStatus === 'proposal'
-                ? {
-                    proposedAt: now,
-                    messageForFamily:
-                      payload?.proposalMessage?.trim() ||
-                      'Siamo felici di proporvi la formalizzazione dell’affido.',
-                  }
-                : item.proposalSummary,
-            neutralOutcomeMessageIt:
-              nextStatus === 'not_selected' ? detailIt : item.neutralOutcomeMessageIt,
-            neutralOutcomeMessageEn:
-              nextStatus === 'not_selected' ? detailEn : item.neutralOutcomeMessageEn,
-            updatedAt: now,
-          };
-        }),
-        adoptionListings:
-          nextStatus === 'pre_affido'
-            ? prev.adoptionListings.map((l) =>
-                l.id === app.listingId && l.status === 'published'
-                  ? {...l, status: 'pre_affido', updatedAt: now}
-                  : l
-              )
-            : prev.adoptionListings,
-        adoptionApplicationEvents: [
-          {
-            id: makeAdoptionId('ado_evt'),
-            applicationId: app.id,
-            organizationId: app.organizationId,
-            type: eventType,
-            actorType,
-            actorName: activeAccount.name,
-            titleIt,
-            titleEn,
-            detailIt,
-            detailEn,
-            visibleToFamily: true,
-            createdAt: now,
-          },
-          ...prev.adoptionApplicationEvents,
-        ],
-      }));
-      showToast(titleIt, titleEn, 'success');
-      return {ok: true, messageIt: titleIt, messageEn: titleEn};
+      showToast(res.messageIt, res.messageEn, 'success');
+      return {ok: true, messageIt: res.messageIt, messageEn: res.messageEn};
     };
 
-  const addAdoptionPrivateNote: KynexaContextValue['addAdoptionPrivateNote'] = (
-    applicationId,
-    content
-  ) => {
-    const clean = content.trim();
-    if (!clean) {
-      return {
-        ok: false,
-        messageIt: 'Scrivi una nota prima di salvare.',
-        messageEn: 'Write a note before saving.',
-      };
-    }
-    const app = state.adoptionApplications.find((a) => a.id === applicationId);
-    if (
-      !app ||
-      !canOperateOnAdoptionApplication(
-        activeAccount,
-        app,
-        state.organizationMemberships
-      )
-    ) {
-      return {
-        ok: false,
-        messageIt: 'Non autorizzato a inserire note su questa candidatura.',
-        messageEn: 'Not authorized to add notes on this application.',
-      };
-    }
-    const membership = getMembershipForOrganization(
-      activeAccount,
-      app.organizationId,
-      state.organizationMemberships
-    );
-    if (!membership) {
-      return {
-        ok: false,
-        messageIt: 'Appartenenza ente non valida.',
-        messageEn: 'Invalid organization membership.',
-      };
-    }
-    const now = getCurrentIsoDate();
-    setState((prev) => ({
-      ...prev,
-      adoptionPrivateNotes: [
-        {
-          id: makeAdoptionId('ado_note'),
-          applicationId: app.id,
-          organizationId: app.organizationId,
-          authorAccountId: activeAccount.id,
-          authorName: activeAccount.name,
-          authorRole: membership.role,
-          content: clean,
-          createdAt: now,
-        },
-        ...prev.adoptionPrivateNotes,
-      ],
-    }));
-    showToast(
-      'Nota interna riservata aggiunta.',
-      'Internal private note added.',
-      'success'
-    );
-    return {
-      ok: true,
-      messageIt: 'Nota interna salvata.',
-      messageEn: 'Internal note saved.',
+  const addAdoptionPrivateNote: KynexaContextValue['addAdoptionPrivateNote'] =
+    async (applicationId, content) => {
+      const res = await dal.adoptions.addPrivateNote({applicationId, content});
+      if (!res.ok) {
+        showToast(res.messageIt, res.messageEn, 'warning');
+        return {ok: false, messageIt: res.messageIt, messageEn: res.messageEn};
+      }
+      if (dataSource === 'supabase_local') {
+        await syncSupabaseSlice();
+      }
+      showToast(res.messageIt, res.messageEn, 'success');
+      return {ok: true, messageIt: res.messageIt, messageEn: res.messageEn};
     };
-  };
 
   const completeAdoptionPlacement: KynexaContextValue['completeAdoptionPlacement'] =
-    (applicationId, handoverSummaryIt = '', handoverSummaryEn = '') => {
-      const app = state.adoptionApplications.find((a) => a.id === applicationId);
-      if (
-        !app ||
-        !canOperateOnAdoptionApplication(
-          activeAccount,
-          app,
-          state.organizationMemberships
-        )
-      ) {
-        return {
-          ok: false,
-          messageIt: 'Non autorizzato a completare questo affido.',
-          messageEn: 'Not authorized to complete this placement.',
-        };
-      }
-      const res = completeAdoptionPlacementPure({
-        state,
+    async (applicationId, handoverSummaryIt = '', handoverSummaryEn = '') => {
+      const res = await dal.adoptions.completePlacement({
         applicationId,
-        actorAccount: activeAccount,
         handoverSummaryIt,
         handoverSummaryEn,
       });
       if (!res.ok) {
-        const msgIt = res.errorIt || 'Impossibile completare l’affido.';
-        const msgEn = res.errorEn || 'Unable to complete placement.';
-        showToast(msgIt, msgEn, 'warning');
-        return {ok: false, messageIt: msgIt, messageEn: msgEn};
+        showToast(res.messageIt, res.messageEn, 'warning');
+        return {ok: false, messageIt: res.messageIt, messageEn: res.messageEn};
       }
-      setState((prev) => ({
-        ...prev,
-        adoptionApplications: res.applications,
-        adoptionListings: res.listings,
-        adoptionDogs: res.dogs,
-        adoptionPlacements: res.placements,
-        adoptionApplicationEvents: res.events,
-      }));
-      showToast(
-        'Affido completato: appello chiuso e invito Life pronto per la famiglia.',
-        'Placement completed: appeal closed and Life profile invite ready.',
-        'success'
-      );
-      return {
-        ok: true,
-        messageIt: 'Affido completato.',
-        messageEn: 'Placement completed.',
-      };
+      if (dataSource === 'supabase_local') {
+        await syncSupabaseSlice();
+      }
+      showToast(res.messageIt, res.messageEn, 'success');
+      return {ok: true, messageIt: res.messageIt, messageEn: res.messageEn};
     };
 
   const createAdoptionDogListing: KynexaContextValue['createAdoptionDogListing'] =
-    (input) => {
-      if (
-        !canManageAdoptionOrg(
-          activeAccount,
-          input.organizationId,
-          state.organizationMemberships
-        )
-      ) {
-        return {
-          ok: false,
-          messageIt: 'Solo i referenti possono creare schede cani.',
-          messageEn: 'Only organization managers can create dog profiles.',
-        };
-      }
-      if (!input.name.trim() || !input.headlineIt.trim()) {
-        return {
-          ok: false,
-          messageIt: 'Inserisci almeno nome del cane e titolo dell’appello.',
-          messageEn: 'Enter at least dog name and appeal headline.',
-        };
-      }
-      const org = state.adoptionOrganizations.find(
-        (o) => o.id === input.organizationId
-      );
-      const now = getCurrentIsoDate();
-      const dogId = makeAdoptionId('ado_dog');
-      const listingId = makeAdoptionId('ado_list');
-      const newDog: AdoptionDog = {
-        id: dogId,
-        organizationId: input.organizationId,
-        name: input.name.trim(),
-        estimatedBirthYear: input.estimatedBirthYear,
-        ageBand: input.ageBand,
-        size: input.size,
-        sex: input.sex,
-        breedLabelIt: input.breedLabelIt.trim() || 'Meticcio',
-        breedLabelEn: input.breedLabelEn.trim() || 'Mixed breed',
-        careStatus: input.careStatus,
-        livingContextTags: ['quiet_context'],
-        suitableExperience: input.suitableExperience,
-        storyIt: input.storyIt.trim(),
-        storyEn: input.storyEn.trim() || input.storyIt.trim(),
-        dailyNeedsIt: input.dailyNeedsIt.trim(),
-        dailyNeedsEn: input.dailyNeedsEn.trim() || input.dailyNeedsIt.trim(),
-        cohabitationIt: input.cohabitationIt.trim(),
-        cohabitationEn: input.cohabitationEn.trim() || input.cohabitationIt.trim(),
-        healthSummaryIt: input.healthSummaryIt.trim(),
-        healthSummaryEn: input.healthSummaryEn.trim() || input.healthSummaryIt.trim(),
+    async (input) => {
+      const res = await dal.adoptions.createDogListing({
+        ...input,
         photoUrl: IMAGES.anakinPortrait,
-        createdAt: now,
-        updatedAt: now,
-      };
-      setState((prev) => ({
-        ...prev,
-        adoptionDogs: [newDog, ...prev.adoptionDogs],
-        adoptionListings: [
-          {
-            id: listingId,
-            dogId,
-            organizationId: input.organizationId,
-            status: input.publishImmediately ? 'published' : 'draft',
-            city: org?.city || 'Bologna',
-            region: org?.region || 'Emilia-Romagna',
-            headlineIt: input.headlineIt.trim(),
-            headlineEn: input.headlineEn.trim() || input.headlineIt.trim(),
-            appealSummaryIt: input.storyIt.trim(),
-            appealSummaryEn: input.storyEn.trim() || input.storyIt.trim(),
-            publishedAt: input.publishImmediately ? now : undefined,
-            updatedAt: now,
-          },
-          ...prev.adoptionListings,
-        ],
-      }));
-      showToast(
-        `Scheda per ${newDog.name} creata.`,
-        `Profile for ${newDog.name} created.`,
-        'success'
-      );
+      });
+      if (!res.ok) {
+        showToast(res.messageIt, res.messageEn, 'warning');
+        return {ok: false, messageIt: res.messageIt, messageEn: res.messageEn};
+      }
+      if (dataSource === 'supabase_local') {
+        await syncSupabaseSlice();
+      }
+      showToast(res.messageIt, res.messageEn, 'success');
       return {
         ok: true,
-        messageIt: `Scheda per ${newDog.name} creata.`,
-        messageEn: `Profile for ${newDog.name} created.`,
-        dogId,
+        messageIt: res.messageIt,
+        messageEn: res.messageEn,
+        dogId: res.data?.dogId,
       };
     };
 
   const updateAdoptionListingStatus: KynexaContextValue['updateAdoptionListingStatus'] =
-    (listingId, nextStatus, reasonIt, reasonEn) => {
-      const listing = state.adoptionListings.find((l) => l.id === listingId);
-      if (
-        !listing ||
-        !canManageAdoptionOrg(
-          activeAccount,
-          listing.organizationId,
-          state.organizationMemberships
-        )
-      ) {
-        return {
-          ok: false,
-          messageIt: 'Solo un referente dell’ente può modificare lo stato appello.',
-          messageEn: 'Only an organization manager can update listing status.',
-        };
+    async (listingId, nextStatus, reasonIt, reasonEn) => {
+      const res = await dal.adoptions.updateListingStatus({
+        listingId,
+        nextStatus,
+        reasonIt,
+        reasonEn,
+      });
+      if (!res.ok) {
+        showToast(res.messageIt, res.messageEn, 'warning');
+        return {ok: false, messageIt: res.messageIt, messageEn: res.messageEn};
       }
-      if (!canTransitionListingStatus(listing.status, nextStatus)) {
-        return {
-          ok: false,
-          messageIt: 'Transizione stato appello non consentita.',
-          messageEn: 'Listing status transition not allowed.',
-        };
+      if (dataSource === 'supabase_local') {
+        await syncSupabaseSlice();
       }
-      const dog = state.adoptionDogs.find((d) => d.id === listing.dogId);
-      if (
-        nextStatus === 'published' &&
-        dog &&
-        (dog.careStatus === 'returned' || dog.careStatus === 'adopted')
-      ) {
-        return {
-          ok: false,
-          messageIt:
-            'Aggiorna prima lo stato di tutela del cane (es. stallo o struttura) prima di riaprire manualmente l’appello.',
-          messageEn:
-            'Update the dog care status (e.g., foster or shelter) before manually reopening this listing.',
-        };
-      }
-      const now = getCurrentIsoDate();
-      setState((prev) => ({
-        ...prev,
-        adoptionListings: prev.adoptionListings.map((l) =>
-          l.id === listingId
-            ? {
-                ...l,
-                status: nextStatus,
-                requiresManualReactivationAfterReturn:
-                  nextStatus === 'published'
-                    ? false
-                    : l.requiresManualReactivationAfterReturn,
-                suspensionReasonIt:
-                  nextStatus === 'suspended' ? reasonIt?.trim() : undefined,
-                suspensionReasonEn:
-                  nextStatus === 'suspended' ? reasonEn?.trim() : undefined,
-                closedReasonIt:
-                  nextStatus === 'closed' ? reasonIt?.trim() : undefined,
-                closedReasonEn:
-                  nextStatus === 'closed' ? reasonEn?.trim() : undefined,
-                publishedAt:
-                  nextStatus === 'published' && !l.publishedAt
-                    ? now
-                    : l.publishedAt,
-                updatedAt: now,
-              }
-            : l
-        ),
-      }));
-      showToast(
-        'Stato appello aggiornato.',
-        'Adoption listing status updated.',
-        'success'
-      );
-      return {
-        ok: true,
-        messageIt: 'Stato appello aggiornato.',
-        messageEn: 'Adoption listing status updated.',
-      };
+      showToast(res.messageIt, res.messageEn, 'success');
+      return {ok: true, messageIt: res.messageIt, messageEn: res.messageEn};
     };
 
   const updateAdoptionDogCareStatus: KynexaContextValue['updateAdoptionDogCareStatus'] =
-    (dogId, nextCareStatus) => {
-      const dog = state.adoptionDogs.find((d) => d.id === dogId);
-      if (
-        !dog ||
-        !canManageAdoptionOrg(
-          activeAccount,
-          dog.organizationId,
-          state.organizationMemberships
-        )
-      ) {
-        return {
-          ok: false,
-          messageIt: 'Non autorizzato ad aggiornare la tutela del cane.',
-          messageEn: 'Not authorized to update dog care status.',
-        };
+    async (dogId, nextCareStatus) => {
+      const res = await dal.adoptions.updateDogCareStatus({
+        dogId,
+        nextCareStatus,
+      });
+      if (!res.ok) {
+        showToast(res.messageIt, res.messageEn, 'warning');
+        return {ok: false, messageIt: res.messageIt, messageEn: res.messageEn};
       }
-      if (!canTransitionCareStatus(dog.careStatus, nextCareStatus)) {
-        return {
-          ok: false,
-          messageIt: 'Passaggio di tutela non valido.',
-          messageEn: 'Invalid care status transition.',
-        };
+      if (dataSource === 'supabase_local') {
+        await syncSupabaseSlice();
       }
-      const now = getCurrentIsoDate();
-      setState((prev) => ({
-        ...prev,
-        adoptionDogs: prev.adoptionDogs.map((d) =>
-          d.id === dogId ? {...d, careStatus: nextCareStatus, updatedAt: now} : d
-        ),
-      }));
-      showToast(
-        'Stato di tutela aggiornato (l’appello resta invariato fino a scelta esplicita).',
-        'Care status updated (listing stays unchanged until explicitly reopened).',
-        'info'
-      );
-      return {
-        ok: true,
-        messageIt: 'Stato di tutela aggiornato.',
-        messageEn: 'Care status updated.',
-      };
+      showToast(res.messageIt, res.messageEn, 'info');
+      return {ok: true, messageIt: res.messageIt, messageEn: res.messageEn};
     };
 
-  const markAdoptionDogReturned: KynexaContextValue['markAdoptionDogReturned'] = (
-    dogId,
-    reasonIt,
-    reasonEn
-  ) => {
-    const dog = state.adoptionDogs.find((d) => d.id === dogId);
-    if (
-      !dog ||
-      !canManageAdoptionOrg(
-        activeAccount,
-        dog.organizationId,
-        state.organizationMemberships
-      )
-    ) {
-      return {
-        ok: false,
-        messageIt: 'Solo un referente può registrare un rientro in tutela.',
-        messageEn: 'Only a manager can record a return to care.',
-      };
-    }
-    const res = markAdoptionDogReturnedPure({
-      dogs: state.adoptionDogs,
-      listings: state.adoptionListings,
-      dogId,
-      reasonIt,
-      reasonEn,
-    });
-    if (!res.ok) {
-      return {
-        ok: false,
-        messageIt: 'Impossibile registrare il rientro per questo stato.',
-        messageEn: 'Unable to record return from current state.',
-      };
-    }
-    setState((prev) => ({
-      ...prev,
-      adoptionDogs: res.dogs,
-      adoptionListings: res.listings,
-    }));
-    showToast(
-      'Rientro registrato: l’appello resta chiuso fino a nuova valutazione manuale.',
-      'Return recorded: listing stays closed until manual review and reopening.',
-      'info'
-    );
-    return {
-      ok: true,
-      messageIt: 'Rientro in tutela registrato.',
-      messageEn: 'Return to care recorded.',
+  const markAdoptionDogReturned: KynexaContextValue['markAdoptionDogReturned'] =
+    async (dogId, reasonIt, reasonEn) => {
+      const res = await dal.adoptions.markDogReturned({
+        dogId,
+        reasonIt,
+        reasonEn,
+      });
+      if (!res.ok) {
+        showToast(res.messageIt, res.messageEn, 'warning');
+        return {ok: false, messageIt: res.messageIt, messageEn: res.messageEn};
+      }
+      if (dataSource === 'supabase_local') {
+        await syncSupabaseSlice();
+      }
+      showToast(res.messageIt, res.messageEn, 'info');
+      return {ok: true, messageIt: res.messageIt, messageEn: res.messageEn};
     };
-  };
 
   const publishAdoptionStoryUpdate: KynexaContextValue['publishAdoptionStoryUpdate'] =
-    (input) => {
-      const dog = state.adoptionDogs.find((d) => d.id === input.dogId);
-      if (!dog) {
-        return {
-          ok: false,
-          messageIt: 'Cane non trovato.',
-          messageEn: 'Dog not found.',
-        };
+    async (input) => {
+      const res = await dal.adoptions.publishStoryUpdate(input);
+      if (!res.ok) {
+        showToast(res.messageIt, res.messageEn, 'warning');
+        return {ok: false, messageIt: res.messageIt, messageEn: res.messageEn};
       }
-      const membership = getMembershipForOrganization(
-        activeAccount,
-        dog.organizationId,
-        state.organizationMemberships
-      );
-      if (!membership) {
-        return {
-          ok: false,
-          messageIt: 'Non appartieni all’ente titolare.',
-          messageEn: 'You do not belong to the owning organization.',
-        };
+      if (dataSource === 'supabase_local') {
+        await syncSupabaseSlice();
       }
-      if (!input.titleIt.trim() || !input.bodyIt.trim()) {
-        return {
-          ok: false,
-          messageIt: 'Inserisci titolo e testo dell’aggiornamento.',
-          messageEn: 'Enter both title and update body.',
-        };
-      }
-      const now = getCurrentIsoDate();
-      setState((prev) => ({
-        ...prev,
-        adoptionStoryUpdates: [
-          {
-            id: makeAdoptionId('ado_upd'),
-            dogId: dog.id,
-            organizationId: dog.organizationId,
-            authorName: activeAccount.name,
-            titleIt: input.titleIt.trim(),
-            titleEn: input.titleEn?.trim() || input.titleIt.trim(),
-            bodyIt: input.bodyIt.trim(),
-            bodyEn: input.bodyEn?.trim() || input.bodyIt.trim(),
-            careStatusSnapshot: dog.careStatus,
-            publishedAt: now,
-          },
-          ...prev.adoptionStoryUpdates,
-        ],
-      }));
-      showToast(
-        'Aggiornamento pubblico pubblicato.',
-        'Public story update published.',
-        'success'
-      );
-      return {
-        ok: true,
-        messageIt: 'Aggiornamento pubblicato.',
-        messageEn: 'Update published.',
-      };
+      showToast(res.messageIt, res.messageEn, 'success');
+      return {ok: true, messageIt: res.messageIt, messageEn: res.messageEn};
     };
 
   const addAdoptionOrgMemberDemo: KynexaContextValue['addAdoptionOrgMemberDemo'] =
     (input) => {
+      if (dataSource === 'supabase_local') {
+        const msg = {
+          ok: false,
+          messageIt:
+            'In Persistence Demo Mode (Supabase locale) i membri dell’ente vengono creati tramite scripts/bootstrap-local-supabase.mjs.',
+          messageEn:
+            'In Persistence Demo Mode (local Supabase), organization members are provisioned via scripts/bootstrap-local-supabase.mjs.',
+        };
+        showToast(msg.messageIt, msg.messageEn, 'info');
+        return msg;
+      }
       if (
         !canManageAdoptionOrg(
           activeAccount,
@@ -5882,226 +5606,48 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
     };
 
   const toggleAdoptionOrgMemberStatus: KynexaContextValue['toggleAdoptionOrgMemberStatus'] =
-    (membershipId) => {
-      const target = state.organizationMemberships.find(
-        (m) => m.id === membershipId
-      );
-      if (
-        !target ||
-        !canManageAdoptionOrg(
-          activeAccount,
-          target.organizationId,
-          state.organizationMemberships
-        )
-      ) {
-        return {
-          ok: false,
-          messageIt: 'Operazione riservata al referente dell’ente.',
-          messageEn: 'Operation restricted to organization manager.',
-        };
+    async (membershipId) => {
+      const res = await dal.adoptions.toggleOrgMemberStatus(membershipId);
+      if (!res.ok) {
+        showToast(res.messageIt, res.messageEn, 'warning');
+        return {ok: false, messageIt: res.messageIt, messageEn: res.messageEn};
       }
-      if (target.accountId === activeAccount.id) {
-        return {
-          ok: false,
-          messageIt: 'Non puoi disattivare il tuo stesso accesso.',
-          messageEn: 'You cannot deactivate your own membership.',
-        };
+      if (dataSource === 'supabase_local') {
+        await syncSupabaseSlice();
       }
-      setState((prev) => ({
-        ...prev,
-        organizationMemberships: prev.organizationMemberships.map((m) =>
-          m.id === membershipId
-            ? {...m, status: m.status === 'active' ? 'inactive' : 'active'}
-            : m
-        ),
-      }));
-      showToast(
-        'Stato membro aggiornato.',
-        'Member status updated.',
-        'info'
-      );
-      return {
-        ok: true,
-        messageIt: 'Stato membro aggiornato.',
-        messageEn: 'Member status updated.',
-      };
+      showToast(res.messageIt, res.messageEn, 'info');
+      return {ok: true, messageIt: res.messageIt, messageEn: res.messageEn};
     };
 
   const saveAndPublishAdoptionQuestionnaire: KynexaContextValue['saveAndPublishAdoptionQuestionnaire'] =
-    (input) => {
-      if (
-        !canManageAdoptionOrg(
-          activeAccount,
-          input.organizationId,
-          state.organizationMemberships
-        )
-      ) {
-        return {
-          ok: false,
-          messageIt: 'Solo un referente può personalizzare i questionari adozione.',
-          messageEn: 'Only a manager can customize adoption questionnaires.',
-        };
+    async (input) => {
+      const res = await dal.adoptions.publishQuestionnaireVersion(input);
+      if (!res.ok) {
+        showToast(res.messageIt, res.messageEn, 'warning');
+        return {ok: false, messageIt: res.messageIt, messageEn: res.messageEn};
       }
-      if (!input.title.trim()) {
-        return {
-          ok: false,
-          messageIt: 'Inserisci il titolo del questionario.',
-          messageEn: 'Enter questionnaire title.',
-        };
+      if (dataSource === 'supabase_local') {
+        await syncSupabaseSlice();
       }
-      const now = getCurrentIsoDate();
-      const targetQ =
-        (input.questionnaireId &&
-          state.adoptionQuestionnaires.find(
-            (q) =>
-              q.id === input.questionnaireId &&
-              q.organizationId === input.organizationId
-          )) ||
-        state.adoptionQuestionnaires.find(
-          (q) => q.organizationId === input.organizationId
-        );
-
-      if (!targetQ) {
-        return {
-          ok: false,
-          messageIt: 'Questionario ente non trovato.',
-          messageEn: 'Organization questionnaire not found.',
-        };
-      }
-
-      const {questionnaire: withDraft, draft} =
-        forkOrGetAdoptionQuestionnaireDraft(targetQ, now);
-
-      const nextQuestions = [...draft.questions];
-      if (input.extraQuestionTitle?.trim()) {
-        nextQuestions.push({
-          id: makeAdoptionId('aqq'),
-          sectionId: draft.sections[0]?.id,
-          title: input.extraQuestionTitle.trim(),
-          type: 'long_text',
-          required: false,
-          options: [],
-          position: nextQuestions.length,
-        });
-      }
-
-      const publishedVersion = {
-        ...draft,
-        status: 'published' as const,
-        title: input.title.trim(),
-        description: input.description.trim(),
-        questions: nextQuestions,
-        updatedAt: now,
-        publishedAt: now,
-      };
-
-      const nextQ = {
-        ...withDraft,
-        status: 'published' as const,
-        activeDraftVersionId: undefined,
-        latestPublishedVersionId: publishedVersion.id,
-        versions: withDraft.versions.map((v) =>
-          v.id === publishedVersion.id ? publishedVersion : v
-        ),
-        updatedAt: now,
-      };
-
-      setState((prev) => {
-        let nextAssignments = prev.adoptionQuestionnaireAssignments;
-        if (input.assignToDogId) {
-          nextAssignments = [
-            {
-              id: makeAdoptionId('ado_qa'),
-              organizationId: input.organizationId,
-              dogId: input.assignToDogId,
-              questionnaireId: nextQ.id,
-              versionId: publishedVersion.id,
-              active: true,
-              createdAt: now,
-              updatedAt: now,
-            },
-            ...prev.adoptionQuestionnaireAssignments.map((a) =>
-              a.dogId === input.assignToDogId && a.active
-                ? {...a, active: false, updatedAt: now}
-                : a
-            ),
-          ];
-        }
-        return {
-          ...prev,
-          adoptionQuestionnaires: prev.adoptionQuestionnaires.map((q) =>
-            q.id === nextQ.id ? nextQ : q
-          ),
-          adoptionQuestionnaireAssignments: nextAssignments,
-        };
-      });
-
-      showToast(
-        `Versione v${publishedVersion.versionNumber} del questionario pubblicata.`,
-        `Questionnaire version v${publishedVersion.versionNumber} published.`,
-        'success'
-      );
-      return {
-        ok: true,
-        messageIt: 'Questionario pubblicato.',
-        messageEn: 'Questionnaire published.',
-      };
+      showToast(res.messageIt, res.messageEn, 'success');
+      return {ok: true, messageIt: res.messageIt, messageEn: res.messageEn};
     };
 
   const assignAdoptionQuestionnaireToDog: KynexaContextValue['assignAdoptionQuestionnaireToDog'] =
-    (dogId, questionnaireId) => {
-      const dog = state.adoptionDogs.find((d) => d.id === dogId);
-      const q = state.adoptionQuestionnaires.find(
-        (item) => item.id === questionnaireId
-      );
-      if (
-        !dog ||
-        !q ||
-        q.organizationId !== dog.organizationId ||
-        !q.latestPublishedVersionId ||
-        !canManageAdoptionOrg(
-          activeAccount,
-          dog.organizationId,
-          state.organizationMemberships
-        )
-      ) {
-        return {
-          ok: false,
-          messageIt: 'Impossibile associare questo questionario al cane.',
-          messageEn: 'Unable to assign this questionnaire to the dog.',
-        };
+    async (dogId, questionnaireId) => {
+      const res = await dal.adoptions.assignQuestionnaireToDog({
+        dogId,
+        questionnaireId,
+      });
+      if (!res.ok) {
+        showToast(res.messageIt, res.messageEn, 'warning');
+        return {ok: false, messageIt: res.messageIt, messageEn: res.messageEn};
       }
-      const now = getCurrentIsoDate();
-      setState((prev) => ({
-        ...prev,
-        adoptionQuestionnaireAssignments: [
-          {
-            id: makeAdoptionId('ado_qa'),
-            organizationId: dog.organizationId,
-            dogId: dog.id,
-            questionnaireId: q.id,
-            versionId: q.latestPublishedVersionId!,
-            active: true,
-            createdAt: now,
-            updatedAt: now,
-          },
-          ...prev.adoptionQuestionnaireAssignments.map((a) =>
-            a.dogId === dog.id && a.active
-              ? {...a, active: false, updatedAt: now}
-              : a
-          ),
-        ],
-      }));
-      showToast(
-        `Questionario associato a ${dog.name}.`,
-        `Questionnaire assigned to ${dog.name}.`,
-        'success'
-      );
-      return {
-        ok: true,
-        messageIt: 'Questionario associato.',
-        messageEn: 'Questionnaire assigned.',
-      };
+      if (dataSource === 'supabase_local') {
+        await syncSupabaseSlice();
+      }
+      showToast(res.messageIt, res.messageEn, 'success');
+      return {ok: true, messageIt: res.messageIt, messageEn: res.messageEn};
     };
 
   return (
@@ -6121,6 +5667,11 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
         returnFromCourseDetail,
         setLanguage,
         isAuthenticated,
+        dataSource,
+        dataSourceError,
+        isHydratingDataSource,
+        retrySupabaseSync,
+        switchToLocalDemoFallback,
         loginDemoAccount,
         switchDemoAccount,
         logout,
@@ -6188,6 +5739,7 @@ export const KynexaProvider: React.FC<{children: React.ReactNode}> = ({
         revokeHandoverInvite,
         toggleLitterGroupMembership,
         updateOrientation,
+        lookupAdoptionApplicationStatus,
         submitAdoptionApplication,
         respondAdoptionClarification,
         respondAdoptionProposal,

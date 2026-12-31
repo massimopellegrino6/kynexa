@@ -31,6 +31,7 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
     state,
     activeAccount,
     isAuthenticated,
+    dataSource,
     switchDemoAccount,
     logout,
     switchActiveRole,
@@ -153,7 +154,10 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
             <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#D9DEE5]">
               <div>
                 <p className="kynexa-eyebrow text-[#BD431A]">
-                  {t.demoMenu.badge}
+                  {t.demoMenu.badge} ·{' '}
+                  {dataSource === 'supabase_local'
+                    ? 'Persistence Demo (Supabase locale)'
+                    : 'Demo locale (localStorage)'}
                 </p>
                 <h2
                   id="demo-mode-menu-title"

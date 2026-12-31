@@ -2,6 +2,7 @@ import React from 'react';
 import {X} from 'lucide-react';
 import {useKynexa} from '../../context/KynexaContext';
 import {copy} from '../../i18n/translations';
+import {DataSourceStatusBanner} from '../DataSourceStatusBanner';
 import {MainFooter} from '../MainFooter';
 import {MainHeader} from '../MainHeader';
 import {MobileBottomNav} from './MobileBottomNav';
@@ -15,6 +16,7 @@ export const PublicLayout: React.FC<{children: React.ReactNode}> = ({
   return (
     <div className="min-h-screen flex flex-col bg-[#F8F8F4] text-[#171D26]">
       <MainHeader />
+      <DataSourceStatusBanner />
 
       {toast && (
         <div

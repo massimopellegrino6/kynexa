@@ -2,10 +2,33 @@ import type {
   BreederApplication,
   BreederProfile,
   DemoAccount,
+  DogProfile,
   Language,
   Litter,
+  PersonalizationDogSituation,
+  PersonalizationInterestId,
+  PersonalizationPathId,
+  PersonalizationPreferences,
   Role,
 } from '../../types/kynexa';
+import type {
+  AdoptionApplication,
+  AdoptionApplicationEvent,
+  AdoptionApplicationStatus,
+  AdoptionCareStatus,
+  AdoptionDog,
+  AdoptionFollower,
+  AdoptionListing,
+  AdoptionListingStatus,
+  AdoptionOrganization,
+  AdoptionPlacement,
+  AdoptionPrivateNote,
+  AdoptionQuestionnaire,
+  AdoptionQuestionnaireAssignment,
+  AdoptionStoryUpdate,
+  OrganizationMembership,
+  PublicAdoptionStatusView,
+} from '../../types/adoptions';
 import type {LitterCreationInput, PublicLitterProjection} from '../../types/litters';
 import type {
   BreederQuestionnaire,
@@ -15,7 +38,7 @@ import type {
   QuestionnaireValidationIssue,
   QuestionnaireVersion,
 } from '../../types/questionnaires';
-import type {KynexaAppMode} from '../../config/runtimeConfig';
+import type {KynexaAppMode, KynexaDataSource} from '../../config/runtimeConfig';
 
 export interface RepositoryResult<T = void> {
   ok: boolean;
@@ -26,6 +49,7 @@ export interface RepositoryResult<T = void> {
     | 'NOT_FOUND'
     | 'CONFLICT'
     | 'VALIDATION_ERROR'
+    | 'NETWORK_ERROR'
     | 'NOT_CONFIGURED_SPRINT_2_1B_2';
   messageIt: string;
   messageEn: string;
@@ -92,12 +116,207 @@ export interface AuditLogEntry {
   metadata: Record<string, unknown>;
 }
 
+export interface PersonalizationPreferencesInput {
+  primaryPath: PersonalizationPathId | null;
+  secondaryPaths: PersonalizationPathId[];
+  dogSituation: PersonalizationDogSituation;
+  interests: PersonalizationInterestId[];
+}
+
+export interface AdoptionApplicationSubmissionPayload {
+  listingId: string;
+  linkCurrentAccount?: boolean;
+  applicantAccountId?: string;
+  applicantName: string;
+  applicantEmail: string;
+  applicantPhone?: string;
+  contactVerifiedSimulated: boolean;
+  city: string;
+  housingType: AdoptionApplication['housingType'];
+  householdSummary: string;
+  otherPetsSummary?: string;
+  experienceSummary: string;
+  motivation: string;
+  optionalNotes?: string;
+  questionnaireId?: string;
+  questionnaireVersionId?: string;
+  questionnaireAnswers?: QuestionnaireAnswerItem[];
+}
+
+export interface AdoptionTransitionPayload {
+  prompt?: string;
+  interviewLabel?: string;
+  interviewMode?: 'in_person' | 'video' | 'phone';
+  interviewNotes?: string;
+  preAffidoPeriod?: string;
+  preAffidoGuidance?: string;
+  proposalMessage?: string;
+  neutralMessageIt?: string;
+  neutralMessageEn?: string;
+}
+
+export interface AdoptionDogListingCreateInput {
+  organizationId: string;
+  name: string;
+  estimatedBirthYear: number;
+  ageBand: AdoptionDog['ageBand'];
+  size: AdoptionDog['size'];
+  sex: AdoptionDog['sex'];
+  breedLabelIt: string;
+  breedLabelEn: string;
+  careStatus: Exclude<AdoptionCareStatus, 'adopted' | 'returned'>;
+  suitableExperience: AdoptionDog['suitableExperience'];
+  headlineIt: string;
+  headlineEn?: string;
+  storyIt: string;
+  storyEn?: string;
+  dailyNeedsIt: string;
+  dailyNeedsEn?: string;
+  cohabitationIt: string;
+  cohabitationEn?: string;
+  healthSummaryIt: string;
+  healthSummaryEn?: string;
+  photoUrl?: string;
+  publishImmediately: boolean;
+}
+
+export interface AdoptionVerticalSliceHydration {
+  authenticatedAccount: DemoAccount | null;
+  personalizationPreferences: PersonalizationPreferences | null;
+  adoptionOrganizations: AdoptionOrganization[];
+  organizationMemberships: OrganizationMembership[];
+  adoptionDogs: AdoptionDog[];
+  adoptionListings: AdoptionListing[];
+  adoptionApplications: AdoptionApplication[];
+  adoptionApplicationEvents: AdoptionApplicationEvent[];
+  adoptionPrivateNotes: AdoptionPrivateNote[];
+  adoptionPlacements: AdoptionPlacement[];
+  adoptionFollowers: AdoptionFollower[];
+  adoptionStoryUpdates: AdoptionStoryUpdate[];
+  adoptionQuestionnaires: AdoptionQuestionnaire[];
+  adoptionQuestionnaireAssignments: AdoptionQuestionnaireAssignment[];
+  lifeDogs: DogProfile[];
+}
+
 export interface AccountsRepository {
   getCurrentAccount(): Promise<DemoAccount | null>;
   listPublicRoles(accountId: string): Promise<Role[]>;
   updateOwnProfile(
-    patch: Partial<Pick<DemoAccount, 'name' | 'city' | 'country' | 'languages' | 'bioIt' | 'bioEn'>>
+    patch: Partial<Pick<DemoAccount, 'name' | 'city' | 'country' | 'languages' | 'bioIt' | 'bioEn'>> & {
+      preferredLanguage?: Language;
+    }
   ): Promise<RepositoryResult<DemoAccount>>;
+  signInWithPassword?: (email: string, password: string) => Promise<RepositoryResult<DemoAccount | null>>;
+  signOut?: () => Promise<void>;
+}
+
+export interface PersonalizationPreferencesRepository {
+  getForCurrentAccount(): Promise<PersonalizationPreferences | null>;
+  saveForCurrentAccount(
+    input: PersonalizationPreferencesInput
+  ): Promise<RepositoryResult<PersonalizationPreferences>>;
+  skipForCurrentAccount(): Promise<RepositoryResult<PersonalizationPreferences>>;
+  resetForCurrentAccount(): Promise<RepositoryResult<void>>;
+}
+
+export interface AdoptionsRepository {
+  hydrateSlice(): Promise<RepositoryResult<AdoptionVerticalSliceHydration>>;
+  lookupApplicationStatus(params: {
+    referenceCode: string;
+    contactMatch: string;
+    dogId?: string;
+  }): Promise<RepositoryResult<PublicAdoptionStatusView>>;
+  submitApplication(
+    input: AdoptionApplicationSubmissionPayload
+  ): Promise<RepositoryResult<{application: AdoptionApplication}>>;
+  respondClarification(params: {
+    applicationId: string;
+    replyText: string;
+    referenceCode?: string;
+    contactMatch?: string;
+  }): Promise<RepositoryResult<void>>;
+  respondProposal(params: {
+    applicationId: string;
+    decision: 'accept' | 'decline';
+    referenceCode?: string;
+    contactMatch?: string;
+  }): Promise<RepositoryResult<void>>;
+  withdrawApplication(params: {
+    applicationId: string;
+    referenceCode?: string;
+    contactMatch?: string;
+  }): Promise<RepositoryResult<void>>;
+  activateLifeProfile(params: {
+    applicationId: string;
+    referenceCode?: string;
+    contactMatch?: string;
+  }): Promise<RepositoryResult<{dogId: string}>>;
+  followDogStory(input: {
+    dogId: string;
+    organizationId: string;
+    followerName: string;
+    followerEmail: string;
+  }): Promise<RepositoryResult<void>>;
+  unfollowDogStory(params: {
+    dogId: string;
+    followerEmail: string;
+  }): Promise<RepositoryResult<void>>;
+  assignVolunteer(params: {
+    applicationId: string;
+    volunteerAccountId: string;
+  }): Promise<RepositoryResult<{displayName: string}>>;
+  transitionApplication(params: {
+    applicationId: string;
+    nextStatus: AdoptionApplicationStatus;
+    payload?: AdoptionTransitionPayload;
+  }): Promise<RepositoryResult<void>>;
+  addPrivateNote(params: {
+    applicationId: string;
+    content: string;
+  }): Promise<RepositoryResult<{noteId: string}>>;
+  completePlacement(params: {
+    applicationId: string;
+    handoverSummaryIt?: string;
+    handoverSummaryEn?: string;
+  }): Promise<RepositoryResult<{placementId: string}>>;
+  createDogListing(
+    input: AdoptionDogListingCreateInput
+  ): Promise<RepositoryResult<{dogId: string; listingId?: string}>>;
+  updateListingStatus(params: {
+    listingId: string;
+    nextStatus: AdoptionListingStatus;
+    reasonIt?: string;
+    reasonEn?: string;
+  }): Promise<RepositoryResult<void>>;
+  updateDogCareStatus(params: {
+    dogId: string;
+    nextCareStatus: Exclude<AdoptionCareStatus, 'adopted' | 'returned'>;
+  }): Promise<RepositoryResult<void>>;
+  markDogReturned(params: {
+    dogId: string;
+    reasonIt?: string;
+    reasonEn?: string;
+  }): Promise<RepositoryResult<void>>;
+  publishStoryUpdate(input: {
+    dogId: string;
+    titleIt: string;
+    titleEn?: string;
+    bodyIt: string;
+    bodyEn?: string;
+  }): Promise<RepositoryResult<{updateId: string}>>;
+  toggleOrgMemberStatus(membershipId: string): Promise<RepositoryResult<void>>;
+  publishQuestionnaireVersion(input: {
+    organizationId: string;
+    questionnaireId?: string;
+    title: string;
+    description: string;
+    extraQuestionTitle?: string;
+    assignToDogId?: string;
+  }): Promise<RepositoryResult<{questionnaireId: string; versionId: string; versionNumber: number}>>;
+  assignQuestionnaireToDog(params: {
+    dogId: string;
+    questionnaireId: string;
+  }): Promise<RepositoryResult<void>>;
 }
 
 export interface BreedersRepository {
@@ -162,7 +381,10 @@ export interface AuditRepository {
 
 export interface KynexaDataAccessLayer {
   readonly mode: KynexaAppMode;
+  readonly dataSource: KynexaDataSource;
   accounts: AccountsRepository;
+  preferences: PersonalizationPreferencesRepository;
+  adoptions: AdoptionsRepository;
   breeders: BreedersRepository;
   litters: LittersRepository;
   questionnaires: QuestionnairesRepository;

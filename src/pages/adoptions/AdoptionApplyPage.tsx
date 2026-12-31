@@ -65,6 +65,7 @@ export const AdoptionApplyPage: React.FC = () => {
     {}
   );
   const [formError, setFormError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedReceipt, setSubmittedReceipt] =
     useState<AdoptionApplication | null>(null);
 
@@ -106,8 +107,9 @@ export const AdoptionApplyPage: React.FC = () => {
 
   const listingOpen = isAdoptionListingOpenForApplications(listing, dog);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setFormError(null);
     setQuestionErrors({});
 
@@ -134,31 +136,36 @@ export const AdoptionApplyPage: React.FC = () => {
       }
     }
 
-    const res = submitAdoptionApplication({
-      listingId: listing.id,
-      applicantAccountId: applyWithoutAccount ? undefined : activeAccount.id,
-      applicantName,
-      applicantEmail,
-      applicantPhone,
-      contactVerifiedSimulated,
-      city,
-      housingType,
-      householdSummary,
-      otherPetsSummary,
-      experienceSummary,
-      motivation,
-      optionalNotes,
-      questionnaireId: resolvedQ?.questionnaire.id,
-      questionnaireVersionId: resolvedQ?.version.id,
-      questionnaireAnswers: answerItems,
-    });
+    setIsSubmitting(true);
+    try {
+      const res = await submitAdoptionApplication({
+        listingId: listing.id,
+        applicantAccountId: applyWithoutAccount ? undefined : activeAccount.id,
+        applicantName,
+        applicantEmail,
+        applicantPhone,
+        contactVerifiedSimulated,
+        city,
+        housingType,
+        householdSummary,
+        otherPetsSummary,
+        experienceSummary,
+        motivation,
+        optionalNotes,
+        questionnaireId: resolvedQ?.questionnaire.id,
+        questionnaireVersionId: resolvedQ?.version.id,
+        questionnaireAnswers: answerItems,
+      });
 
-    if (!res.ok || !res.application) {
-      setFormError(isIt ? res.messageIt : res.messageEn);
-      return;
+      if (!res.ok || !res.application) {
+        setFormError(isIt ? res.messageIt : res.messageEn);
+        return;
+      }
+
+      setSubmittedReceipt(res.application);
+    } finally {
+      setIsSubmitting(false);
     }
-
-    setSubmittedReceipt(res.application);
   };
 
   if (submittedReceipt) {
@@ -594,9 +601,16 @@ export const AdoptionApplyPage: React.FC = () => {
               </p>
               <button
                 type="submit"
-                className="px-6 py-3 rounded-[12px] bg-[#1B4332] hover:bg-[#2D6A4F] text-[#F7F5F0] text-sm font-semibold cursor-pointer min-h-[46px] transition-colors"
+                disabled={isSubmitting}
+                className="px-6 py-3 rounded-[12px] bg-[#1B4332] hover:bg-[#2D6A4F] text-[#F7F5F0] text-sm font-semibold cursor-pointer min-h-[46px] transition-colors disabled:opacity-60"
               >
-                {isIt ? 'Invia candidatura conoscitiva' : 'Submit application'}
+                {isSubmitting
+                  ? isIt
+                    ? 'Invio in corso…'
+                    : 'Submitting…'
+                  : isIt
+                  ? 'Invia candidatura conoscitiva'
+                  : 'Submit application'}
               </button>
             </div>
           </form>

@@ -1,13 +1,18 @@
 /**
- * Runtime environment configuration separating Demo Mode from Production Mode.
- * - Defaults strictly to "demo" when VITE_APP_MODE is omitted or empty.
- * - In Demo Mode, requires ZERO external credentials (Supabase, Resend, Turnstile)
- *   and keeps all external integrations disabled.
- * - In Production Mode, validates ONLY variables needed for enabled features and
- *   blocks any accidental exposure of server-only secrets via VITE_* client vars.
+ * Runtime environment configuration separating:
+ * - VITE_APP_MODE: "demo" | "production" (defaults to "demo")
+ * - VITE_DATA_SOURCE: "local_demo" | "supabase_local" (defaults to "local_demo")
+ *
+ * Behavior:
+ * - Default (omitted env vars): Demo Mode + LocalDemoRepository (localStorage, ZERO creds).
+ * - Persistence Demo Mode (VITE_DATA_SOURCE="supabase_local"): requires local Supabase
+ *   VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY and connects exclusively to local Supabase.
+ *   Never falls back silently to cloud projects or mock fixtures on misconfiguration.
+ * - Production Mode (VITE_APP_MODE="production"): strictly requires HTTPS Supabase config.
  */
 
 export type KynexaAppMode = 'demo' | 'production';
+export type KynexaDataSource = 'local_demo' | 'supabase_local';
 
 export interface KynexaEnabledFeatures {
   readonly supabasePersistence: boolean;
@@ -18,8 +23,10 @@ export interface KynexaEnabledFeatures {
 
 export interface KynexaRuntimeConfig {
   mode: KynexaAppMode;
+  dataSource: KynexaDataSource;
   supabaseUrl?: string;
   supabaseAnonKey?: string;
+  localDemoAuthPassword?: string;
   turnstileSiteKey?: string;
   features: KynexaEnabledFeatures;
 }
@@ -53,6 +60,21 @@ const isValidHttpsUrl = (value: string): boolean => {
   try {
     const parsed = new URL(value);
     return parsed.protocol === 'https:' && Boolean(parsed.hostname);
+  } catch {
+    return false;
+  }
+};
+
+const isValidLocalSupabaseUrl = (value: string): boolean => {
+  try {
+    const parsed = new URL(value);
+    const host = parsed.hostname.toLowerCase();
+    const isLoopback = host === '127.0.0.1' || host === 'localhost' || host === '0.0.0.0';
+    return (
+      isLoopback &&
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      Boolean(parsed.port || parsed.protocol === 'https:')
+    );
   } catch {
     return false;
   }
@@ -119,7 +141,20 @@ export const resolveRuntimeConfig = (
     );
   }
 
+  const rawDataSourceValue =
+    typeof metaEnv.VITE_DATA_SOURCE === 'string'
+      ? metaEnv.VITE_DATA_SOURCE.trim().toLowerCase()
+      : '';
+  const rawDataSource = rawDataSourceValue || 'local_demo';
+
+  if (rawDataSource !== 'local_demo' && rawDataSource !== 'supabase_local') {
+    throw new Error(
+      `Invalid VITE_DATA_SOURCE "${rawDataSource}". Expected "local_demo" or "supabase_local".`
+    );
+  }
+
   const mode: KynexaAppMode = rawMode;
+  const dataSource: KynexaDataSource = rawDataSource;
   const supabaseAnonKey = metaEnv.VITE_SUPABASE_ANON_KEY;
 
   if (looksLikeSecretServerKey(supabaseAnonKey)) {
@@ -128,12 +163,43 @@ export const resolveRuntimeConfig = (
     );
   }
 
-  // Demo Mode: zero external credentials required; all external services disabled
+  // Local Supabase Persistence Mode (explicitly enabled via VITE_DATA_SOURCE=supabase_local)
+  if (mode === 'demo' && dataSource === 'supabase_local') {
+    const supabaseUrl = metaEnv.VITE_SUPABASE_URL;
+    if (
+      !isConfiguredValue(supabaseUrl) ||
+      !isValidLocalSupabaseUrl(supabaseUrl.trim()) ||
+      !isConfiguredValue(supabaseAnonKey)
+    ) {
+      throw new Error(
+        'VITE_DATA_SOURCE=supabase_local requires a local VITE_SUPABASE_URL (e.g. http://127.0.0.1:54321) and public VITE_SUPABASE_ANON_KEY.'
+      );
+    }
+
+    return {
+      mode: 'demo',
+      dataSource: 'supabase_local',
+      supabaseUrl: supabaseUrl.trim(),
+      supabaseAnonKey: supabaseAnonKey.trim(),
+      localDemoAuthPassword: metaEnv.VITE_LOCAL_DEMO_AUTH_PASSWORD?.trim() || undefined,
+      turnstileSiteKey: undefined,
+      features: {
+        supabasePersistence: true,
+        publicApplicationIntake: true,
+        turnstileCaptcha: false,
+        emailNotifications: false,
+      },
+    };
+  }
+
+  // Default Demo Mode (local_demo): zero external credentials required; all external services disabled
   if (mode === 'demo') {
     return {
       mode: 'demo',
+      dataSource: 'local_demo',
       supabaseUrl: undefined,
       supabaseAnonKey: undefined,
+      localDemoAuthPassword: undefined,
       turnstileSiteKey: undefined,
       features: {
         supabasePersistence: false,
@@ -173,8 +239,10 @@ export const resolveRuntimeConfig = (
 
   return {
     mode: 'production',
+    dataSource,
     supabaseUrl: supabaseUrl.trim(),
     supabaseAnonKey: supabaseAnonKey.trim(),
+    localDemoAuthPassword: undefined,
     turnstileSiteKey:
       turnstileCaptcha && isConfiguredValue(turnstileSiteKey)
         ? turnstileSiteKey.trim()

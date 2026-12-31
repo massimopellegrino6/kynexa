@@ -172,7 +172,7 @@ test('06. Supabase SQL migrations & pgTAP suite satisfy structural security inva
   const migrationsDir = path.join(WORKSPACE_ROOT, 'supabase/migrations');
   const migrationFiles = fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort();
 
-  assert.equal(migrationFiles.length, 5);
+  assert.equal(migrationFiles.length, 6);
 
   const fullSql = migrationFiles
     .map((file) => fs.readFileSync(path.join(migrationsDir, file), 'utf8'))
@@ -203,6 +203,26 @@ test('06. Supabase SQL migrations & pgTAP suite satisfy structural security inva
     'application_access_tokens',
     'questionnaire_responses',
     'questionnaire_answers',
+    'personalization_preferences',
+    'adoption_organizations',
+    'organization_memberships',
+    'adoption_dogs',
+    'adoption_listings',
+    'adoption_story_updates',
+    'adoption_followers',
+    'life_dog_profiles',
+    'adoption_questionnaires',
+    'adoption_questionnaire_versions',
+    'adoption_questionnaire_sections',
+    'adoption_questionnaire_questions',
+    'adoption_questionnaire_options',
+    'adoption_questionnaire_assignments',
+    'adoption_applications',
+    'adoption_application_events',
+    'adoption_private_notes',
+    'adoption_placements',
+    'adoption_questionnaire_responses',
+    'adoption_questionnaire_answers',
   ];
 
   for (const tbl of expectedTables) {
@@ -218,10 +238,14 @@ test('06. Supabase SQL migrations & pgTAP suite satisfy structural security inva
   assert.equal(fullSql.includes('acc_owner'), false);
   assert.equal(fullSql.includes('seedData'), false);
 
-  // Verify pgTAP test suite and Supabase config exist
+  // Verify pgTAP test suites and Supabase config exist
   assert.equal(fs.existsSync(path.join(WORKSPACE_ROOT, 'supabase/config.toml')), true);
   assert.equal(
     fs.existsSync(path.join(WORKSPACE_ROOT, 'supabase/tests/00_security_and_integrity_pgtap.sql')),
+    true
+  );
+  assert.equal(
+    fs.existsSync(path.join(WORKSPACE_ROOT, 'supabase/tests/01_adoptions_and_preferences_pgtap.sql')),
     true
   );
 });

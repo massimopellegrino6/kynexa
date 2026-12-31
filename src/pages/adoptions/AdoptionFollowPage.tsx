@@ -60,9 +60,9 @@ export const AdoptionFollowPage: React.FC = () => {
     (f) => f.dogId === dog.id && f.status === 'active'
   ).length;
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = followAdoptionDogStory({
+    const res = await followAdoptionDogStory({
       dogId: dog.id,
       organizationId: org.id,
       followerName,
@@ -161,8 +161,13 @@ export const AdoptionFollowPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      const res = unfollowAdoptionDogStory(dog.id, followerEmail);
-                      setFeedback(isIt ? res.messageIt : res.messageEn);
+                      void (async () => {
+                        const res = await unfollowAdoptionDogStory(
+                          dog.id,
+                          followerEmail
+                        );
+                        setFeedback(isIt ? res.messageIt : res.messageEn);
+                      })();
                     }}
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] border border-[#C6D1CA] bg-white hover:bg-[#F7F5F0] text-xs font-semibold text-[#171D26] cursor-pointer min-h-[40px]"
                   >

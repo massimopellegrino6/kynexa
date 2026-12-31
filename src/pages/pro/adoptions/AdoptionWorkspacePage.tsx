@@ -509,23 +509,25 @@ export const AdoptionWorkspacePage: React.FC = () => {
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
-                      const res = saveAndPublishAdoptionQuestionnaire({
-                        organizationId: activeOrg.id,
-                        questionnaireId: activeQuestionnaire?.id,
-                        title:
-                          qTitle.trim() ||
-                          latestPublishedVer?.title ||
-                          `Questionario ${activeOrg.name}`,
-                        description:
-                          qDescription.trim() ||
-                          latestPublishedVer?.description ||
-                          '',
-                        extraQuestionTitle: qExtraQuestion.trim() || undefined,
-                        assignToDogId: qAssignDogId || undefined,
-                      });
-                      if (res.ok) {
-                        setQExtraQuestion('');
-                      }
+                      void (async () => {
+                        const res = await saveAndPublishAdoptionQuestionnaire({
+                          organizationId: activeOrg.id,
+                          questionnaireId: activeQuestionnaire?.id,
+                          title:
+                            qTitle.trim() ||
+                            latestPublishedVer?.title ||
+                            `Questionario ${activeOrg.name}`,
+                          description:
+                            qDescription.trim() ||
+                            latestPublishedVer?.description ||
+                            '',
+                          extraQuestionTitle: qExtraQuestion.trim() || undefined,
+                          assignToDogId: qAssignDogId || undefined,
+                        });
+                        if (res.ok) {
+                          setQExtraQuestion('');
+                        }
+                      })();
                     }}
                     className="space-y-3"
                   >
@@ -639,7 +641,7 @@ export const AdoptionWorkspacePage: React.FC = () => {
                                 type="button"
                                 onClick={() => {
                                   setQSelectedQuestionnaireId(activeQuestionnaire.id);
-                                  assignAdoptionQuestionnaireToDog(
+                                  void assignAdoptionQuestionnaireToDog(
                                     d.id,
                                     activeQuestionnaire.id
                                   );
@@ -710,7 +712,7 @@ export const AdoptionWorkspacePage: React.FC = () => {
                         {m.accountId !== activeAccount.id && (
                           <button
                             type="button"
-                            onClick={() => toggleAdoptionOrgMemberStatus(m.id)}
+                            onClick={() => void toggleAdoptionOrgMemberStatus(m.id)}
                             className="px-3 py-1.5 rounded-[8px] border border-[#C6D1CA] bg-white hover:bg-[#EDF4F0] text-[11px] font-semibold text-[#171D26] cursor-pointer"
                           >
                             {m.status === 'active'

@@ -1,3 +1,4 @@
+import type {SupabaseClient} from '@supabase/supabase-js';
 import {
   resolveRuntimeConfig,
   type KynexaRuntimeConfig,
@@ -6,11 +7,13 @@ import {
   createLocalDemoDataAccessLayer,
   type LocalDemoStoreAdapter,
 } from './localDemoRepository';
+import {createSupabaseDataAccessLayer} from './supabaseRepository';
 import {createSupabaseStubDataAccessLayer} from './supabaseStubRepository';
 import type {KynexaDataAccessLayer} from './types';
 
 export * from './types';
 export {createLocalDemoDataAccessLayer} from './localDemoRepository';
+export {createSupabaseDataAccessLayer} from './supabaseRepository';
 export {
   createSupabaseStubDataAccessLayer,
   SUPABASE_TARGET_CONTRACTS,
@@ -18,16 +21,25 @@ export {
 
 /**
  * Selects the Data Access Layer strictly from runtime configuration.
- * Never returns LocalDemoDataAccessLayer when mode === 'production'.
+ * - production -> SupabaseStubDataAccessLayer (or production Supabase adapter when ready)
+ * - supabase_local -> SupabaseRepository connected strictly to local Supabase
+ * - local_demo (default) -> LocalDemoDataAccessLayer + localStorage
  */
 export const createDataAccessLayer = (params: {
   config?: KynexaRuntimeConfig;
   demoStore?: LocalDemoStoreAdapter;
+  supabaseClient?: SupabaseClient;
 }): KynexaDataAccessLayer => {
   const config = params.config || resolveRuntimeConfig();
 
   if (config.mode === 'production') {
     return createSupabaseStubDataAccessLayer(config);
+  }
+
+  if (config.dataSource === 'supabase_local') {
+    return createSupabaseDataAccessLayer(config, {
+      client: params.supabaseClient,
+    });
   }
 
   if (!params.demoStore) {

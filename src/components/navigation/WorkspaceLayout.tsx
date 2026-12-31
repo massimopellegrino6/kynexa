@@ -25,6 +25,7 @@ import {OnboardingPreferencesWizard} from '../account/OnboardingPreferencesWizar
 import {PersonalWorkspaceNav} from '../account/PersonalWorkspaceNav';
 import {WorkspaceSwitcher} from '../account/WorkspaceSwitcher';
 import {BrandMark} from '../BrandMark';
+import {DataSourceStatusBanner} from '../DataSourceStatusBanner';
 import {DemoModeMenu} from '../DemoModeMenu';
 import {BreederWorkspaceNav} from '../pro/BreederWorkspaceNav';
 import {TrainerWorkspaceNav} from '../pro/TrainerWorkspaceNav';
@@ -531,6 +532,8 @@ export const WorkspaceLayout: React.FC<{children: React.ReactNode}> = ({
           </div>
 
           <Breadcrumbs />
+
+          <DataSourceStatusBanner />
 
           <div className="min-w-0">{children}</div>
         </main>

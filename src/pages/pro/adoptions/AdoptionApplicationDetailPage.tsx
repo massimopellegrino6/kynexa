@@ -331,7 +331,7 @@ export const AdoptionApplicationDetailPage: React.FC = () => {
                         value={app.assignedVolunteerAccountId || ''}
                         onChange={(e) => {
                           if (e.target.value) {
-                            assignAdoptionVolunteer(app.id, e.target.value);
+                            void assignAdoptionVolunteer(app.id, e.target.value);
                           }
                         }}
                         className="w-full px-3 py-2 rounded-[10px] border border-[#C6D1CA] bg-white text-xs text-[#171D26] min-h-[40px]"
@@ -353,7 +353,7 @@ export const AdoptionApplicationDetailPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() =>
-                        transitionAdoptionApplication(app.id, 'in_review')
+                        void transitionAdoptionApplication(app.id, 'in_review')
                       }
                       className="px-4 py-2.5 rounded-[10px] border border-[#1B4332] bg-[#EDF4F0] hover:bg-[#D8F3DC] text-xs font-semibold text-[#1B4332] cursor-pointer min-h-[40px]"
                     >
@@ -391,12 +391,14 @@ export const AdoptionApplicationDetailPage: React.FC = () => {
                           type="button"
                           onClick={() => {
                             if (!clarificationPrompt.trim()) return;
-                            const res = transitionAdoptionApplication(
-                              app.id,
-                              'clarification_requested',
-                              {prompt: clarificationPrompt}
-                            );
-                            if (res.ok) setClarificationPrompt('');
+                            void (async () => {
+                              const res = await transitionAdoptionApplication(
+                                app.id,
+                                'clarification_requested',
+                                {prompt: clarificationPrompt}
+                              );
+                              if (res.ok) setClarificationPrompt('');
+                            })();
                           }}
                           className="px-4 py-2 rounded-[10px] bg-[#1B4332] hover:bg-[#2D6A4F] text-[#F7F5F0] text-xs font-semibold cursor-pointer min-h-[40px]"
                         >
@@ -438,7 +440,7 @@ export const AdoptionApplicationDetailPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() =>
-                            transitionAdoptionApplication(app.id, 'interview', {
+                            void transitionAdoptionApplication(app.id, 'interview', {
                               interviewLabel,
                               interviewMode,
                             })
@@ -467,7 +469,7 @@ export const AdoptionApplicationDetailPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() =>
-                            transitionAdoptionApplication(app.id, 'pre_affido', {
+                            void transitionAdoptionApplication(app.id, 'pre_affido', {
                               preAffidoPeriod,
                             })
                           }
@@ -500,7 +502,7 @@ export const AdoptionApplicationDetailPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() =>
-                            transitionAdoptionApplication(app.id, 'proposal', {
+                            void transitionAdoptionApplication(app.id, 'proposal', {
                               proposalMessage,
                             })
                           }
@@ -547,7 +549,7 @@ export const AdoptionApplicationDetailPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() =>
-                          completeAdoptionPlacement(
+                          void completeAdoptionPlacement(
                             app.id,
                             handoverSummary,
                             handoverSummary
@@ -569,7 +571,7 @@ export const AdoptionApplicationDetailPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() =>
-                          transitionAdoptionApplication(app.id, 'not_selected')
+                          void transitionAdoptionApplication(app.id, 'not_selected')
                         }
                         className="px-4 py-2 rounded-[10px] border border-[#D98276] bg-[#FFF4F2] text-xs font-semibold text-[#8A1F11] cursor-pointer min-h-[38px]"
                       >
@@ -605,8 +607,13 @@ export const AdoptionApplicationDetailPage: React.FC = () => {
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
-                      const res = addAdoptionPrivateNote(app.id, privateNoteText);
-                      if (res.ok) setPrivateNoteText('');
+                      void (async () => {
+                        const res = await addAdoptionPrivateNote(
+                          app.id,
+                          privateNoteText
+                        );
+                        if (res.ok) setPrivateNoteText('');
+                      })();
                     }}
                     className="space-y-2"
                   >

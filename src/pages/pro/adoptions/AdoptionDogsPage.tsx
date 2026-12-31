@@ -42,7 +42,9 @@ export const AdoptionDogsPage: React.FC = () => {
   const [size, setSize] = useState<AdoptionDog['size']>('medium');
   const [sex, setSex] = useState<'M' | 'F'>('M');
   const [breedLabelIt, setBreedLabelIt] = useState('Meticcio');
-  const [careStatus, setCareStatus] = useState<AdoptionCareStatus>('shelter');
+  const [careStatus, setCareStatus] = useState<
+    Exclude<AdoptionCareStatus, 'adopted' | 'returned'>
+  >('shelter');
   const [suitableExperience, setSuitableExperience] =
     useState<AdoptionDog['suitableExperience']>('first_time');
   const [headlineIt, setHeadlineIt] = useState('');
@@ -115,41 +117,43 @@ export const AdoptionDogsPage: React.FC = () => {
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  const res = createAdoptionDogListing({
-                    organizationId: primaryOrg.id,
-                    name,
-                    estimatedBirthYear,
-                    ageBand,
-                    size,
-                    sex,
-                    breedLabelIt,
-                    breedLabelEn: breedLabelIt,
-                    careStatus,
-                    suitableExperience,
-                    headlineIt,
-                    headlineEn: headlineIt,
-                    storyIt: storyIt || headlineIt,
-                    storyEn: storyIt || headlineIt,
-                    dailyNeedsIt:
-                      dailyNeedsIt || 'Passeggiate regolari e routine calme.',
-                    dailyNeedsEn:
-                      dailyNeedsIt || 'Regular walks and calm routines.',
-                    cohabitationIt:
-                      cohabitationIt || 'Da valutare in base al contesto.',
-                    cohabitationEn:
-                      cohabitationIt || 'Assessed by household context.',
-                    healthSummaryIt:
-                      healthSummaryIt || 'Microchippato e profilassi di base.',
-                    healthSummaryEn:
-                      healthSummaryIt || 'Microchipped and baseline vaccinations.',
-                    publishImmediately,
-                  });
-                  if (res.ok) {
-                    setShowCreateForm(false);
-                    setName('');
-                    setHeadlineIt('');
-                    setStoryIt('');
-                  }
+                  void (async () => {
+                    const res = await createAdoptionDogListing({
+                      organizationId: primaryOrg.id,
+                      name,
+                      estimatedBirthYear,
+                      ageBand,
+                      size,
+                      sex,
+                      breedLabelIt,
+                      breedLabelEn: breedLabelIt,
+                      careStatus,
+                      suitableExperience,
+                      headlineIt,
+                      headlineEn: headlineIt,
+                      storyIt: storyIt || headlineIt,
+                      storyEn: storyIt || headlineIt,
+                      dailyNeedsIt:
+                        dailyNeedsIt || 'Passeggiate regolari e routine calme.',
+                      dailyNeedsEn:
+                        dailyNeedsIt || 'Regular walks and calm routines.',
+                      cohabitationIt:
+                        cohabitationIt || 'Da valutare in base al contesto.',
+                      cohabitationEn:
+                        cohabitationIt || 'Assessed by household context.',
+                      healthSummaryIt:
+                        healthSummaryIt || 'Microchippato e profilassi di base.',
+                      healthSummaryEn:
+                        healthSummaryIt || 'Microchipped and baseline vaccinations.',
+                      publishImmediately,
+                    });
+                    if (res.ok) {
+                      setShowCreateForm(false);
+                      setName('');
+                      setHeadlineIt('');
+                      setStoryIt('');
+                    }
+                  })();
                 }}
                 className="bg-white border border-[#B7D4C3] rounded-[16px] p-5 sm:p-6 space-y-4"
               >
@@ -212,7 +216,12 @@ export const AdoptionDogsPage: React.FC = () => {
                   <select
                     value={careStatus}
                     onChange={(e) =>
-                      setCareStatus(e.target.value as AdoptionCareStatus)
+                      setCareStatus(
+                        e.target.value as Exclude<
+                          AdoptionCareStatus,
+                          'adopted' | 'returned'
+                        >
+                      )
                     }
                     className="px-3 py-2 rounded-[10px] border border-[#C6D1CA] bg-white text-xs text-[#171D26] min-h-[40px]"
                   >
@@ -389,7 +398,7 @@ export const AdoptionDogsPage: React.FC = () => {
                               <select
                                 value={dog.careStatus}
                                 onChange={(e) =>
-                                  updateAdoptionDogCareStatus(
+                                  void updateAdoptionDogCareStatus(
                                     dog.id,
                                     e.target.value as Exclude<
                                       AdoptionCareStatus,
@@ -418,7 +427,7 @@ export const AdoptionDogsPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() =>
-                                updateAdoptionDogCareStatus(dog.id, 'foster')
+                                void updateAdoptionDogCareStatus(dog.id, 'foster')
                               }
                               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[8px] border border-[#C6D1CA] bg-white hover:bg-[#EDF4F0] text-xs font-semibold text-[#1B4332] cursor-pointer min-h-[38px]"
                             >
@@ -434,7 +443,7 @@ export const AdoptionDogsPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() =>
-                                updateAdoptionListingStatus(
+                                void updateAdoptionListingStatus(
                                   listing.id,
                                   'suspended',
                                   'Appello sospeso temporaneamente dal referente.'
@@ -453,7 +462,7 @@ export const AdoptionDogsPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() =>
-                                updateAdoptionListingStatus(
+                                void updateAdoptionListingStatus(
                                   listing.id,
                                   'published' as AdoptionListingStatus
                                 )
@@ -473,7 +482,7 @@ export const AdoptionDogsPage: React.FC = () => {
                             <button
                               type="button"
                               onClick={() =>
-                                markAdoptionDogReturned(
+                                void markAdoptionDogReturned(
                                   dog.id,
                                   'Rientro in tutela registrato manualmente: appello chiuso fino a verifica.'
                                 )
@@ -512,7 +521,7 @@ export const AdoptionDogsPage: React.FC = () => {
                             value={currentAssign?.questionnaireId || ''}
                             onChange={(e) => {
                               if (e.target.value) {
-                                assignAdoptionQuestionnaireToDog(
+                                void assignAdoptionQuestionnaireToDog(
                                   dog.id,
                                   e.target.value
                                 );
@@ -543,17 +552,19 @@ export const AdoptionDogsPage: React.FC = () => {
                       <form
                         onSubmit={(e) => {
                           e.preventDefault();
-                          const res = publishAdoptionStoryUpdate({
-                            dogId: dog.id,
-                            titleIt: draft.title,
-                            bodyIt: draft.body,
-                          });
-                          if (res.ok) {
-                            setStoryDrafts((prev) => ({
-                              ...prev,
-                              [dog.id]: {title: '', body: ''},
-                            }));
-                          }
+                          void (async () => {
+                            const res = await publishAdoptionStoryUpdate({
+                              dogId: dog.id,
+                              titleIt: draft.title,
+                              bodyIt: draft.body,
+                            });
+                            if (res.ok) {
+                              setStoryDrafts((prev) => ({
+                                ...prev,
+                                [dog.id]: {title: '', body: ''},
+                              }));
+                            }
+                          })();
                         }}
                         className="space-y-2"
                       >

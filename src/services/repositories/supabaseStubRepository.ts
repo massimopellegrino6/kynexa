@@ -44,6 +44,7 @@ export const createSupabaseStubDataAccessLayer = (
 
   return {
     mode: 'production',
+    dataSource: config.dataSource,
 
     accounts: {
       async getCurrentAccount() {
@@ -54,6 +55,87 @@ export const createSupabaseStubDataAccessLayer = (
       },
       async updateOwnProfile() {
         return notWired('accounts.updateOwnProfile');
+      },
+    },
+
+    preferences: {
+      async getForCurrentAccount() {
+        return null;
+      },
+      async saveForCurrentAccount() {
+        return notWired('preferences.saveForCurrentAccount');
+      },
+      async skipForCurrentAccount() {
+        return notWired('preferences.skipForCurrentAccount');
+      },
+      async resetForCurrentAccount() {
+        return notWired('preferences.resetForCurrentAccount');
+      },
+    },
+
+    adoptions: {
+      async hydrateSlice() {
+        return notWired('adoptions.hydrateSlice');
+      },
+      async lookupApplicationStatus() {
+        return notWired('adoptions.lookupApplicationStatus');
+      },
+      async submitApplication() {
+        return notWired('adoptions.submitApplication');
+      },
+      async respondClarification() {
+        return notWired('adoptions.respondClarification');
+      },
+      async respondProposal() {
+        return notWired('adoptions.respondProposal');
+      },
+      async withdrawApplication() {
+        return notWired('adoptions.withdrawApplication');
+      },
+      async activateLifeProfile() {
+        return notWired('adoptions.activateLifeProfile');
+      },
+      async followDogStory() {
+        return notWired('adoptions.followDogStory');
+      },
+      async unfollowDogStory() {
+        return notWired('adoptions.unfollowDogStory');
+      },
+      async assignVolunteer() {
+        return notWired('adoptions.assignVolunteer');
+      },
+      async transitionApplication() {
+        return notWired('adoptions.transitionApplication');
+      },
+      async addPrivateNote() {
+        return notWired('adoptions.addPrivateNote');
+      },
+      async completePlacement() {
+        return notWired('adoptions.completePlacement');
+      },
+      async createDogListing() {
+        return notWired('adoptions.createDogListing');
+      },
+      async updateListingStatus() {
+        return notWired('adoptions.updateListingStatus');
+      },
+      async updateDogCareStatus() {
+        return notWired('adoptions.updateDogCareStatus');
+      },
+      async markDogReturned() {
+        return notWired('adoptions.markDogReturned');
+      },
+      async publishStoryUpdate() {
+        return notWired('adoptions.publishStoryUpdate');
+      },
+      async toggleOrgMemberStatus() {
+        return notWired('adoptions.toggleOrgMemberStatus');
+      },
+      async publishQuestionnaireVersion() {
+        return notWired('adoptions.publishQuestionnaireVersion');
+      },
+      async assignQuestionnaireToDog() {
+        return notWired('adoptions.assignQuestionnaireToDog');
       },
     },
 

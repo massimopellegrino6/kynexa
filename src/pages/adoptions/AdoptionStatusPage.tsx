@@ -12,17 +12,17 @@ import {
   Users,
 } from 'lucide-react';
 import {useKynexa} from '../../context/KynexaContext';
+import type {RepositoryResult} from '../../services/repositories';
+import type {PublicAdoptionStatusView} from '../../types/adoptions';
 import {formatLocalDate} from '../../utils/dateUtils';
-import {
-  getAdoptionApplicationStatusLabel,
-  lookupAdoptionApplicationStatusPure,
-} from '../../utils/adoptionUtils';
+import {getAdoptionApplicationStatusLabel} from '../../utils/adoptionUtils';
 
 export const AdoptionStatusPage: React.FC = () => {
   const {
     state,
     nav,
     navigate,
+    lookupAdoptionApplicationStatus,
     respondAdoptionClarification,
     respondAdoptionProposal,
     withdrawAdoptionApplication,
@@ -34,30 +34,11 @@ export const AdoptionStatusPage: React.FC = () => {
   const [referenceCode, setReferenceCode] = useState('');
   const [contactMatch, setContactMatch] = useState('');
   const [hasSearched, setHasSearched] = useState(false);
+  const [isSearching, setIsSearching] = useState(false);
+  const [lookupResult, setLookupResult] =
+    useState<RepositoryResult<PublicAdoptionStatusView> | null>(null);
   const [clarificationReply, setClarificationReply] = useState('');
   const [actionMessage, setActionMessage] = useState<string | null>(null);
-
-  const lookupResult = useMemo(() => {
-    if (!hasSearched) return null;
-    return lookupAdoptionApplicationStatusPure({
-      referenceCode,
-      contactMatch,
-      applications: state.adoptionApplications,
-      dogs: state.adoptionDogs,
-      organizations: state.adoptionOrganizations,
-      events: state.adoptionApplicationEvents,
-      accounts: state.accounts,
-    });
-  }, [
-    hasSearched,
-    referenceCode,
-    contactMatch,
-    state.adoptionApplications,
-    state.adoptionDogs,
-    state.adoptionOrganizations,
-    state.adoptionApplicationEvents,
-    state.accounts,
-  ]);
 
   const demoQuickExamples = useMemo(() => {
     return state.adoptionApplications
@@ -65,13 +46,28 @@ export const AdoptionStatusPage: React.FC = () => {
       .slice(0, 3);
   }, [state.adoptionApplications, dog]);
 
-  const handleLookup = (e: React.FormEvent) => {
-    e.preventDefault();
-    setActionMessage(null);
+  const runLookup = async (ref: string, match: string) => {
+    setIsSearching(true);
     setHasSearched(true);
+    try {
+      const res = await lookupAdoptionApplicationStatus({
+        referenceCode: ref,
+        contactMatch: match,
+        dogId: dog?.id,
+      });
+      setLookupResult(res);
+    } finally {
+      setIsSearching(false);
+    }
   };
 
-  const view = lookupResult?.ok ? lookupResult.view : undefined;
+  const handleLookup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setActionMessage(null);
+    await runLookup(referenceCode, contactMatch);
+  };
+
+  const view = lookupResult?.ok ? lookupResult.data : undefined;
 
   return (
     <div className="bg-[#F7F5F0] min-h-screen py-8 sm:py-10 px-5">
@@ -163,7 +159,8 @@ export const AdoptionStatusPage: React.FC = () => {
                   onClick={() => {
                     setReferenceCode(ex.referenceCode);
                     setContactMatch(ex.verificationCodeSimulated);
-                    setHasSearched(true);
+                    setActionMessage(null);
+                    void runLookup(ex.referenceCode, ex.verificationCodeSimulated);
                   }}
                   className="px-2.5 py-1.5 rounded-[8px] border border-[#D5DDD8] bg-[#F7F5F0] hover:bg-[#EDF4F0] text-[11px] font-mono text-[#1B4332] cursor-pointer"
                 >
@@ -173,9 +170,16 @@ export const AdoptionStatusPage: React.FC = () => {
             </div>
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-[10px] bg-[#1B4332] hover:bg-[#2D6A4F] text-[#F7F5F0] text-xs font-semibold cursor-pointer min-h-[42px]"
+              disabled={isSearching}
+              className="px-5 py-2.5 rounded-[10px] bg-[#1B4332] hover:bg-[#2D6A4F] text-[#F7F5F0] text-xs font-semibold cursor-pointer min-h-[42px] disabled:opacity-60"
             >
-              {isIt ? 'Visualizza stato' : 'View status'}
+              {isSearching
+                ? isIt
+                  ? 'Verifica in corso…'
+                  : 'Checking…'
+                : isIt
+                ? 'Visualizza stato'
+                : 'View status'}
             </button>
           </div>
         </form>
@@ -185,7 +189,7 @@ export const AdoptionStatusPage: React.FC = () => {
             role="alert"
             className="p-4 rounded-[12px] bg-[#FFF4F2] border border-[#D98276] text-xs font-semibold text-[#8A1F11]"
           >
-            {isIt ? lookupResult.errorIt : lookupResult.errorEn}
+            {isIt ? lookupResult.messageIt : lookupResult.messageEn}
           </div>
         )}
 
@@ -258,12 +262,18 @@ export const AdoptionStatusPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => {
-                        const res = respondAdoptionClarification(
-                          view.applicationId,
-                          clarificationReply
-                        );
-                        setActionMessage(isIt ? res.messageIt : res.messageEn);
-                        if (res.ok) setClarificationReply('');
+                        void (async () => {
+                          const res = await respondAdoptionClarification(
+                            view.applicationId,
+                            clarificationReply,
+                            {referenceCode, contactMatch}
+                          );
+                          setActionMessage(isIt ? res.messageIt : res.messageEn);
+                          if (res.ok) {
+                            setClarificationReply('');
+                            await runLookup(referenceCode, contactMatch);
+                          }
+                        })();
                       }}
                       className="px-4 py-2 rounded-[10px] bg-[#1B4332] hover:bg-[#2D6A4F] text-[#F7F5F0] text-xs font-semibold cursor-pointer min-h-[40px]"
                     >
@@ -322,11 +332,17 @@ export const AdoptionStatusPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => {
-                        const res = respondAdoptionProposal(
-                          view.applicationId,
-                          'accept'
-                        );
-                        setActionMessage(isIt ? res.messageIt : res.messageEn);
+                        void (async () => {
+                          const res = await respondAdoptionProposal(
+                            view.applicationId,
+                            'accept',
+                            {referenceCode, contactMatch}
+                          );
+                          setActionMessage(isIt ? res.messageIt : res.messageEn);
+                          if (res.ok) {
+                            await runLookup(referenceCode, contactMatch);
+                          }
+                        })();
                       }}
                       className="px-4 py-2.5 rounded-[10px] bg-[#1B4332] hover:bg-[#2D6A4F] text-[#F7F5F0] text-xs font-semibold cursor-pointer min-h-[42px]"
                     >
@@ -335,11 +351,17 @@ export const AdoptionStatusPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => {
-                        const res = respondAdoptionProposal(
-                          view.applicationId,
-                          'decline'
-                        );
-                        setActionMessage(isIt ? res.messageIt : res.messageEn);
+                        void (async () => {
+                          const res = await respondAdoptionProposal(
+                            view.applicationId,
+                            'decline',
+                            {referenceCode, contactMatch}
+                          );
+                          setActionMessage(isIt ? res.messageIt : res.messageEn);
+                          if (res.ok) {
+                            await runLookup(referenceCode, contactMatch);
+                          }
+                        })();
                       }}
                       className="px-4 py-2.5 rounded-[10px] border border-[#C6D1CA] bg-white hover:bg-[#F7F5F0] text-[#171D26] text-xs font-semibold cursor-pointer min-h-[42px]"
                     >
@@ -391,10 +413,16 @@ export const AdoptionStatusPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => {
-                          const res = activateAdoptionLifeProfile(
-                            view.applicationId
-                          );
-                          setActionMessage(isIt ? res.messageIt : res.messageEn);
+                          void (async () => {
+                            const res = await activateAdoptionLifeProfile(
+                              view.applicationId,
+                              {referenceCode, contactMatch}
+                            );
+                            setActionMessage(isIt ? res.messageIt : res.messageEn);
+                            if (res.ok) {
+                              await runLookup(referenceCode, contactMatch);
+                            }
+                          })();
                         }}
                         className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] bg-[#1B4332] hover:bg-[#2D6A4F] text-[#F7F5F0] text-xs font-semibold cursor-pointer min-h-[42px]"
                       >
@@ -495,8 +523,16 @@ export const AdoptionStatusPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => {
-                      const res = withdrawAdoptionApplication(view.applicationId);
-                      setActionMessage(isIt ? res.messageIt : res.messageEn);
+                      void (async () => {
+                        const res = await withdrawAdoptionApplication(
+                          view.applicationId,
+                          {referenceCode, contactMatch}
+                        );
+                        setActionMessage(isIt ? res.messageIt : res.messageEn);
+                        if (res.ok) {
+                          await runLookup(referenceCode, contactMatch);
+                        }
+                      })();
                     }}
                     className="px-4 py-2 rounded-[10px] border border-[#C6D1CA] bg-white hover:bg-[#FFF4F2] text-xs font-semibold text-[#8A1F11] cursor-pointer min-h-[38px]"
                   >
