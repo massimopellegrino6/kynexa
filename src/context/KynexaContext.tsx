@@ -288,16 +288,52 @@ const mergeHydratedSliceIntoState = (
   }
 
   if (hydrated.authenticatedAccount) {
+    const authId = hydrated.authenticatedAccount.id;
     const authEmail = hydrated.authenticatedAccount.email.trim().toLowerCase();
+    let matchedPresentation: Pick<
+      DemoAccount,
+      'presentationGender' | 'personalStatusHint' | 'presentationOrgHint'
+    > = {};
+
+    const existingSameId = nextAccounts[authId];
+    if (existingSameId) {
+      matchedPresentation = {
+        presentationGender: existingSameId.presentationGender,
+        personalStatusHint: existingSameId.personalStatusHint,
+        presentationOrgHint: existingSameId.presentationOrgHint,
+      };
+    }
+
     for (const k of Object.keys(nextAccounts)) {
       if (
-        k !== hydrated.authenticatedAccount.id &&
+        k !== authId &&
         nextAccounts[k].email.trim().toLowerCase() === authEmail
       ) {
+        const candidate = nextAccounts[k];
+        matchedPresentation = {
+          presentationGender:
+            matchedPresentation.presentationGender ?? candidate.presentationGender,
+          personalStatusHint:
+            matchedPresentation.personalStatusHint ?? candidate.personalStatusHint,
+          presentationOrgHint:
+            matchedPresentation.presentationOrgHint ?? candidate.presentationOrgHint,
+        };
         delete nextAccounts[k];
       }
     }
-    nextAccounts[hydrated.authenticatedAccount.id] = hydrated.authenticatedAccount;
+
+    nextAccounts[authId] = {
+      ...hydrated.authenticatedAccount,
+      presentationGender:
+        hydrated.authenticatedAccount.presentationGender ??
+        matchedPresentation.presentationGender,
+      personalStatusHint:
+        hydrated.authenticatedAccount.personalStatusHint ??
+        matchedPresentation.personalStatusHint,
+      presentationOrgHint:
+        hydrated.authenticatedAccount.presentationOrgHint ??
+        matchedPresentation.presentationOrgHint,
+    };
   }
 
   const nextPrefs = {...(prev.personalizationPreferencesByAccount || {})};

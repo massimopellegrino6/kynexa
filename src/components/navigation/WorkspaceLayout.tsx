@@ -13,7 +13,7 @@ import {getActiveWorkspaceArea} from '../../navigation/navigationSelectors';
 import {buildUrlFromRoute} from '../../navigation/routeCodec';
 import {canAccessAdoptionOrgWorkspace} from '../../utils/adoptionUtils';
 import {
-  buildAccountIdentitySummary,
+  buildAccountIdentityView,
   formatAccountSelectorLines,
 } from '../../utils/accountIdentity';
 import {buildPersonalizedDashboardModel} from '../../utils/personalizedExperienceSelectors';
@@ -45,6 +45,7 @@ export const WorkspaceLayout: React.FC<{children: React.ReactNode}> = ({
     state,
     nav,
     activeAccount,
+    dataSource,
     activeAccountPreferences,
     savePersonalizationPreferences,
     skipPersonalizationOnboarding,
@@ -300,7 +301,11 @@ export const WorkspaceLayout: React.FC<{children: React.ReactNode}> = ({
             {/* Account Card + Switcher */}
             <div className="kynexa-card-light p-3.5 space-y-3">
               {(() => {
-                const identity = buildAccountIdentitySummary(state, activeAccount);
+                const identity = buildAccountIdentityView(
+                  activeAccount.id,
+                  state,
+                  dataSource
+                );
                 const lines = formatAccountSelectorLines(identity, state.language);
                 return (
                   <div className="px-1 space-y-0.5">

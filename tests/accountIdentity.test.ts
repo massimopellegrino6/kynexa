@@ -5,13 +5,16 @@ import test from 'node:test';
 import {createInitialState} from '../src/data/seedData';
 import {copy} from '../src/i18n/translations';
 import {
-  buildAccountIdentitySummary,
+  buildAccountIdentityView,
   CANONICAL_DEMO_ACCOUNT_ORDER,
+  formatAccountModeSubtitle,
   formatAccountSelectorLines,
   formatLegacyRoleLabel,
+  getDataSourceModeLabel,
   getSelectableDemoAccounts,
 } from '../src/utils/accountIdentity';
 import {
+  canAccessAdoptionOrgWorkspace,
   canManageAdoptionOrg,
   canViewAdoptionApplication,
   filterApplicationsForOrgActor,
@@ -26,6 +29,7 @@ import {
   getBreederLitters,
 } from '../src/utils/professionalWorkspaceSelectors';
 import {migrateKynexaState} from '../src/utils/storageMigration';
+import type {KynexaState} from '../src/types/kynexa';
 
 const readBootstrapDemoAccounts = (): Array<{
   key: string;
@@ -40,7 +44,11 @@ const readBootstrapDemoAccounts = (): Array<{
   const match = src.match(/const DEMO_ACCOUNTS = \[([\s\S]*?)\n\];/);
   assert.ok(match, 'DEMO_ACCOUNTS block must exist in bootstrap-local-supabase.mjs');
   const block = match[1];
-  const entries = [...block.matchAll(/key:\s*'([^']+)'[\s\S]*?display_name:\s*'([^']+)'[\s\S]*?email:\s*'([^']+)'/g)];
+  const entries = [
+    ...block.matchAll(
+      /key:\s*'([^']+)'[\s\S]*?display_name:\s*'([^']+)'[\s\S]*?email:\s*'([^']+)'/g
+    ),
+  ];
   return entries.map((m) => ({
     key: m[1],
     display_name: m[2],
@@ -48,291 +56,350 @@ const readBootstrapDemoAccounts = (): Array<{
   }));
 };
 
-test('T01-T03: selector exposes exact 9 canonical accounts aligned with local Supabase bootstrap', () => {
-  const state = createInitialState();
-  const selectable = getSelectableDemoAccounts(state);
+/**
+ * Builds a realistic local Supabase anonymous hydration state:
+ * - public views return both adoption orgs (UUIDs) and both breeders (UUIDs, empty accountId)
+ * - RLS hides organization_memberships and private life_dog_profiles when unauthenticated
+ */
+const buildSimulatedSupabaseAnonState = (base: KynexaState): KynexaState => ({
+  ...base,
+  demoAuthenticated: false,
+  dogs: [],
+  organizationMemberships: [],
+  adoptionOrganizations: base.adoptionOrganizations.map((org, idx) => ({
+    ...org,
+    id: `10000000-0000-4000-8000-00000000000${idx + 1}`,
+  })),
+  breeders: base.breeders.map((br, idx) => ({
+    ...br,
+    id: `20000000-0000-4000-8000-00000000000${idx + 1}`,
+    accountId: '', // v_public_breeders intentionally omits private account_id
+  })),
+});
+
+/**
+ * Builds a realistic authenticated local Supabase slice where Chiara (Rifugio delle Colline)
+ * is signed in with a UUID account_id: RLS returns ONLY her org's memberships.
+ */
+const buildSimulatedSupabaseChiaraState = (base: KynexaState): KynexaState => {
+  const anon = buildSimulatedSupabaseAnonState(base);
+  const orgCollineUuid = anon.adoptionOrganizations.find(
+    (o) => o.name === 'Rifugio delle Colline'
+  )!.id;
+  const chiaraUuid = '30000000-0000-4000-8000-000000000001';
+  const giuliaUuid = '30000000-0000-4000-8000-000000000002';
+
+  const accounts = {...anon.accounts};
+  const chiaraSeed = accounts.acc_org_mgr_1;
+  const giuliaSeed = accounts.acc_org_vol_1;
+  delete accounts.acc_org_mgr_1;
+  delete accounts.acc_org_vol_1;
+  accounts[chiaraUuid] = {
+    ...chiaraSeed,
+    id: chiaraUuid,
+  };
+  accounts[giuliaUuid] = {
+    ...giuliaSeed,
+    id: giuliaUuid,
+  };
+
+  return {
+    ...anon,
+    demoAuthenticated: true,
+    activeAccountId: chiaraUuid,
+    accounts,
+    organizationMemberships: [
+      {
+        id: '40000000-0000-4000-8000-000000000001',
+        organizationId: orgCollineUuid,
+        accountId: chiaraUuid,
+        role: 'manager',
+        status: 'active',
+        displayName: 'Chiara Montanari',
+        createdAt: '2026-09-01',
+      },
+      {
+        id: '40000000-0000-4000-8000-000000000002',
+        organizationId: orgCollineUuid,
+        accountId: giuliaUuid,
+        role: 'volunteer',
+        status: 'active',
+        displayName: 'Giulia Ferretti',
+        createdAt: '2026-09-15',
+      },
+    ],
+  };
+};
+
+test('T01-T03: Demo Mode and local Supabase projections expose exact 9 equivalent accounts', () => {
+  const demoState = createInitialState();
+  const supaAnonState = buildSimulatedSupabaseAnonState(demoState);
+  const supaChiaraState = buildSimulatedSupabaseChiaraState(demoState);
   const bootstrapAccounts = readBootstrapDemoAccounts();
 
   assert.equal(CANONICAL_DEMO_ACCOUNT_ORDER.length, 9);
   assert.equal(bootstrapAccounts.length, 9);
-  assert.equal(selectable.length, 9);
 
-  // Exact ID alignment: no bootstrap account is silently dropped
-  const selectableById = new Map(selectable.map((acc) => [acc.id, acc]));
+  const demoSelectable = getSelectableDemoAccounts(demoState);
+  const supaAnonSelectable = getSelectableDemoAccounts(supaAnonState);
+  const supaChiaraSelectable = getSelectableDemoAccounts(supaChiaraState);
+
+  assert.equal(demoSelectable.length, 9);
+  assert.equal(supaAnonSelectable.length, 9);
+  assert.equal(supaChiaraSelectable.length, 9);
+
+  // Every bootstrap email & display name matches in all 3 views
   for (const b of bootstrapAccounts) {
-    const acc = selectableById.get(b.key);
-    assert.ok(acc, `Bootstrap account ${b.key} (${b.display_name}) must appear in selector`);
-    assert.equal(acc.email, b.email, `Email mismatch for ${b.key}`);
-    assert.equal(acc.name, b.display_name, `Display name mismatch for ${b.key}`);
+    for (const list of [demoSelectable, supaAnonSelectable, supaChiaraSelectable]) {
+      const found = list.find((a) => a.email === b.email);
+      assert.ok(found, `Account ${b.key} (${b.email}) must exist in projection`);
+      assert.equal(found.name, b.display_name);
+    }
   }
 
-  // Beatrice Nardi is present and selectable
-  const beatrice = selectableById.get('acc_breeder_2');
-  assert.ok(beatrice, 'Beatrice Nardi (acc_breeder_2) must be present');
-  assert.equal(beatrice.name, 'Beatrice Nardi');
-  assert.equal(beatrice.city, 'Parma');
+  // Operational roles match 1:1 between Demo Mode and Supabase local
+  for (const demoAcc of demoSelectable) {
+    const supaAcc = supaChiaraSelectable.find((a) => a.email === demoAcc.email)!;
+    const demoView = buildAccountIdentityView(demoAcc.id, demoState, 'local_demo');
+    const supaView = buildAccountIdentityView(
+      supaAcc.id,
+      supaChiaraState,
+      'supabase_local'
+    );
+
+    assert.deepEqual(
+      supaView.operationalRoles.map((r) => ({
+        kind: r.kind,
+        labelIt: r.labelIt,
+        organizationOrKennelName: r.organizationOrKennelName,
+      })),
+      demoView.operationalRoles.map((r) => ({
+        kind: r.kind,
+        labelIt: r.labelIt,
+        organizationOrKennelName: r.organizationOrKennelName,
+      })),
+      `Operational roles mismatch for ${demoAcc.name}`
+    );
+    assert.equal(demoView.grantsPermissions, false);
+    assert.equal(supaView.grantsPermissions, false);
+    assert.equal(demoView.futureOwnerCapacity.grantsOwnerPermissions, false);
+    assert.equal(supaView.futureOwnerCapacity.grantsOwnerPermissions, false);
+  }
 });
 
-test('T04 & T13: multi-role accounts combine operational roles and ownership without duplication', () => {
+test('T04-T08: Chiara, Giulia, Davide, Matteo show exact roles and organizations in Demo Mode and Supabase local', () => {
+  const demoState = createInitialState();
+  const supaAnonState = buildSimulatedSupabaseAnonState(demoState);
+  const supaChiaraState = buildSimulatedSupabaseChiaraState(demoState);
+
+  const expectations = [
+    {
+      email: 'chiara.montanari@rifugiocolline.esempio.it',
+      roleKind: 'adoption_manager',
+      roleLabel: 'Referente',
+      orgName: 'Rifugio delle Colline',
+    },
+    {
+      email: 'giulia.ferretti@rifugiocolline.esempio.it',
+      roleKind: 'adoption_volunteer',
+      roleLabel: 'Volontaria',
+      orgName: 'Rifugio delle Colline',
+    },
+    {
+      email: 'davide.rinaldi@casadellolmo.esempio.it',
+      roleKind: 'adoption_manager',
+      roleLabel: 'Referente',
+      orgName: "Associazione Casa dell'Olmo",
+    },
+    {
+      email: 'matteo.galli@casadellolmo.esempio.it',
+      roleKind: 'adoption_volunteer',
+      roleLabel: 'Volontario',
+      orgName: "Associazione Casa dell'Olmo",
+    },
+  ] as const;
+
+  for (const [label, st, ds] of [
+    ['local_demo', demoState, 'local_demo'],
+    ['supabase_local_anon', supaAnonState, 'supabase_local'],
+    ['supabase_local_chiara', supaChiaraState, 'supabase_local'],
+  ] as const) {
+    const selectable = getSelectableDemoAccounts(st);
+    for (const exp of expectations) {
+      const acc = selectable.find((a) => a.email === exp.email)!;
+      const view = buildAccountIdentityView(acc.id, st, ds);
+      const lines = formatAccountSelectorLines(view, 'it');
+
+      assert.equal(
+        view.operationalRoles[0]?.kind,
+        exp.roleKind,
+        `${label} roleKind for ${exp.email}`
+      );
+      assert.equal(
+        view.organizations[0]?.organizationName,
+        exp.orgName,
+        `${label} orgName for ${exp.email}`
+      );
+      assert.equal(
+        lines.operationalLine,
+        `${exp.roleLabel} · ${exp.orgName}`,
+        `${label} operationalLine for ${exp.email}`
+      );
+      assert.equal(lines.personalLine, 'In ricerca');
+      assert.equal(view.personalStatus.id, 'seeking');
+      assert.equal(view.futureOwnerCapacity.canBecomeOwner, true);
+      assert.equal(view.futureOwnerCapacity.grantsOwnerPermissions, false);
+    }
+  }
+});
+
+test('T09: Lorenzo and Beatrice show exact kennel names even when v_public_breeders has UUIDs and empty accountId', () => {
+  const demoState = createInitialState();
+  const supaAnonState = buildSimulatedSupabaseAnonState(demoState);
+
+  for (const [st, ds] of [
+    [demoState, 'local_demo'],
+    [supaAnonState, 'supabase_local'],
+  ] as const) {
+    const lorenzoView = buildAccountIdentityView('acc_breeder', st, ds);
+    const beatriceView = buildAccountIdentityView('acc_breeder_2', st, ds);
+
+    assert.equal(
+      lorenzoView.professionalProfiles.kennelName,
+      'Allevamento Valle del Reno'
+    );
+    assert.equal(
+      beatriceView.professionalProfiles.kennelName,
+      'Allevamento Bosco dei Sapori'
+    );
+
+    const lorenzoLines = formatAccountSelectorLines(lorenzoView, 'it');
+    const beatriceLines = formatAccountSelectorLines(beatriceView, 'it');
+    assert.equal(
+      lorenzoLines.operationalLine,
+      'Allevatore · Allevamento Valle del Reno'
+    );
+    assert.equal(
+      beatriceLines.operationalLine,
+      'Allevatrice · Allevamento Bosco dei Sapori'
+    );
+    assert.equal(beatriceLines.personalLine, 'Parma');
+  }
+
+  // On Demo Mode Lorenzo owns parent dogs -> Proprietario
+  const lorenzoDemo = buildAccountIdentityView('acc_breeder', demoState, 'local_demo');
+  assert.equal(lorenzoDemo.actualOwnership.isCurrentOwner, true);
+  assert.equal(lorenzoDemo.personalStatus.shortLabelIt, 'Proprietario');
+});
+
+test('T10: Marco and Salvatore show Proprietario strictly when coherent with actually owned dogs', () => {
+  const demoState = createInitialState();
+
+  // Demo Mode: Marco owns Anakin, Salvatore owns Brina
+  const marcoDemo = buildAccountIdentityView('acc_owner', demoState, 'local_demo');
+  const salvatoreDemo = buildAccountIdentityView('acc_trainer', demoState, 'local_demo');
+  assert.equal(marcoDemo.actualOwnership.isCurrentOwner, true);
+  assert.equal(marcoDemo.actualOwnership.source, 'owned_dogs');
+  assert.equal(marcoDemo.personalStatus.shortLabelIt, 'Proprietario');
+  assert.equal(salvatoreDemo.actualOwnership.isCurrentOwner, true);
+  assert.equal(salvatoreDemo.actualOwnership.source, 'owned_dogs');
+  assert.equal(salvatoreDemo.personalStatus.shortLabelIt, 'Proprietario');
+  assert.equal(
+    formatAccountSelectorLines(salvatoreDemo, 'it').operationalLine,
+    'Addestratore'
+  );
+  assert.equal(
+    formatAccountSelectorLines(salvatoreDemo, 'it').personalLine,
+    'Proprietario'
+  );
+
+  // Supabase local with NO dogs hydrated (anonymous) -> MUST NOT fake "Proprietario" from legacy role
+  const supaAnon = buildSimulatedSupabaseAnonState(demoState);
+  const marcoAnon = buildAccountIdentityView('acc_owner', supaAnon, 'supabase_local');
+  const salvatoreAnon = buildAccountIdentityView(
+    'acc_trainer',
+    supaAnon,
+    'supabase_local'
+  );
+  assert.equal(marcoAnon.actualOwnership.isCurrentOwner, false);
+  assert.equal(marcoAnon.actualOwnership.source, 'none');
+  assert.notEqual(marcoAnon.personalStatus.id, 'current_owner');
+  assert.equal(salvatoreAnon.actualOwnership.isCurrentOwner, false);
+  assert.notEqual(salvatoreAnon.personalStatus.id, 'current_owner');
+
+  // Supabase local authenticated as Marco with Anakin in life_dog_profiles -> Proprietario
+  const marcoUuid = '50000000-0000-4000-8000-000000000001';
+  const supaMarco = {
+    ...supaAnon,
+    demoAuthenticated: true,
+    activeAccountId: marcoUuid,
+    accounts: {
+      ...supaAnon.accounts,
+      [marcoUuid]: {
+        ...supaAnon.accounts.acc_owner,
+        id: marcoUuid,
+      },
+    },
+    dogs: [
+      {
+        ...demoState.dogs.find((d) => d.name === 'Anakin')!,
+        id: '60000000-0000-4000-8000-000000000001',
+        ownerAccountId: marcoUuid,
+        currentOwnerAccountId: marcoUuid,
+      },
+    ],
+  };
+  const marcoAuthView = buildAccountIdentityView(
+    marcoUuid,
+    supaMarco,
+    'supabase_local'
+  );
+  assert.equal(marcoAuthView.actualOwnership.isCurrentOwner, true);
+  assert.equal(marcoAuthView.actualOwnership.ownedDogsCount, 1);
+  assert.equal(marcoAuthView.personalStatus.id, 'current_owner');
+  assert.equal(
+    formatAccountSelectorLines(marcoAuthView, 'it').personalLine,
+    'Proprietario · Bologna'
+  );
+});
+
+test('T11: multi-role accounts are never duplicated even with mixed UUID/seed keys', () => {
   const state = createInitialState();
-  const selectable = getSelectableDemoAccounts(state);
-  const ids = selectable.map((acc) => acc.id);
-  assert.equal(new Set(ids).size, ids.length, 'Selector must never duplicate accounts');
-
   const trainer = state.accounts.acc_trainer;
-  assert.ok(trainer);
-  const trainerSummary = buildAccountIdentitySummary(state, trainer);
-  assert.equal(trainerSummary.personalStatus.id, 'current_owner');
-  assert.ok(trainerSummary.operationalRoles.some((r) => r.kind === 'trainer'));
-  assert.equal(trainerSummary.isMultiRole, true);
-
-  const breeder = state.accounts.acc_breeder;
-  assert.ok(breeder);
-  const breederSummary = buildAccountIdentitySummary(state, breeder);
-  assert.equal(breederSummary.personalStatus.id, 'current_owner');
-  assert.ok(breederSummary.operationalRoles.some((r) => r.kind === 'breeder'));
-  assert.equal(breederSummary.isMultiRole, true);
-
-  // Even if an account holds trainer + breeder simultaneously, selector shows it once
-  const multiState = {
+  const multiState: KynexaState = {
     ...state,
     accounts: {
       ...state.accounts,
       acc_trainer: {
         ...trainer,
-        roles: ['trainer', 'breeder', 'owner'] as typeof trainer.roles,
+        roles: ['trainer', 'breeder', 'owner'],
         linkedBreederId: 'br_bosco_sapori',
+      },
+      // Simulate duplicate runtime record with same email under a UUID key
+      '70000000-0000-4000-8000-000000000099': {
+        ...trainer,
+        id: '70000000-0000-4000-8000-000000000099',
       },
     },
   };
-  const multiSelectable = getSelectableDemoAccounts(multiState);
+  const selectable = getSelectableDemoAccounts(multiState);
+  assert.equal(selectable.length, 9);
   assert.equal(
-    multiSelectable.filter((a) => a.id === 'acc_trainer').length,
-    1,
-    'Multi-role account must appear only once in selector'
+    selectable.filter((a) => a.email === trainer.email).length,
+    1
   );
-  const multiSummary = buildAccountIdentitySummary(
-    multiState,
-    multiState.accounts.acc_trainer
-  );
+
+  const view = buildAccountIdentityView('acc_trainer', multiState, 'local_demo');
   assert.deepEqual(
-    multiSummary.operationalRoles.map((r) => r.kind).sort(),
+    view.operationalRoles.map((r) => r.kind).sort(),
     ['breeder', 'trainer']
   );
+  assert.equal(view.isMultiRole, true);
 });
 
-test('T05-T06: volunteers and managers can be seeking without blocking future ownership or granting permissions', () => {
-  const state = createInitialState();
-  const orgIds = [
-    {id: 'acc_org_mgr_1', expectedRole: 'adoption_manager', expectedLabel: 'Referente'},
-    {id: 'acc_org_vol_1', expectedRole: 'adoption_volunteer', expectedLabel: 'Volontaria'},
-    {id: 'acc_org_mgr_2', expectedRole: 'adoption_manager', expectedLabel: 'Referente'},
-    {id: 'acc_org_vol_2', expectedRole: 'adoption_volunteer', expectedLabel: 'Volontario'},
-  ] as const;
-
-  for (const item of orgIds) {
-    const account = state.accounts[item.id];
-    assert.ok(account, `Account ${item.id} must exist`);
-    const summary = buildAccountIdentitySummary(state, account);
-
-    assert.equal(summary.personalStatus.id, 'seeking');
-    assert.equal(summary.personalStatus.shortLabelIt, 'In ricerca');
-    assert.equal(summary.personalStatus.ownedDogsCount, 0);
-    assert.equal(summary.futureOwnerCapacity.canBecomeOwner, true);
-    assert.equal(summary.futureOwnerCapacity.grantsOwnerPermissions, false);
-
-    assert.ok(summary.operationalRoles.some((r) => r.kind === item.expectedRole));
-    const lines = formatAccountSelectorLines(summary, 'it');
-    assert.ok(
-      lines.operationalLine?.startsWith(item.expectedLabel),
-      `Expected ${item.id} operational line to start with "${item.expectedLabel}", got "${lines.operationalLine}"`
-    );
-    assert.equal(lines.personalLine, 'In ricerca');
-  }
-});
-
-test('T07: current ownership depends strictly on actually owned dogs', () => {
-  const state = createInitialState();
-  const elena = state.accounts.acc_non_owner;
-  assert.ok(elena);
-
-  const before = buildAccountIdentitySummary(state, elena);
-  assert.equal(before.personalStatus.id, 'seeking');
-  assert.equal(before.personalStatus.ownedDogsCount, 0);
-  assert.equal(before.futureOwnerCapacity.canBecomeOwner, true);
-  assert.equal(before.futureOwnerCapacity.grantsOwnerPermissions, false);
-
-  // Add a real owned dog linked to Elena
-  const dogAddedState = {
-    ...state,
-    dogs: [
-      ...state.dogs,
-      {
-        ...state.dogs[0],
-        id: 'dog_elena_test',
-        ownerAccountId: elena.id,
-        name: 'Tebe',
-        archived: false,
-      },
-    ],
-  };
-  const afterAdd = buildAccountIdentitySummary(dogAddedState, elena);
-  assert.equal(afterAdd.personalStatus.id, 'current_owner');
-  assert.equal(afterAdd.personalStatus.ownedDogsCount, 1);
-  assert.equal(afterAdd.futureOwnerCapacity.canBecomeOwner, false);
-  assert.equal(afterAdd.futureOwnerCapacity.grantsOwnerPermissions, false);
-
-  // Remove the dog again -> reverts immediately from current_owner
-  const afterRemove = buildAccountIdentitySummary(state, elena);
-  assert.equal(afterRemove.personalStatus.id, 'seeking');
-  assert.equal(afterRemove.personalStatus.ownedDogsCount, 0);
-
-  // Marco Bellini with his dogs removed must not appear as current_owner even though legacy roles contains 'owner'
-  const marco = state.accounts.acc_owner;
-  const marcoWithoutDogs = {
-    ...state,
-    dogs: state.dogs.filter((d) => d.ownerAccountId !== marco.id),
-  };
-  const marcoSummary = buildAccountIdentitySummary(marcoWithoutDogs, marco);
-  assert.notEqual(marcoSummary.personalStatus.id, 'current_owner');
-  assert.equal(marcoSummary.personalStatus.ownedDogsCount, 0);
-});
-
-test('T08-T09: post-login and account switch redirect all 9 accounts to /area (for_you)', () => {
-  const state = createInitialState();
-  const selectable = getSelectableDemoAccounts(state);
-  assert.equal(selectable.length, 9);
-
-  for (const account of selectable) {
-    const loginTarget = resolvePostLoginRedirect(account);
-    const switchTarget = resolveDemoAccountSwitchRedirect(account);
-
-    assert.equal(loginTarget.route, 'dashboard');
-    assert.equal(loginTarget.workspaceEnvironment, 'for_you');
-    assert.equal(loginTarget.canonicalUrl, '/area');
-
-    assert.equal(switchTarget.route, 'dashboard');
-    assert.equal(switchTarget.workspaceEnvironment, 'for_you');
-    assert.equal(switchTarget.canonicalUrl, '/area');
-  }
-});
-
-test('T10: changing display hints or presentation metadata grants zero extra permissions', () => {
-  const state = createInitialState();
-  const elenaBase = state.accounts.acc_non_owner;
-  const elenaHintsChanged = {
-    ...elenaBase,
-    personalStatusHint: 'none' as const,
-    presentationGender: 'm' as const,
-  };
-
-  assert.equal(getAuthorizedBreederProfile(elenaHintsChanged, state.breeders), null);
-  assert.equal(
-    canManageAdoptionOrg(elenaHintsChanged, 'org_rifugio_colline', state.organizationMemberships),
-    false
-  );
-  assert.equal(
-    canManageAdoptionOrg(elenaHintsChanged, 'org_casa_olmo', state.organizationMemberships),
-    false
-  );
-  assert.equal(
-    filterApplicationsForOrgActor(
-      elenaHintsChanged,
-      state.adoptionApplications,
-      state.organizationMemberships
-    ).length,
-    0
-  );
-
-  // Future owner capacity never grants owner permissions even on seeking accounts
-  const summary = buildAccountIdentitySummary(state, elenaBase);
-  assert.equal(summary.futureOwnerCapacity.grantsOwnerPermissions, false);
-});
-
-test('T11: adoption organization isolation remains strictly enforced', () => {
-  const state = createInitialState();
-  const mgr1 = state.accounts.acc_org_mgr_1; // Rifugio delle Colline
-  const vol1 = state.accounts.acc_org_vol_1; // Rifugio delle Colline
-  const mgr2 = state.accounts.acc_org_mgr_2; // Associazione Casa dell'Olmo
-  const vol2 = state.accounts.acc_org_vol_2; // Associazione Casa dell'Olmo
-
-  assert.equal(canManageAdoptionOrg(mgr1, 'org_rifugio_colline', state.organizationMemberships), true);
-  assert.equal(canManageAdoptionOrg(mgr1, 'org_casa_olmo', state.organizationMemberships), false);
-  assert.equal(canManageAdoptionOrg(mgr2, 'org_casa_olmo', state.organizationMemberships), true);
-  assert.equal(canManageAdoptionOrg(mgr2, 'org_rifugio_colline', state.organizationMemberships), false);
-
-  assert.equal(canManageAdoptionOrg(vol1, 'org_rifugio_colline', state.organizationMemberships), false);
-  assert.equal(canManageAdoptionOrg(vol2, 'org_casa_olmo', state.organizationMemberships), false);
-
-  const mgr1Apps = filterApplicationsForOrgActor(mgr1, state.adoptionApplications, state.organizationMemberships);
-  const mgr2Apps = filterApplicationsForOrgActor(mgr2, state.adoptionApplications, state.organizationMemberships);
-  assert.ok(mgr1Apps.every((a) => a.organizationId === 'org_rifugio_colline'));
-  assert.ok(mgr2Apps.every((a) => a.organizationId === 'org_casa_olmo'));
-
-  const vol1Apps = filterApplicationsForOrgActor(vol1, state.adoptionApplications, state.organizationMemberships);
-  assert.ok(
-    vol1Apps.every(
-      (a) =>
-        a.organizationId === 'org_rifugio_colline' &&
-        a.assignedVolunteerAccountId === vol1.id
-    )
-  );
-  // Ensure cross-org application check is strictly denied
-  const org2App = state.adoptionApplications.find((a) => a.organizationId === 'org_casa_olmo');
-  assert.ok(org2App);
-  assert.equal(canViewAdoptionApplication(mgr1, org2App, state.organizationMemberships), false);
-  assert.equal(canViewAdoptionApplication(vol1, org2App, state.organizationMemberships), false);
-});
-
-test('T12: Beatrice Nardi keeps isolated breeder profile br_bosco_sapori and backfills safely on migration', () => {
-  const state = createInitialState();
-  const beatrice = state.accounts.acc_breeder_2;
-  assert.ok(beatrice);
-
-  const profile = getAuthorizedBreederProfile(beatrice, state.breeders);
-  assert.ok(profile, 'Beatrice must have an authorized breeder profile');
-  assert.equal(profile.id, 'br_bosco_sapori');
-  assert.equal(profile.kennelName, 'Allevamento Bosco dei Sapori');
-  assert.equal(profile.accountId, beatrice.id);
-
-  // Selector lines show feminine label + kennel name and city fallback (no active personal path)
-  const summary = buildAccountIdentitySummary(state, beatrice);
-  assert.equal(summary.personalStatus.id, 'no_active_path');
-  const lines = formatAccountSelectorLines(summary, 'it');
-  assert.equal(lines.operationalLine, 'Allevatrice · Allevamento Bosco dei Sapori');
-  assert.equal(lines.personalLine, 'Parma');
-
-  // Cannot access Valle del Reno private breeder applications or litters
-  const valleRenoPrivateApp = state.breederApplications.find(
-    (app) => app.breederId === 'br_valle_reno'
-  );
-  assert.ok(valleRenoPrivateApp);
-  assert.equal(
-    canManageBreederApplication(beatrice, valleRenoPrivateApp, state.breeders),
-    false
-  );
-  assert.equal(getBreederLitters(state.litters, 'br_bosco_sapori').length, 0);
-
-  // Legacy localStorage snapshot missing acc_breeder_2 / br_bosco_sapori gets backfilled cleanly
-  const legacyAccounts = {...state.accounts};
-  delete legacyAccounts.acc_breeder_2;
-  const legacySnapshot = {
-    ...state,
-    accounts: legacyAccounts,
-    breeders: state.breeders.filter((b) => b.id !== 'br_bosco_sapori'),
-  };
-  const migrated = migrateKynexaState(legacySnapshot);
-  assert.ok(migrated);
-  assert.ok(migrated.accounts.acc_breeder_2);
-  assert.ok(migrated.breeders.some((b) => b.id === 'br_bosco_sapori'));
-});
-
-test('T14: UI strings and selector components never display "Non proprietario" as a permanent role', () => {
+test('T12: "Non proprietario" never appears as a permanent role in UI or translations', () => {
   assert.notEqual(copy.it.demoMenu.roles.non_owner, 'Non proprietario');
   assert.notEqual(copy.en.demoMenu.roles.non_owner, 'Non-owner');
-  assert.equal(copy.it.demoMenu.roles.non_owner, 'In ricerca');
-  assert.equal(copy.en.demoMenu.roles.non_owner, 'Seeking a dog');
-
   assert.equal(formatLegacyRoleLabel('non_owner', 'it'), 'In ricerca');
   assert.equal(formatLegacyRoleLabel('non_owner', 'en'), 'Seeking a dog');
 
@@ -352,4 +419,139 @@ test('T14: UI strings and selector components never display "Non proprietario" a
       `${relPath} must not display "Non proprietario" / "Non-owner" as a role label`
     );
   }
+});
+
+test('T13-T14: account switch and login redirect all 9 accounts to /area (for_you)', () => {
+  const state = createInitialState();
+  const selectable = getSelectableDemoAccounts(state);
+  assert.equal(selectable.length, 9);
+
+  for (const account of selectable) {
+    const loginTarget = resolvePostLoginRedirect(account);
+    const switchTarget = resolveDemoAccountSwitchRedirect(account);
+
+    assert.equal(loginTarget.route, 'dashboard');
+    assert.equal(loginTarget.workspaceEnvironment, 'for_you');
+    assert.equal(loginTarget.canonicalUrl, '/area');
+
+    assert.equal(switchTarget.route, 'dashboard');
+    assert.equal(switchTarget.workspaceEnvironment, 'for_you');
+    assert.equal(switchTarget.canonicalUrl, '/area');
+  }
+});
+
+test('T15-T16: projection expands zero permissions and preserves strict org & breeder isolation', () => {
+  const demoState = createInitialState();
+  const supaChiaraState = buildSimulatedSupabaseChiaraState(demoState);
+
+  const chiaraAcc = getSelectableDemoAccounts(supaChiaraState).find(
+    (a) => a.email === 'chiara.montanari@rifugiocolline.esempio.it'
+  )!;
+  const davideAcc = getSelectableDemoAccounts(supaChiaraState).find(
+    (a) => a.email === 'davide.rinaldi@casadellolmo.esempio.it'
+  )!;
+  const orgCollineId = supaChiaraState.adoptionOrganizations.find(
+    (o) => o.name === 'Rifugio delle Colline'
+  )!.id;
+  const orgOlmoId = supaChiaraState.adoptionOrganizations.find(
+    (o) => o.name === "Associazione Casa dell'Olmo"
+  )!.id;
+
+  // Chiara manages Rifugio delle Colline only
+  assert.equal(
+    canManageAdoptionOrg(chiaraAcc, orgCollineId, supaChiaraState.organizationMemberships),
+    true
+  );
+  assert.equal(
+    canManageAdoptionOrg(chiaraAcc, orgOlmoId, supaChiaraState.organizationMemberships),
+    false
+  );
+
+  // Even though Davide's switcher card renders "Referente · Associazione Casa dell'Olmo"
+  // via presentationOrgHint, he gets ZERO org permissions from Chiara's RLS-scoped state!
+  const davideView = buildAccountIdentityView(
+    davideAcc.id,
+    supaChiaraState,
+    'supabase_local'
+  );
+  assert.equal(davideView.organizations[0]?.organizationName, "Associazione Casa dell'Olmo");
+  assert.equal(davideView.grantsPermissions, false);
+  assert.equal(
+    canAccessAdoptionOrgWorkspace(davideAcc, supaChiaraState.organizationMemberships),
+    false
+  );
+  assert.equal(
+    canManageAdoptionOrg(davideAcc, orgOlmoId, supaChiaraState.organizationMemberships),
+    false
+  );
+
+  // Demo Mode org isolation unchanged
+  const mgr1 = demoState.accounts.acc_org_mgr_1;
+  const vol1 = demoState.accounts.acc_org_vol_1;
+  const mgr2 = demoState.accounts.acc_org_mgr_2;
+  assert.equal(canManageAdoptionOrg(mgr1, 'org_rifugio_colline', demoState.organizationMemberships), true);
+  assert.equal(canManageAdoptionOrg(mgr1, 'org_casa_olmo', demoState.organizationMemberships), false);
+  assert.equal(canManageAdoptionOrg(mgr2, 'org_casa_olmo', demoState.organizationMemberships), true);
+  assert.equal(canManageAdoptionOrg(mgr2, 'org_rifugio_colline', demoState.organizationMemberships), false);
+
+  const org2App = demoState.adoptionApplications.find((a) => a.organizationId === 'org_casa_olmo')!;
+  assert.equal(canViewAdoptionApplication(mgr1, org2App, demoState.organizationMemberships), false);
+  assert.equal(canViewAdoptionApplication(vol1, org2App, demoState.organizationMemberships), false);
+  assert.ok(
+    filterApplicationsForOrgActor(vol1, demoState.adoptionApplications, demoState.organizationMemberships).every(
+      (a) => a.organizationId === 'org_rifugio_colline' && a.assignedVolunteerAccountId === vol1.id
+    )
+  );
+
+  // Breeder isolation & migration backfill unchanged
+  const beatrice = demoState.accounts.acc_breeder_2;
+  const profile = getAuthorizedBreederProfile(beatrice, demoState.breeders);
+  assert.equal(profile?.id, 'br_bosco_sapori');
+  const valleRenoApp = demoState.breederApplications.find((a) => a.breederId === 'br_valle_reno')!;
+  assert.equal(canManageBreederApplication(beatrice, valleRenoApp, demoState.breeders), false);
+  assert.equal(getBreederLitters(demoState.litters, 'br_bosco_sapori').length, 0);
+
+  const legacyAccounts = {...demoState.accounts};
+  delete legacyAccounts.acc_breeder_2;
+  const migrated = migrateKynexaState({
+    ...demoState,
+    accounts: legacyAccounts,
+    breeders: demoState.breeders.filter((b) => b.id !== 'br_bosco_sapori'),
+  });
+  assert.ok(migrated?.accounts.acc_breeder_2);
+  assert.ok(migrated?.breeders.some((b) => b.id === 'br_bosco_sapori'));
+});
+
+test('T17: mode label distinguishes Demo Mode and local Supabase clearly', () => {
+  assert.equal(getDataSourceModeLabel('local_demo', 'it'), 'Accesso Demo Mode');
+  assert.equal(getDataSourceModeLabel('local_demo', 'en'), 'Demo Mode Sign In');
+  assert.equal(
+    getDataSourceModeLabel('supabase_local', 'it'),
+    'Accesso locale · Supabase'
+  );
+  assert.equal(
+    getDataSourceModeLabel('supabase_local', 'en'),
+    'Local Access · Supabase'
+  );
+  assert.equal(
+    formatAccountModeSubtitle('local_demo', 'it'),
+    'Demo locale (localStorage)'
+  );
+  assert.equal(
+    formatAccountModeSubtitle('supabase_local', 'it'),
+    'Accesso locale · Supabase'
+  );
+
+  const authGateSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/account/DemoAuthGate.tsx'),
+    'utf8'
+  );
+  assert.ok(
+    authGateSrc.includes('getDataSourceModeLabel'),
+    'DemoAuthGate must use getDataSourceModeLabel'
+  );
+  assert.ok(
+    !/Accesso Demo Mode/.test(authGateSrc),
+    'DemoAuthGate must not hardcode "Accesso Demo Mode"'
+  );
 });

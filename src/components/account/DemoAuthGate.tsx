@@ -2,16 +2,18 @@ import React from 'react';
 import {ArrowLeft, ArrowRight, ShieldCheck, UserCheck} from 'lucide-react';
 import {useKynexa} from '../../context/KynexaContext';
 import {
-  buildAccountIdentitySummary,
+  buildAccountIdentityView,
   formatAccountSelectorLines,
+  getDataSourceModeLabel,
   getSelectableDemoAccounts,
 } from '../../utils/accountIdentity';
 import {BrandMark} from '../BrandMark';
 
 export const DemoAuthGate: React.FC = () => {
-  const {state, loginDemoAccount, navigate} = useKynexa();
+  const {state, dataSource, loginDemoAccount, navigate} = useKynexa();
   const isIt = state.language === 'it';
   const selectableAccounts = getSelectableDemoAccounts(state);
+  const modeLabel = getDataSourceModeLabel(dataSource, state.language);
 
   return (
     <div className="min-h-screen bg-[#F8F8F4] text-[#171D26] flex flex-col">
@@ -45,7 +47,7 @@ export const DemoAuthGate: React.FC = () => {
           <div className="space-y-2 border-b border-[#D9DEE5] pb-4">
             <p className="kynexa-eyebrow text-[#963818] flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{isIt ? 'Accesso Demo Mode' : 'Demo Mode Sign In'}</span>
+              <span>{modeLabel}</span>
             </p>
             <h1 className="text-2xl font-display font-bold text-[#171D26]">
               {isIt
@@ -61,7 +63,7 @@ export const DemoAuthGate: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {selectableAccounts.map((acc) => {
-              const summary = buildAccountIdentitySummary(state, acc);
+              const summary = buildAccountIdentityView(acc.id, state, dataSource);
               const lines = formatAccountSelectorLines(summary, state.language);
 
               return (

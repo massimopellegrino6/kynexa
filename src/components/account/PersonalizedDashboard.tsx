@@ -16,7 +16,7 @@ import {
 import {useKynexa} from '../../context/KynexaContext';
 import {getAdoptionApplicationStatusLabel} from '../../utils/adoptionUtils';
 import {
-  buildAccountIdentitySummary,
+  buildAccountIdentityView,
   formatOperationalRoleLabel,
 } from '../../utils/accountIdentity';
 import {
@@ -44,6 +44,7 @@ export const PersonalizedDashboard: React.FC<PersonalizedDashboardProps> = ({
     state,
     nav,
     activeAccount,
+    dataSource,
     activeAccountPreferences,
     savePersonalizationPreferences,
     skipPersonalizationOnboarding,
@@ -79,8 +80,8 @@ export const PersonalizedDashboard: React.FC<PersonalizedDashboardProps> = ({
   );
 
   const identitySummary = useMemo(
-    () => buildAccountIdentitySummary(state, activeAccount),
-    [state, activeAccount]
+    () => buildAccountIdentityView(activeAccount.id, state, dataSource),
+    [state, activeAccount.id, dataSource]
   );
 
   const proEnvironments = useMemo(

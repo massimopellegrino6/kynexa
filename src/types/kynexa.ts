@@ -120,6 +120,16 @@ export interface DemoAccount {
   presentationGender?: 'm' | 'f';
   /** Optional display hint for accounts without owned dogs yet. Never grants owner permissions. */
   personalStatusHint?: 'seeking' | 'none';
+  /**
+   * Read-only display hint for selector projection when RLS hides other organizations'
+   * organization_memberships (e.g. anonymous login screen or cross-org switcher cards).
+   * NEVER read by authorization selectors or permission checks.
+   */
+  presentationOrgHint?: {
+    organizationId: string;
+    organizationName: string;
+    role: 'manager' | 'volunteer';
+  };
   bioIt: string;
   bioEn: string;
 }

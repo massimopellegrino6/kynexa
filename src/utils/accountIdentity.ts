@@ -1,23 +1,29 @@
+import type {KynexaDataSource} from '../config/runtimeConfig';
 import type {
   DemoAccount,
   KynexaState,
   Language,
   Role,
 } from '../types/kynexa';
+import type {OrganizationMembership} from '../types/adoptions';
 import {isActiveApplicationStatus} from './adoptionUtils';
 import {getAccountOwnedDogs} from './personalWorkspaceSelectors';
 
 /**
- * Logical Account Identity, Operational Roles & Personal Canine Status Model.
+ * Unified Account Identity Projection Model (Demo Mode & Local Supabase).
  *
  * Strictly separates:
- *  A. Account Identity (who the person is: id, name, email, city, country)
- *  B. Operational Roles (breeder, trainer, adoption_manager, adoption_volunteer)
- *  C. Personal Canine Status (current_owner | awaiting_placement | seeking | no_active_path)
- *  D. Future Owner Capacity (always distinct from current ownership; NEVER grants permissions)
+ *  1. Identity (accountId, name, email, city, country)
+ *  2. Operational Roles (breeder, trainer, adoption_manager, adoption_volunteer)
+ *  3. Organizations (organizationId, organizationName, organizationRole, membershipStatus)
+ *  4. Professional Profiles (breederId, kennelName, breederDisplayName, trainerId, trainerDisplayName)
+ *  5. Personal Canine Status (current_owner | awaiting_placement | seeking | no_active_path)
+ *  6. Actual Ownership (derived STRICTLY from dogs actually linked to the account)
+ *  7. Future Owner Capacity (always distinct from current ownership; NEVER grants permissions)
  *
  * IMPORTANT: Nothing in this module grants or expands real authorization.
- * Ownership permissions always depend strictly on dogs actually linked to the account.
+ * Ownership, org access, and breeder/trainer permissions are enforced exclusively
+ * by authoritative RLS policies and workspace authorization selectors.
  */
 
 export const CANONICAL_DEMO_ACCOUNT_ORDER: readonly string[] = [
@@ -44,6 +50,28 @@ export interface OperationalRoleDescriptor {
   labelEn: string;
   organizationOrKennelName?: string;
   entityId?: string;
+}
+
+export interface AccountIdentityOrganization {
+  organizationId: string;
+  organizationName: string;
+  organizationRole: 'manager' | 'volunteer';
+  membershipStatus: OrganizationMembership['status'];
+}
+
+export interface AccountIdentityProfessionalProfiles {
+  breederId?: string;
+  kennelName?: string;
+  breederDisplayName?: string;
+  trainerId?: string;
+  trainerDisplayName?: string;
+}
+
+export interface AccountIdentityActualOwnership {
+  isCurrentOwner: boolean;
+  ownedDogsCount: number;
+  ownedDogIds: string[];
+  source: 'owned_dogs' | 'none';
 }
 
 export type PersonalCanineStatusId =
@@ -82,20 +110,45 @@ export interface FutureOwnerCapacity {
   paths: FutureOwnershipPath[];
 }
 
-export interface AccountIdentitySummary {
+export interface AccountIdentityView {
+  dataSource: KynexaDataSource;
+  /** Always false: read-only identity projection never confers authorization. */
+  grantsPermissions: false;
   identity: {
     id: string;
+    accountId: string;
     name: string;
-    email: string;
+    email?: string;
     city: string;
     country: string;
   };
   operationalRoles: OperationalRoleDescriptor[];
+  organizations: AccountIdentityOrganization[];
+  professionalProfiles: AccountIdentityProfessionalProfiles;
   personalStatus: PersonalCanineStatus;
+  actualOwnership: AccountIdentityActualOwnership;
   futureOwnerCapacity: FutureOwnerCapacity;
   /** True when the account combines multiple operational roles or an operational role plus owned dogs. */
   isMultiRole: boolean;
 }
+
+/** Backwards-compatible alias for existing UI components. */
+export type AccountIdentitySummary = AccountIdentityView;
+
+export type AccountIdentityProjectionState = Pick<
+  KynexaState,
+  | 'accounts'
+  | 'dogs'
+  | 'breeders'
+  | 'trainers'
+  | 'adoptionOrganizations'
+  | 'organizationMemberships'
+  | 'breederApplications'
+  | 'adoptionApplications'
+  | 'handoverInvites'
+  | 'orientationByAccount'
+  | 'personalizationPreferencesByAccount'
+>;
 
 const FUTURE_OWNERSHIP_PATHS: FutureOwnershipPath[] = [
   {id: 'handover', labelIt: 'Affido', labelEn: 'Handover'},
@@ -130,118 +183,265 @@ const ACTIVE_ADOPTION_AWAITING_STATUSES = new Set([
   'approved',
 ]);
 
+const normalizeText = (value: string | undefined | null): string =>
+  (value || '').trim().toLowerCase();
+
 const isFemininePresentation = (account: DemoAccount): boolean =>
   account.presentationGender === 'f';
 
 /**
+ * Returns the canonical mode badge label so UI never displays "Accesso Demo Mode"
+ * when VITE_DATA_SOURCE=supabase_local is active.
+ */
+export const getDataSourceModeLabel = (
+  dataSource: KynexaDataSource,
+  language: Language
+): string => {
+  if (dataSource === 'supabase_local') {
+    return language === 'it'
+      ? 'Accesso locale · Supabase'
+      : 'Local Access · Supabase';
+  }
+  return language === 'it' ? 'Accesso Demo Mode' : 'Demo Mode Sign In';
+};
+
+/**
+ * Concise mode subtitle for menus/headers matching the active data source.
+ */
+export const formatAccountModeSubtitle = (
+  dataSource: KynexaDataSource,
+  language: Language
+): string => {
+  if (dataSource === 'supabase_local') {
+    return language === 'it'
+      ? 'Accesso locale · Supabase'
+      : 'Local Access · Supabase';
+  }
+  return language === 'it'
+    ? 'Demo locale (localStorage)'
+    : 'Local Demo (localStorage)';
+};
+
+/**
  * Single source of truth for selectable accounts in DemoModeMenu and DemoAuthGate.
- * Derived directly from state.accounts, deduplicated by id, and ordered to match
- * the 9 canonical local Supabase bootstrap accounts first (followed by any extra
- * accounts hydrated at runtime, e.g. from local PostgreSQL).
+ * Matches canonical seed accounts with hydrated runtime accounts (even when UUIDs
+ * replace seed keys after local Supabase sign-in or org-membership hydration),
+ * deduplicated strictly by normalized email (fallback: id) so multi-role accounts
+ * never appear twice.
  */
 export const getSelectableDemoAccounts = (
   state: Pick<KynexaState, 'accounts'>
 ): DemoAccount[] => {
   const accountsMap = state.accounts || {};
-  const seen = new Set<string>();
+  const seenIds = new Set<string>();
+  const seenEmails = new Set<string>();
   const ordered: DemoAccount[] = [];
 
-  for (const id of CANONICAL_DEMO_ACCOUNT_ORDER) {
-    const acc = accountsMap[id];
-    if (acc && !seen.has(acc.id)) {
-      seen.add(acc.id);
-      ordered.push(acc);
+  const pushUnique = (acc: DemoAccount | undefined) => {
+    if (!acc || seenIds.has(acc.id)) return;
+    const emailKey = normalizeText(acc.email);
+    if (emailKey && !emailKey.endsWith('@local.invalid') && seenEmails.has(emailKey)) {
+      return;
     }
+    seenIds.add(acc.id);
+    if (emailKey && !emailKey.endsWith('@local.invalid')) {
+      seenEmails.add(emailKey);
+    }
+    ordered.push(acc);
+  };
+
+  // Canonical order first (direct key hit)
+  for (const id of CANONICAL_DEMO_ACCOUNT_ORDER) {
+    pushUnique(accountsMap[id]);
   }
 
+  // Then remaining accounts (including UUID-keyed Supabase accounts matched by hydration)
   for (const acc of Object.values(accountsMap)) {
-    if (acc && !seen.has(acc.id)) {
-      seen.add(acc.id);
-      ordered.push(acc);
-    }
+    pushUnique(acc);
   }
 
   return ordered;
 };
 
 /**
- * Pure helper deriving operational roles, personal canine status (strictly from
- * actual owned dogs / active applications / pending handovers), and future owner
- * capacity without altering any real authorization checks.
+ * Builds the unified, strictly read-only AccountIdentityView for BOTH
+ * local_demo and supabase_local data sources.
+ *
+ * Resolution rules:
+ * - Identity: from `state.accounts[accountId]` (hydrated from PostgreSQL `accounts` when authenticated).
+ * - Professional profiles:
+ *   1. Exact `linkedBreederId` -> `state.breeders[].id`
+ *   2. Exact `state.breeders[].accountId === account.id`
+ *   3. Display-only match via `v_public_breeders` `ownerName` === `account.name` (when account holds `breeder`,
+ *      because `v_public_breeders` intentionally omits private `account_id`).
+ *   Same pattern for trainers (`linkedTrainerId`, `accountId`, or exact `name`).
+ * - Organizations:
+ *   1. Real active `state.organizationMemberships` joined against `state.adoptionOrganizations`.
+ *   2. Strictly read-only fallback via `account.presentationOrgHint` ONLY in `supabase_local`
+ *      when RLS hides memberships belonging to other organizations (or when unauthenticated),
+ *      preferring the real org name/id from `v_public_adoption_organizations` when present.
+ *      NEVER injected into `state.organizationMemberships` or any authorization check.
+ * - Actual ownership: derived strictly from active dogs in `state.dogs` (`life_dog_profiles` in Supabase).
+ *   Never inferred from legacy `'owner'` role or static labels.
  */
-export const buildAccountIdentitySummary = (
-  state: Pick<
-    KynexaState,
-    | 'dogs'
-    | 'breeders'
-    | 'trainers'
-    | 'adoptionOrganizations'
-    | 'organizationMemberships'
-    | 'breederApplications'
-    | 'adoptionApplications'
-    | 'handoverInvites'
-    | 'orientationByAccount'
-    | 'personalizationPreferencesByAccount'
-  >,
-  account: DemoAccount
-): AccountIdentitySummary => {
+export const buildAccountIdentityView = (
+  accountId: string,
+  state: Partial<AccountIdentityProjectionState>,
+  dataSource: KynexaDataSource = 'local_demo'
+): AccountIdentityView => {
+  const account = state.accounts?.[accountId];
+
+  if (!account) {
+    return {
+      dataSource,
+      grantsPermissions: false,
+      identity: {
+        id: accountId,
+        accountId,
+        name: accountId,
+        email: undefined,
+        city: '',
+        country: '',
+      },
+      operationalRoles: [],
+      organizations: [],
+      professionalProfiles: {},
+      personalStatus: {
+        id: 'no_active_path',
+        labelIt: 'Nessun percorso attivo',
+        shortLabelIt: 'Nessun percorso attivo',
+        labelEn: 'No active journey',
+        shortLabelEn: 'No active journey',
+        ownedDogsCount: 0,
+        pendingHandoversCount: 0,
+        activeApplicationsCount: 0,
+      },
+      actualOwnership: {
+        isCurrentOwner: false,
+        ownedDogsCount: 0,
+        ownedDogIds: [],
+        source: 'none',
+      },
+      futureOwnerCapacity: {
+        canBecomeOwner: true,
+        grantsOwnerPermissions: false,
+        paths: FUTURE_OWNERSHIP_PATHS,
+      },
+      isMultiRole: false,
+    };
+  }
+
   const isFem = isFemininePresentation(account);
+  const breeders = state.breeders || [];
+  const trainers = state.trainers || [];
+  const orgs = state.adoptionOrganizations || [];
+  const memberships = state.organizationMemberships || [];
+  const accountNameNorm = normalizeText(account.name);
 
-  // B. Operational roles (breeder, trainer, adoption manager, adoption volunteer)
+  // 4. Professional profiles (real ID/accountId match first, then public view ownerName match for display)
+  const linkedBreeder = account.roles.includes('breeder')
+    ? (account.linkedBreederId
+        ? breeders.find((b) => b.id === account.linkedBreederId)
+        : undefined) ||
+      breeders.find((b) => b.accountId && b.accountId === account.id) ||
+      (accountNameNorm
+        ? breeders.find((b) => normalizeText(b.ownerName) === accountNameNorm)
+        : undefined)
+    : undefined;
+
+  const linkedTrainer = account.roles.includes('trainer')
+    ? (account.linkedTrainerId
+        ? trainers.find((t) => t.id === account.linkedTrainerId)
+        : undefined) ||
+      trainers.find((t) => t.accountId && t.accountId === account.id) ||
+      (accountNameNorm
+        ? trainers.find((t) => normalizeText(t.name) === accountNameNorm)
+        : undefined)
+    : undefined;
+
+  const professionalProfiles: AccountIdentityProfessionalProfiles = {
+    breederId: linkedBreeder?.id,
+    kennelName: linkedBreeder?.kennelName || undefined,
+    breederDisplayName: linkedBreeder?.ownerName || (account.roles.includes('breeder') ? account.name : undefined),
+    trainerId: linkedTrainer?.id,
+    trainerDisplayName: linkedTrainer?.name || (account.roles.includes('trainer') ? account.name : undefined),
+  };
+
+  // 3. Organizations (authoritative memberships first; read-only display hint ONLY if RLS hid them)
+  const activeMemberships = memberships.filter(
+    (m) => m.accountId === account.id && m.status === 'active'
+  );
+
+  const organizations: AccountIdentityOrganization[] = [];
+  if (activeMemberships.length > 0) {
+    for (const membership of activeMemberships) {
+      const org = orgs.find((o) => o.id === membership.organizationId);
+      organizations.push({
+        organizationId: membership.organizationId,
+        organizationName: org?.name || account.presentationOrgHint?.organizationName || '',
+        organizationRole: membership.role,
+        membershipStatus: membership.status,
+      });
+    }
+  } else if (dataSource === 'supabase_local' && account.presentationOrgHint) {
+    const hint = account.presentationOrgHint;
+    const hintNameNorm = normalizeText(hint.organizationName);
+    const matchedOrg =
+      orgs.find((o) => o.id === hint.organizationId) ||
+      orgs.find((o) => normalizeText(o.name) === hintNameNorm);
+    organizations.push({
+      organizationId: matchedOrg?.id || hint.organizationId,
+      organizationName: matchedOrg?.name || hint.organizationName,
+      organizationRole: hint.role,
+      membershipStatus: 'active',
+    });
+  }
+
+  // 2. Operational roles (breeder, trainer, adoption_manager, adoption_volunteer)
   const operationalRoles: OperationalRoleDescriptor[] = [];
-
-  const linkedBreeder =
-    (account.linkedBreederId
-      ? (state.breeders || []).find((b) => b.id === account.linkedBreederId)
-      : undefined) ||
-    (state.breeders || []).find((b) => b.accountId === account.id);
 
   if (account.roles.includes('breeder')) {
     operationalRoles.push({
       kind: 'breeder',
       labelIt: isFem ? 'Allevatrice' : 'Allevatore',
       labelEn: 'Breeder',
-      organizationOrKennelName: linkedBreeder?.kennelName,
-      entityId: linkedBreeder?.id,
+      organizationOrKennelName: professionalProfiles.kennelName,
+      entityId: professionalProfiles.breederId,
     });
   }
 
   if (account.roles.includes('trainer')) {
-    const linkedTrainer =
-      (account.linkedTrainerId
-        ? (state.trainers || []).find((t) => t.id === account.linkedTrainerId)
-        : undefined) ||
-      (state.trainers || []).find((t) => t.accountId === account.id);
     operationalRoles.push({
       kind: 'trainer',
       labelIt: isFem ? 'Addestratrice' : 'Addestratore',
       labelEn: 'Trainer',
       organizationOrKennelName: undefined,
-      entityId: linkedTrainer?.id,
+      entityId: professionalProfiles.trainerId,
     });
   }
 
-  const activeMemberships = (state.organizationMemberships || []).filter(
-    (m) => m.accountId === account.id && m.status === 'active'
-  );
-  for (const membership of activeMemberships) {
-    const org = (state.adoptionOrganizations || []).find(
-      (o) => o.id === membership.organizationId
-    );
-    const isManager = membership.role === 'manager';
+  for (const orgEntry of organizations) {
+    const isManager = orgEntry.organizationRole === 'manager';
     operationalRoles.push({
       kind: isManager ? 'adoption_manager' : 'adoption_volunteer',
       labelIt: isManager ? 'Referente' : isFem ? 'Volontaria' : 'Volontario',
       labelEn: isManager ? 'Manager' : 'Volunteer',
-      organizationOrKennelName: org?.name,
-      entityId: membership.organizationId,
+      organizationOrKennelName: orgEntry.organizationName || undefined,
+      entityId: orgEntry.organizationId,
     });
   }
 
-  // C. Personal canine status — derived from real owned dogs & active journeys
-  const ownedDogs = getAccountOwnedDogs(state.dogs || [], account.id);
-  const ownedDogsCount = ownedDogs.active.length;
+  // 6. Actual ownership — derived STRICTLY from active dogs actually owned by this account
+  const ownedDogs = getAccountOwnedDogs(state.dogs || [], account.id).active;
+  const ownedDogsCount = ownedDogs.length;
+  const actualOwnership: AccountIdentityActualOwnership = {
+    isCurrentOwner: ownedDogsCount > 0,
+    ownedDogsCount,
+    ownedDogIds: ownedDogs.map((d) => d.id),
+    source: ownedDogsCount > 0 ? 'owned_dogs' : 'none',
+  };
 
+  // 5. Personal canine status — derived from real owned dogs & active journeys
   const pendingHandoversCount = (state.handoverInvites || []).filter(
     (inv) => inv.targetAccountId === account.id && inv.status === 'pending'
   ).length;
@@ -350,7 +550,7 @@ export const buildAccountIdentitySummary = (
     };
   }
 
-  // D. Future owner capacity — ALWAYS separate from current ownership permissions
+  // 7. Future owner capacity — ALWAYS separate from current ownership permissions
   const futureOwnerCapacity: FutureOwnerCapacity = {
     canBecomeOwner: ownedDogsCount === 0,
     grantsOwnerPermissions: false,
@@ -362,19 +562,58 @@ export const buildAccountIdentitySummary = (
     (operationalRoles.length >= 1 && ownedDogsCount > 0);
 
   return {
+    dataSource,
+    grantsPermissions: false,
     identity: {
       id: account.id,
+      accountId: account.id,
       name: account.name,
-      email: account.email,
+      email:
+        account.email && !account.email.endsWith('@local.invalid')
+          ? account.email
+          : undefined,
       city: account.city,
       country: account.country,
     },
     operationalRoles,
+    organizations,
+    professionalProfiles,
     personalStatus,
+    actualOwnership,
     futureOwnerCapacity,
     isMultiRole,
   };
 };
+
+/**
+ * Backwards-compatible wrapper delegating to buildAccountIdentityView.
+ * Existing callers that do not pass dataSource default to 'local_demo'.
+ */
+export const buildAccountIdentitySummary = (
+  state: Pick<
+    KynexaState,
+    | 'dogs'
+    | 'breeders'
+    | 'trainers'
+    | 'adoptionOrganizations'
+    | 'organizationMemberships'
+    | 'breederApplications'
+    | 'adoptionApplications'
+    | 'handoverInvites'
+    | 'orientationByAccount'
+    | 'personalizationPreferencesByAccount'
+  >,
+  account: DemoAccount,
+  dataSource: KynexaDataSource = 'local_demo'
+): AccountIdentityView =>
+  buildAccountIdentityView(
+    account.id,
+    {
+      ...state,
+      accounts: {[account.id]: account},
+    },
+    dataSource
+  );
 
 /** Formats a single operational role line with its linked kennel/organization if present. */
 export const formatOperationalRoleLabel = (
@@ -394,7 +633,7 @@ export const formatOperationalRoleLabel = (
  * - personalLine: e.g. "In ricerca", "Proprietario", "In attesa di affido", or city fallback when no active path
  */
 export const formatAccountSelectorLines = (
-  summary: AccountIdentitySummary,
+  summary: AccountIdentityView,
   language: Language
 ): {
   operationalLine: string | null;

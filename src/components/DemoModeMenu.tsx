@@ -14,7 +14,8 @@ import {useKynexa} from '../context/KynexaContext';
 import {copy} from '../i18n/translations';
 import {Role} from '../types/kynexa';
 import {
-  buildAccountIdentitySummary,
+  buildAccountIdentityView,
+  formatAccountModeSubtitle,
   formatAccountSelectorLines,
   formatLegacyRoleLabel,
   getSelectableDemoAccounts,
@@ -53,7 +54,11 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
   const isIt = state.language === 'it';
   const operationalRolesList: Role[] = ['trainer', 'breeder'];
   const selectableAccounts = getSelectableDemoAccounts(state);
-  const activeIdentity = buildAccountIdentitySummary(state, activeAccount);
+  const activeIdentity = buildAccountIdentityView(
+    activeAccount.id,
+    state,
+    dataSource
+  );
   const activeLines = formatAccountSelectorLines(activeIdentity, state.language);
 
   useEffect(() => {
@@ -164,9 +169,7 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
               <div>
                 <p className="kynexa-eyebrow text-[#BD431A]">
                   {t.demoMenu.badge} ·{' '}
-                  {dataSource === 'supabase_local'
-                    ? 'Persistence Demo (Supabase locale)'
-                    : 'Demo locale (localStorage)'}
+                  {formatAccountModeSubtitle(dataSource, state.language)}
                 </p>
                 <h2
                   id="demo-mode-menu-title"
@@ -202,7 +205,11 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {selectableAccounts.map((acc) => {
                     const isCurrent = acc.id === activeAccount.id;
-                    const summary = buildAccountIdentitySummary(state, acc);
+                    const summary = buildAccountIdentityView(
+                      acc.id,
+                      state,
+                      dataSource
+                    );
                     const lines = formatAccountSelectorLines(
                       summary,
                       state.language

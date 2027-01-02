@@ -36,6 +36,11 @@ export const ADOPTION_DEMO_ACCOUNTS: Record<string, DemoAccount> = {
     activeRole: 'non_owner',
     presentationGender: 'f',
     personalStatusHint: 'seeking',
+    presentationOrgHint: {
+      organizationId: 'org_rifugio_colline',
+      organizationName: 'Rifugio delle Colline',
+      role: 'manager',
+    },
     bioIt:
       'Referente adozioni del Rifugio delle Colline (associazione dimostrativa). Coordina volontari, colloqui e percorsi di preaffido.',
     bioEn:
@@ -53,6 +58,11 @@ export const ADOPTION_DEMO_ACCOUNTS: Record<string, DemoAccount> = {
     activeRole: 'non_owner',
     presentationGender: 'f',
     personalStatusHint: 'seeking',
+    presentationOrgHint: {
+      organizationId: 'org_rifugio_colline',
+      organizationName: 'Rifugio delle Colline',
+      role: 'volunteer',
+    },
     bioIt:
       'Volontaria assegnata ai colloqui conoscitivi e al supporto in stallo familiare per il Rifugio delle Colline.',
     bioEn:
@@ -70,6 +80,11 @@ export const ADOPTION_DEMO_ACCOUNTS: Record<string, DemoAccount> = {
     activeRole: 'non_owner',
     presentationGender: 'm',
     personalStatusHint: 'seeking',
+    presentationOrgHint: {
+      organizationId: 'org_casa_olmo',
+      organizationName: "Associazione Casa dell'Olmo",
+      role: 'manager',
+    },
     bioIt:
       "Responsabile adozioni presso Associazione Casa dell'Olmo (ente dimostrativo isolato su Modena).",
     bioEn:
@@ -87,6 +102,11 @@ export const ADOPTION_DEMO_ACCOUNTS: Record<string, DemoAccount> = {
     activeRole: 'non_owner',
     presentationGender: 'm',
     personalStatusHint: 'seeking',
+    presentationOrgHint: {
+      organizationId: 'org_casa_olmo',
+      organizationName: "Associazione Casa dell'Olmo",
+      role: 'volunteer',
+    },
     bioIt:
       "Volontario dell'Associazione Casa dell'Olmo per visite conoscitive e monitoraggio post-affido.",
     bioEn:

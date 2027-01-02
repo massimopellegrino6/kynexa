@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import {useKynexa} from '../../context/KynexaContext';
 import {
-  buildAccountIdentitySummary,
+  buildAccountIdentityView,
   formatOperationalRoleLabel,
 } from '../../utils/accountIdentity';
 import type {WorkspaceEnvironmentSummary} from '../../utils/personalizedExperienceSelectors';
@@ -35,6 +35,7 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
   const {
     state,
     activeAccount,
+    dataSource,
     setLanguage,
     setSelectedWorkspaceEnvironment,
     logout,
@@ -155,7 +156,11 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
           <>
             {/* Profile overview: identity, operational roles & personal status */}
             {(() => {
-              const identity = buildAccountIdentitySummary(state, activeAccount);
+              const identity = buildAccountIdentityView(
+                activeAccount.id,
+                state,
+                dataSource
+              );
               return (
                 <section className="kynexa-card-light p-4 space-y-3">
                   <div className="space-y-0.5">
