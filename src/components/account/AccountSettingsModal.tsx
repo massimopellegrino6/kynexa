@@ -10,6 +10,10 @@ import {
   X,
 } from 'lucide-react';
 import {useKynexa} from '../../context/KynexaContext';
+import {
+  buildAccountIdentitySummary,
+  formatOperationalRoleLabel,
+} from '../../utils/accountIdentity';
 import type {WorkspaceEnvironmentSummary} from '../../utils/personalizedExperienceSelectors';
 import {PreferencesSettingsPanel} from './PreferencesSettingsPanel';
 
@@ -149,16 +153,56 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({
           />
         ) : (
           <>
-            {/* Profile overview */}
-            <section className="kynexa-card-light p-4 space-y-1">
-              <p className="text-sm font-bold text-[#171D26]">
-                {activeAccount.name}
-              </p>
-              <p className="text-xs text-[#485361]">{activeAccount.email}</p>
-              <p className="text-xs text-[#485361]">
-                {activeAccount.city} · {activeAccount.country}
-              </p>
-            </section>
+            {/* Profile overview: identity, operational roles & personal status */}
+            {(() => {
+              const identity = buildAccountIdentitySummary(state, activeAccount);
+              return (
+                <section className="kynexa-card-light p-4 space-y-3">
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-bold text-[#171D26]">
+                      {activeAccount.name}
+                    </p>
+                    <p className="text-xs text-[#485361]">{activeAccount.email}</p>
+                    <p className="text-xs text-[#485361]">
+                      {activeAccount.city} · {activeAccount.country} · ID: {activeAccount.id}
+                    </p>
+                  </div>
+                  <div className="pt-2 border-t border-[#D9DEE5] grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div className="space-y-0.5">
+                      <p className="font-bold uppercase tracking-wider text-[10px] text-[#485361]">
+                        {isIt ? 'Ruoli operativi' : 'Operational roles'}
+                      </p>
+                      <p className="font-semibold text-[#171D26]">
+                        {identity.operationalRoles.length > 0
+                          ? identity.operationalRoles
+                              .map((r) => formatOperationalRoleLabel(r, state.language))
+                              .join(' · ')
+                          : isIt
+                          ? 'Nessun ruolo operativo'
+                          : 'No operational roles'}
+                      </p>
+                    </div>
+                    <div className="space-y-0.5">
+                      <p className="font-bold uppercase tracking-wider text-[10px] text-[#485361]">
+                        {isIt ? 'Stato cinofilo personale' : 'Personal canine status'}
+                      </p>
+                      <p className="font-semibold text-[#171D26]">
+                        {isIt
+                          ? identity.personalStatus.labelIt
+                          : identity.personalStatus.labelEn}
+                      </p>
+                    </div>
+                  </div>
+                  {identity.futureOwnerCapacity.canBecomeOwner && (
+                    <p className="text-[11px] text-[#485361] pt-1">
+                      {isIt
+                        ? 'La capacità di diventare proprietario (affido, trasferimento, adozione o inserimento cane) non concede permessi prima dell’associazione effettiva di un cane.'
+                        : 'Future ownership capacity (handover, transfer, adoption, or adding a dog) grants zero owner permissions until a dog is actually linked.'}
+                    </p>
+                  )}
+                </section>
+              );
+            })()}
 
             {/* Language */}
             <section className="space-y-2">

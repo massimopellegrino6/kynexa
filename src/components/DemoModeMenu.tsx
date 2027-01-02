@@ -13,6 +13,12 @@ import {
 import {useKynexa} from '../context/KynexaContext';
 import {copy} from '../i18n/translations';
 import {Role} from '../types/kynexa';
+import {
+  buildAccountIdentitySummary,
+  formatAccountSelectorLines,
+  formatLegacyRoleLabel,
+  getSelectableDemoAccounts,
+} from '../utils/accountIdentity';
 
 interface DemoModeMenuProps {
   compact?: boolean;
@@ -45,7 +51,10 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const t = copy[state.language];
   const isIt = state.language === 'it';
-  const rolesList: Role[] = ['owner', 'non_owner', 'trainer', 'breeder'];
+  const operationalRolesList: Role[] = ['trainer', 'breeder'];
+  const selectableAccounts = getSelectableDemoAccounts(state);
+  const activeIdentity = buildAccountIdentitySummary(state, activeAccount);
+  const activeLines = formatAccountSelectorLines(activeIdentity, state.language);
 
   useEffect(() => {
     if (!open) return;
@@ -97,7 +106,7 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-label={t.nav.demoTools}
-          title={`${t.nav.demoTools} · ${activeAccount.name} (${t.demoMenu.roles[activeAccount.activeRole]})`}
+          title={`${t.nav.demoTools} · ${activeAccount.name} (${activeLines.operationalLine || activeLines.personalLine})`}
         >
           <SlidersHorizontal
             className={`w-3.5 h-3.5 ${darkSurface ? 'text-[#FF6B35]' : 'text-[#BD431A]'}`}
@@ -163,8 +172,13 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
                   id="demo-mode-menu-title"
                   className="text-xl font-bold text-[#171D26] mt-1"
                 >
-                  {activeAccount.name} · {t.demoMenu.roles[activeAccount.activeRole]}
+                  {activeAccount.name}
                 </h2>
+                <p className="text-xs font-medium text-[#343D49] mt-0.5">
+                  {activeLines.operationalLine
+                    ? `${activeLines.operationalLine} · ${activeLines.personalLine}`
+                    : activeLines.personalLine}
+                </p>
                 <p className="text-xs text-[#485361] mt-1">{t.demoMenu.notice}</p>
               </div>
               <button
@@ -186,27 +200,13 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
                   <span>{t.demoMenu.accountSection}</span>
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {Object.values(state.accounts).map((acc) => {
+                  {selectableAccounts.map((acc) => {
                     const isCurrent = acc.id === activeAccount.id;
-                    const orgMembership = state.organizationMemberships.find(
-                      (m) => m.accountId === acc.id && m.status === 'active'
+                    const summary = buildAccountIdentitySummary(state, acc);
+                    const lines = formatAccountSelectorLines(
+                      summary,
+                      state.language
                     );
-                    const orgName = orgMembership
-                      ? state.adoptionOrganizations.find(
-                          (o) => o.id === orgMembership.organizationId
-                        )?.name
-                      : undefined;
-                    const roleSubtitle = orgMembership
-                      ? `${
-                          orgMembership.role === 'manager'
-                            ? isIt
-                              ? 'Referente'
-                              : 'Manager'
-                            : isIt
-                            ? 'Volontario'
-                            : 'Volunteer'
-                        } · ${orgName || 'Ente'}`
-                      : acc.roles.map((r) => t.demoMenu.roles[r]).join(' + ');
 
                     return (
                       <button
@@ -217,24 +217,38 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
                           setOpen(false);
                           onAfterAction?.();
                         }}
-                        className={`text-left p-3.5 rounded-xl border transition-colors cursor-pointer min-h-[44px] flex items-center justify-between gap-2 ${
+                        className={`text-left p-3.5 rounded-xl border transition-colors cursor-pointer min-h-[56px] flex items-start justify-between gap-2 ${
                           isCurrent
                             ? 'bg-[#171D26] border-[#171D26] text-[#F8F8F4]'
                             : 'bg-[#FFFFFF] border-[#D9DEE5] text-[#171D26] hover:border-[#BD431A]'
                         }`}
                       >
-                        <div className="min-w-0">
-                          <p className="text-sm font-semibold truncate">{acc.name}</p>
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="text-sm font-semibold truncate">
+                            {acc.name}
+                          </p>
+                          {lines.operationalLine && (
+                            <p
+                              className={`text-xs font-medium truncate ${
+                                isCurrent ? 'text-[#F8F8F4]/90' : 'text-[#343D49]'
+                              }`}
+                            >
+                              {lines.operationalLine}
+                            </p>
+                          )}
                           <p
-                            className={`text-xs truncate ${
+                            className={`text-[11px] truncate ${
                               isCurrent ? 'text-[#D5E86C]' : 'text-[#626D7B]'
                             }`}
                           >
-                            {acc.city} · {roleSubtitle}
+                            {lines.personalLine}
                           </p>
                         </div>
                         {isCurrent && (
-                          <Check className="w-4 h-4 text-[#FF6B35] shrink-0" aria-hidden="true" />
+                          <Check
+                            className="w-4 h-4 text-[#FF6B35] shrink-0 mt-0.5"
+                            aria-hidden="true"
+                          />
                         )}
                       </button>
                     );
@@ -242,50 +256,80 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
                 </div>
               </section>
 
-              {/* 2. Switch active role on the SAME account */}
+              {/* 2. Switch active operational view on the SAME account */}
               <section>
                 <h3 className="text-xs font-bold uppercase tracking-wider text-[#343D49] mb-1">
                   {t.demoMenu.roleSection}
                 </h3>
                 <p className="text-xs text-[#626D7B] mb-2.5">
                   {isIt
-                    ? `Cambia la vista operativa restando sull'account ${activeAccount.name}.`
-                    : `Switch operational view while staying logged in as ${activeAccount.name}.`}
+                    ? `Stato cinofilo personale attuale: ${activeIdentity.personalStatus.labelIt}${
+                        activeIdentity.personalStatus.ownedDogsCount > 0
+                          ? ` (${activeIdentity.personalStatus.ownedDogsCount} ${
+                              activeIdentity.personalStatus.ownedDogsCount === 1
+                                ? 'cane'
+                                : 'cani'
+                            })`
+                          : ''
+                      }. La proprietà dipende esclusivamente dai cani associati all’account.`
+                    : `Current personal canine status: ${activeIdentity.personalStatus.labelEn}${
+                        activeIdentity.personalStatus.ownedDogsCount > 0
+                          ? ` (${activeIdentity.personalStatus.ownedDogsCount} ${
+                              activeIdentity.personalStatus.ownedDogsCount === 1
+                                ? 'dog'
+                                : 'dogs'
+                            })`
+                          : ''
+                      }. Ownership always depends strictly on dogs linked to the account.`}
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  {activeAccount.roles.map((role) => {
-                    const active = activeAccount.activeRole === role;
-                    return (
-                      <button
-                        key={role}
-                        type="button"
-                        onClick={() => {
-                          switchActiveRole(role);
-                          setOpen(false);
-                          onAfterAction?.();
-                          navigate('dashboard');
-                        }}
-                        className={`px-4 py-2 rounded-[12px] text-xs font-semibold cursor-pointer min-h-[42px] whitespace-nowrap transition-colors ${
-                          active
-                            ? 'bg-[#FF6B35] text-[#171D26]'
-                            : 'bg-[#FFFFFF] border border-[#D9DEE5] text-[#171D26] hover:border-[#BD431A]'
-                        }`}
-                      >
-                        {t.demoMenu.roles[role]}
-                      </button>
-                    );
-                  })}
+                  {activeAccount.roles
+                    .filter((role) => role !== 'non_owner')
+                    .map((role) => {
+                      const active = activeAccount.activeRole === role;
+                      return (
+                        <button
+                          key={role}
+                          type="button"
+                          onClick={() => {
+                            switchActiveRole(role);
+                            setOpen(false);
+                            onAfterAction?.();
+                            navigate('dashboard');
+                          }}
+                          className={`px-4 py-2 rounded-[12px] text-xs font-semibold cursor-pointer min-h-[42px] whitespace-nowrap transition-colors ${
+                            active
+                              ? 'bg-[#FF6B35] text-[#171D26]'
+                              : 'bg-[#FFFFFF] border border-[#D9DEE5] text-[#171D26] hover:border-[#BD431A]'
+                          }`}
+                        >
+                          {formatLegacyRoleLabel(role, state.language, activeAccount)}
+                        </button>
+                      );
+                    })}
+                  {activeAccount.roles.every((r) => r === 'non_owner') && (
+                    <span className="text-xs text-[#485361] px-3 py-2 rounded-[10px] border border-[#D9DEE5] bg-white">
+                      {isIt
+                        ? activeIdentity.personalStatus.labelIt
+                        : activeIdentity.personalStatus.labelEn}
+                    </span>
+                  )}
                 </div>
               </section>
 
-              {/* 3. Cumulative roles on same account */}
+              {/* 3. Operational cumulative roles on same account (never fakes dog ownership) */}
               <section>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[#343D49] mb-2.5 flex items-center gap-1.5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#343D49] mb-1 flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-[#BD431A]" aria-hidden="true" />
                   <span>{t.demoMenu.cumulativeSection}</span>
                 </h3>
+                <p className="text-xs text-[#626D7B] mb-2.5">
+                  {isIt
+                    ? 'I ruoli professionali sono cumulabili e distinti dallo stato personale. Diventare proprietario richiede affido, trasferimento, adozione completata o inserimento di un cane proprio.'
+                    : 'Professional roles are cumulative and distinct from personal status. Becoming an owner requires handover, transfer, completed adoption, or adding your own dog.'}
+                </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {rolesList.map((role) => {
+                  {operationalRolesList.map((role) => {
                     const enabled = activeAccount.roles.includes(role);
                     return (
                       <div
@@ -293,7 +337,7 @@ export const DemoModeMenu: React.FC<DemoModeMenuProps> = ({
                         className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-[#D9DEE5] bg-[#FFFFFF]"
                       >
                         <span className="text-xs font-semibold text-[#171D26]">
-                          {t.demoMenu.roles[role]}
+                          {formatLegacyRoleLabel(role, state.language, activeAccount)}
                         </span>
                         <button
                           type="button"

@@ -12,6 +12,10 @@ import {copy} from '../../i18n/translations';
 import {getActiveWorkspaceArea} from '../../navigation/navigationSelectors';
 import {buildUrlFromRoute} from '../../navigation/routeCodec';
 import {canAccessAdoptionOrgWorkspace} from '../../utils/adoptionUtils';
+import {
+  buildAccountIdentitySummary,
+  formatAccountSelectorLines,
+} from '../../utils/accountIdentity';
 import {buildPersonalizedDashboardModel} from '../../utils/personalizedExperienceSelectors';
 import {
   getAuthorizedBreederProfile,
@@ -295,14 +299,25 @@ export const WorkspaceLayout: React.FC<{children: React.ReactNode}> = ({
           <div className="sticky top-24 space-y-4">
             {/* Account Card + Switcher */}
             <div className="kynexa-card-light p-3.5 space-y-3">
-              <div className="px-1 space-y-0.5">
-                <p className="kynexa-eyebrow text-[#963818]">
-                  {activeAccount.name}
-                </p>
-                <p className="text-xs text-[#485361]">
-                  {activeAccount.city} · {activeAccount.country}
-                </p>
-              </div>
+              {(() => {
+                const identity = buildAccountIdentitySummary(state, activeAccount);
+                const lines = formatAccountSelectorLines(identity, state.language);
+                return (
+                  <div className="px-1 space-y-0.5">
+                    <p className="kynexa-eyebrow text-[#963818]">
+                      {activeAccount.name}
+                    </p>
+                    {lines.operationalLine && (
+                      <p className="text-xs font-medium text-[#171D26] truncate">
+                        {lines.operationalLine}
+                      </p>
+                    )}
+                    <p className="text-xs text-[#485361]">
+                      {lines.personalLine}
+                    </p>
+                  </div>
+                );
+              })()}
               <WorkspaceSwitcher
                 environments={authorizedEnvironments}
                 activeEnvironment={effectiveActiveEnv}

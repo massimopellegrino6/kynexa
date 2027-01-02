@@ -1,13 +1,17 @@
 import React from 'react';
 import {ArrowLeft, ArrowRight, ShieldCheck, UserCheck} from 'lucide-react';
 import {useKynexa} from '../../context/KynexaContext';
-import {copy} from '../../i18n/translations';
+import {
+  buildAccountIdentitySummary,
+  formatAccountSelectorLines,
+  getSelectableDemoAccounts,
+} from '../../utils/accountIdentity';
 import {BrandMark} from '../BrandMark';
 
 export const DemoAuthGate: React.FC = () => {
   const {state, loginDemoAccount, navigate} = useKynexa();
   const isIt = state.language === 'it';
-  const t = copy[state.language];
+  const selectableAccounts = getSelectableDemoAccounts(state);
 
   return (
     <div className="min-h-screen bg-[#F8F8F4] text-[#171D26] flex flex-col">
@@ -56,33 +60,16 @@ export const DemoAuthGate: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {Object.values(state.accounts).map((acc) => {
-              const orgMembership = state.organizationMemberships.find(
-                (m) => m.accountId === acc.id && m.status === 'active'
-              );
-              const orgName = orgMembership
-                ? state.adoptionOrganizations.find(
-                    (o) => o.id === orgMembership.organizationId
-                  )?.name
-                : undefined;
-              const subtitle = orgMembership
-                ? `${
-                    orgMembership.role === 'manager'
-                      ? isIt
-                        ? 'Referente'
-                        : 'Manager'
-                      : isIt
-                      ? 'Volontario'
-                      : 'Volunteer'
-                  } · ${orgName || 'Ente'}`
-                : acc.roles.map((r) => t.demoMenu.roles[r]).join(' + ');
+            {selectableAccounts.map((acc) => {
+              const summary = buildAccountIdentitySummary(state, acc);
+              const lines = formatAccountSelectorLines(summary, state.language);
 
               return (
                 <button
                   key={acc.id}
                   type="button"
                   onClick={() => loginDemoAccount(acc.id)}
-                  className="text-left p-4 rounded-xl border border-[#D9DEE5] bg-white hover:border-[#963818] transition-colors flex items-center justify-between gap-3 min-h-[56px] cursor-pointer"
+                  className="text-left p-4 rounded-xl border border-[#D9DEE5] bg-white hover:border-[#963818] transition-colors flex items-start justify-between gap-3 min-h-[64px] cursor-pointer"
                 >
                   <div className="min-w-0 space-y-0.5">
                     <p className="text-sm font-bold text-[#171D26] truncate flex items-center gap-1.5">
@@ -92,12 +79,17 @@ export const DemoAuthGate: React.FC = () => {
                       />
                       <span className="truncate">{acc.name}</span>
                     </p>
-                    <p className="text-xs text-[#485361] truncate">
-                      {acc.city} · {subtitle}
+                    {lines.operationalLine && (
+                      <p className="text-xs font-medium text-[#343D49] truncate">
+                        {lines.operationalLine}
+                      </p>
+                    )}
+                    <p className="text-[11px] text-[#485361] truncate">
+                      {lines.personalLine}
                     </p>
                   </div>
                   <ArrowRight
-                    className="w-4 h-4 text-[#963818] shrink-0"
+                    className="w-4 h-4 text-[#963818] shrink-0 mt-0.5"
                     aria-hidden="true"
                   />
                 </button>

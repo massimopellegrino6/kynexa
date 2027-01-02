@@ -116,6 +116,10 @@ export interface DemoAccount {
   activeRole: Role;
   linkedTrainerId?: string;
   linkedBreederId?: string;
+  /** Pure grammatical presentation hint for IT labels (e.g. Allevatrice/Volontaria). Never affects permissions. */
+  presentationGender?: 'm' | 'f';
+  /** Optional display hint for accounts without owned dogs yet. Never grants owner permissions. */
+  personalStatusHint?: 'seeking' | 'none';
   bioIt: string;
   bioEn: string;
 }

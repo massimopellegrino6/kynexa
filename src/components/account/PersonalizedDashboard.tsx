@@ -16,6 +16,10 @@ import {
 import {useKynexa} from '../../context/KynexaContext';
 import {getAdoptionApplicationStatusLabel} from '../../utils/adoptionUtils';
 import {
+  buildAccountIdentitySummary,
+  formatOperationalRoleLabel,
+} from '../../utils/accountIdentity';
+import {
   buildPersonalizedDashboardModel,
   type DashboardSectionId,
 } from '../../utils/personalizedExperienceSelectors';
@@ -71,6 +75,11 @@ export const PersonalizedDashboard: React.FC<PersonalizedDashboardProps> = ({
 
   const model = useMemo(
     () => buildPersonalizedDashboardModel(state, activeAccount),
+    [state, activeAccount]
+  );
+
+  const identitySummary = useMemo(
+    () => buildAccountIdentitySummary(state, activeAccount),
     [state, activeAccount]
   );
 
@@ -1039,6 +1048,111 @@ export const PersonalizedDashboard: React.FC<PersonalizedDashboardProps> = ({
           </div>
         </div>
       </header>
+
+      {/* Account identity, operational roles & personal canine status overview */}
+      <section
+        aria-label={
+          isIt
+            ? 'Stato personale e ruoli operativi'
+            : 'Personal status and operational roles'
+        }
+        className="kynexa-card-light p-4 sm:p-5 grid grid-cols-1 md:grid-cols-3 gap-4"
+      >
+        <div className="space-y-1">
+          <p className="kynexa-eyebrow text-[#485361]">
+            {isIt ? 'Stato personale' : 'Personal status'}
+          </p>
+          <p className="text-sm font-bold text-[#171D26]">
+            {isIt
+              ? identitySummary.personalStatus.labelIt
+              : identitySummary.personalStatus.labelEn}
+          </p>
+          <p className="text-xs text-[#485361] leading-snug">
+            {identitySummary.personalStatus.ownedDogsCount > 0
+              ? isIt
+                ? `${identitySummary.personalStatus.ownedDogsCount} ${
+                    identitySummary.personalStatus.ownedDogsCount === 1
+                      ? 'cane associato'
+                      : 'cani associati'
+                  } all’account`
+                : `${identitySummary.personalStatus.ownedDogsCount} ${
+                    identitySummary.personalStatus.ownedDogsCount === 1
+                      ? 'dog linked'
+                      : 'dogs linked'
+                  } to this account`
+              : isIt
+              ? 'Puoi diventare proprietario tramite affido, trasferimento, adozione o inserimento di un tuo cane.'
+              : 'You can become an owner via handover, transfer, adoption, or adding your own dog.'}
+          </p>
+        </div>
+
+        <div className="space-y-1 md:border-l md:border-[#D9DEE5] md:pl-4">
+          <p className="kynexa-eyebrow text-[#485361]">
+            {isIt ? 'Ruoli operativi' : 'Operational roles'}
+          </p>
+          {identitySummary.operationalRoles.length === 0 ? (
+            <>
+              <p className="text-sm font-bold text-[#171D26]">
+                {isIt ? 'Nessun ruolo operativo' : 'No operational roles'}
+              </p>
+              <p className="text-xs text-[#485361]">
+                {activeAccount.city} · {activeAccount.country}
+              </p>
+            </>
+          ) : (
+            <div className="space-y-0.5">
+              {identitySummary.operationalRoles.map((role) => (
+                <p
+                  key={`${role.kind}:${role.entityId || 'default'}`}
+                  className="text-sm font-bold text-[#171D26] leading-snug"
+                >
+                  {formatOperationalRoleLabel(role, state.language)}
+                </p>
+              ))}
+              <p className="text-xs text-[#485361]">
+                {activeAccount.city} · {activeAccount.country}
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-1 md:border-l md:border-[#D9DEE5] md:pl-4">
+          <p className="kynexa-eyebrow text-[#485361]">
+            {isIt ? 'Ambienti autorizzati' : 'Authorized workspaces'}
+          </p>
+          {proEnvironments.length === 0 ? (
+            <>
+              <p className="text-sm font-bold text-[#171D26]">
+                {isIt ? 'Solo area personale' : 'Personal area only'}
+              </p>
+              <p className="text-xs text-[#485361]">
+                {isIt
+                  ? 'Le attività personali restano separate dai contesti professionali.'
+                  : 'Personal journeys stay separated from professional contexts.'}
+              </p>
+            </>
+          ) : (
+            <div className="flex flex-wrap gap-1.5 pt-0.5">
+              {proEnvironments.map((env) => (
+                <button
+                  key={env.id}
+                  type="button"
+                  onClick={() => setSelectedWorkspaceEnvironment(env.id)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] border border-[#D9DEE5] bg-[#F8F8F4] hover:border-[#963818] text-xs font-semibold text-[#171D26] cursor-pointer transition-colors"
+                >
+                  <NavIcon
+                    name={env.icon}
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      env.id === 'adoption' ? 'text-[#1B4332]' : 'text-[#963818]'
+                    }`}
+                  />
+                  <span>{isIt ? env.shortLabelIt : env.shortLabelEn}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
 
       {/* Non-blocking contextual onboarding invitation on Per te */}
       {effectiveMode === 'for_you' && model.shouldShowOnboardingPrompt && (

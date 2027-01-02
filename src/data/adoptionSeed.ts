@@ -34,6 +34,8 @@ export const ADOPTION_DEMO_ACCOUNTS: Record<string, DemoAccount> = {
     languages: ['IT', 'EN'],
     roles: ['non_owner'],
     activeRole: 'non_owner',
+    presentationGender: 'f',
+    personalStatusHint: 'seeking',
     bioIt:
       'Referente adozioni del Rifugio delle Colline (associazione dimostrativa). Coordina volontari, colloqui e percorsi di preaffido.',
     bioEn:
@@ -49,6 +51,8 @@ export const ADOPTION_DEMO_ACCOUNTS: Record<string, DemoAccount> = {
     languages: ['IT'],
     roles: ['non_owner'],
     activeRole: 'non_owner',
+    presentationGender: 'f',
+    personalStatusHint: 'seeking',
     bioIt:
       'Volontaria assegnata ai colloqui conoscitivi e al supporto in stallo familiare per il Rifugio delle Colline.',
     bioEn:
@@ -64,6 +68,8 @@ export const ADOPTION_DEMO_ACCOUNTS: Record<string, DemoAccount> = {
     languages: ['IT', 'EN'],
     roles: ['non_owner'],
     activeRole: 'non_owner',
+    presentationGender: 'm',
+    personalStatusHint: 'seeking',
     bioIt:
       "Responsabile adozioni presso Associazione Casa dell'Olmo (ente dimostrativo isolato su Modena).",
     bioEn:
@@ -79,6 +85,8 @@ export const ADOPTION_DEMO_ACCOUNTS: Record<string, DemoAccount> = {
     languages: ['IT'],
     roles: ['non_owner'],
     activeRole: 'non_owner',
+    presentationGender: 'm',
+    personalStatusHint: 'seeking',
     bioIt:
       "Volontario dell'Associazione Casa dell'Olmo per visite conoscitive e monitoraggio post-affido.",
     bioEn:

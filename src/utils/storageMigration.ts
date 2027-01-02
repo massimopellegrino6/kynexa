@@ -73,10 +73,65 @@ export const migrateKynexaState = (raw: unknown): KynexaState | null => {
   }
 
   const adoptionSeed = buildAdoptionSeedDataset(getCurrentIsoDate());
+  const defaultBeatriceAccount = {
+    id: 'acc_breeder_2',
+    name: 'Beatrice Nardi',
+    email: 'info@boscodeisapori.esempio.it',
+    contactHandle: 'Allevamento Bosco dei Sapori · Parma',
+    city: 'Parma',
+    country: 'Italia',
+    languages: ['IT', 'EN'],
+    roles: ['breeder' as const],
+    activeRole: 'breeder' as const,
+    linkedBreederId: 'br_bosco_sapori',
+    presentationGender: 'f' as const,
+    personalStatusHint: 'none' as const,
+    bioIt:
+      'Allevatrice isolata di test per verificare la segregazione dati tra allevamenti.',
+    bioEn:
+      'Isolated demo breeder account used to verify cross-breeder data isolation.',
+  };
+
   const mergedAccounts = {
     ...ADOPTION_DEMO_ACCOUNTS,
+    acc_breeder_2: defaultBeatriceAccount,
     ...candidate.accounts,
   };
+
+  const hasBoscoBreeder = breeders.some((b) => b.id === 'br_bosco_sapori');
+  const mergedBreeders = hasBoscoBreeder
+    ? breeders
+    : [
+        ...breeders,
+        {
+          id: 'br_bosco_sapori',
+          accountId: 'acc_breeder_2',
+          kennelName: 'Allevamento Bosco dei Sapori',
+          ownerName: 'Beatrice Nardi',
+          city: 'Parma',
+          region: 'Emilia-Romagna',
+          country: 'Italia',
+          breeds: ['Bracco Italiano'],
+          languages: ['IT'],
+          philosophyIt:
+            'Allevamento dimostrativo isolato su Parma per verificare la separazione tra allevatori.',
+          philosophyEn:
+            'Isolated demo kennel in Parma used to verify breeder-level data isolation.',
+          qualifications: [
+            {
+              id: 'qb_bosco_1',
+              titleIt: 'Allevamento dimostrativo verificato',
+              titleEn: 'Verified demo kennel',
+              status: 'verified' as const,
+              source: 'Bootstrap locale KineXa',
+              verifiedDate: '2026-12-01',
+            },
+          ],
+          parentDogs: [],
+          photoUrl: '/src/assets/images/territory_sunset_ridge_1797237300579.jpg',
+          colleagueBreederIds: [],
+        },
+      ];
 
   const rawPrefs = candidate.personalizationPreferencesByAccount;
   const sanitizedPrefs: Record<string, PersonalizationPreferences> = {};
@@ -105,6 +160,7 @@ export const migrateKynexaState = (raw: unknown): KynexaState | null => {
         ? candidate.demoAuthenticated
         : true,
     accounts: mergedAccounts,
+    breeders: mergedBreeders,
     personalizationPreferencesByAccount: sanitizedPrefs,
     dogs: migratedDogs,
     litters: migratedLitters,

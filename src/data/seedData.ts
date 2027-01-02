@@ -65,6 +65,8 @@ export const createInitialState = (): KynexaState => {
         languages: ['IT', 'EN'],
         roles: ['non_owner'],
         activeRole: 'non_owner',
+        presentationGender: 'f',
+        personalStatusHint: 'seeking',
         bioIt:
           'Appassionata di attività olfattive, partecipa come uditrice e valuta l’accoglienza responsabile di un Lagotto Romagnolo.',
         bioEn:
@@ -101,6 +103,24 @@ export const createInitialState = (): KynexaState => {
           'Allevatore di Lagotto Romagnolo sulle colline bolognesi. Selezione per equilibrio caratteriale e attitudine al lavoro di naso.',
         bioEn:
           'Lagotto Romagnolo breeder in the Bologna hills focusing on balanced temperament and scent-work aptitude.',
+      },
+      acc_breeder_2: {
+        id: 'acc_breeder_2',
+        name: 'Beatrice Nardi',
+        email: 'info@boscodeisapori.esempio.it',
+        contactHandle: 'Allevamento Bosco dei Sapori · Parma',
+        city: 'Parma',
+        country: 'Italia',
+        languages: ['IT', 'EN'],
+        roles: ['breeder'],
+        activeRole: 'breeder',
+        linkedBreederId: 'br_bosco_sapori',
+        presentationGender: 'f',
+        personalStatusHint: 'none',
+        bioIt:
+          'Allevatrice isolata di test per verificare la segregazione dati tra allevamenti.',
+        bioEn:
+          'Isolated demo breeder account used to verify cross-breeder data isolation.',
       },
       ...ADOPTION_DEMO_ACCOUNTS,
     },
@@ -712,6 +732,34 @@ export const createInitialState = (): KynexaState => {
         ],
         parentDogs: [],
         photoUrl: IMAGES.chicagoPark,
+        colleagueBreederIds: [],
+      },
+      {
+        id: 'br_bosco_sapori',
+        accountId: 'acc_breeder_2',
+        kennelName: 'Allevamento Bosco dei Sapori',
+        ownerName: 'Beatrice Nardi',
+        city: 'Parma',
+        region: 'Emilia-Romagna',
+        country: 'Italia',
+        breeds: ['Bracco Italiano'],
+        languages: ['IT'],
+        philosophyIt:
+          'Allevamento dimostrativo isolato su Parma per verificare la separazione tra allevatori.',
+        philosophyEn:
+          'Isolated demo kennel in Parma used to verify breeder-level data isolation.',
+        qualifications: [
+          {
+            id: 'qb_bosco_1',
+            titleIt: 'Allevamento dimostrativo verificato',
+            titleEn: 'Verified demo kennel',
+            status: 'verified',
+            source: 'Bootstrap locale KineXa',
+            verifiedDate: '2026-12-01',
+          },
+        ],
+        parentDogs: [],
+        photoUrl: IMAGES.territorySunsetRidge,
         colleagueBreederIds: [],
       },
     ],
